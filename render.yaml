@@ -3,8 +3,8 @@ services:
     name: hirambayan-api
     runtime: node
     rootDir: apps/api
-    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
-    startCommand: npx prisma db push && npm run start
+    buildCommand: npm ci --include=dev && npx prisma generate --schema=prisma/schema.postgres.prisma && npm run build
+    startCommand: npx prisma db push --schema=prisma/schema.postgres.prisma && npm run start
     envVars:
       - key: DATABASE_URL
         sync: false
