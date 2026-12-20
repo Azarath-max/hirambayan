@@ -55,7 +55,7 @@ docker compose up --build
 - Set a real `JWT_SECRET` and `CORS_ORIGIN` in `docker-compose.yml` / env.
 
 ### Option B: API host (Render/Fly/Railway/VPS)
-- Build: `cd apps/api && npm ci && npx prisma generate && npm run build`
+- Build: `cd apps/api && npm ci --include=dev && npx prisma generate && npm run build`
 - Start: `cd apps/api && npx prisma db push && npm run start`
 - Env vars: `DATABASE_URL`, `JWT_SECRET`, `PORT`, `CORS_ORIGIN`, `NODE_ENV=production`
 - For persistent SQLite use a mounted disk/volume; for managed DB switch Prisma provider to Postgres.
