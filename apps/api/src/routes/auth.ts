@@ -53,7 +53,7 @@ authRouter.post("/register", async (req, res) => {
   const passwordHash = await bcrypt.hash(pin, 10);
   const user = await prisma.user.create({
     data: { name: normalizedName, passwordHash, area },
-    select: { id: true, name: true, email: true, area: true, role: true, trustScore: true, createdAt: true },
+    select: { id: true, name: true, email: true, area: true, bio: true, avatarUrl: true, role: true, trustScore: true, createdAt: true },
   });
   const token = jwt.sign({ userId: user.id, role: user.role }, env.JWT_SECRET, { expiresIn: "30d" });
   return res.status(201).json({ user, token });
@@ -80,7 +80,7 @@ authRouter.post("/login", async (req, res) => {
   }
   const token = jwt.sign({ userId: user.id, role: user.role }, env.JWT_SECRET, { expiresIn: "30d" });
   return res.json({
-    user: { id: user.id, name: user.name, email: user.email, area: user.area, role: user.role, trustScore: user.trustScore, createdAt: user.createdAt },
+    user: { id: user.id, name: user.name, email: user.email, area: user.area, bio: user.bio, avatarUrl: user.avatarUrl, role: user.role, trustScore: user.trustScore, createdAt: user.createdAt },
     token,
   });
 });
@@ -88,8 +88,25 @@ authRouter.post("/login", async (req, res) => {
 authRouter.get("/me", requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.auth!.userId },
-    select: { id: true, name: true, email: true, area: true, bio: true, role: true, trustScore: true, createdAt: true },
+    select: { id: true, name: true, email: true, area: true, bio: true, avatarUrl: true, role: true, trustScore: true, createdAt: true },
   });
   if (!user) return res.status(404).json({ error: { code: "NOT_FOUND", message: "User not found" } });
+  return res.json({ user });
+});
+
+const updateMeSchema = z.object({
+  area: z.string().max(100).optional(),
+  bio: z.string().max(300).optional(),
+  avatarUrl: z.string().max(2_000_000).optional().nullable(),
+});
+
+authRouter.patch("/me", requireAuth, async (req, res) => {
+  const parsed = updateMeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  const user = await prisma.user.update({
+    where: { id: req.auth!.userId },
+    data: parsed.data,
+    select: { id: true, name: true, email: true, area: true, bio: true, avatarUrl: true, role: true, trustScore: true, createdAt: true },
+  });
   return res.json({ user });
 });

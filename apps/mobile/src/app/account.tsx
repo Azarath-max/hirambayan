@@ -1,15 +1,18 @@
 import { useState } from "react";
-import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useAuth } from "../lib/auth";
+import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { useAuth, API_BASE_URL } from "../lib/auth";
 
 export default function AccountScreen() {
-  const { auth, login, register, logout } = useAuth();
+  const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [name, setName] = useState("");
   const [pin, setPin] = useState("");
   const [area, setArea] = useState("");
+  const [bio, setBio] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   async function submit() {
     setError(null);
@@ -28,14 +31,91 @@ export default function AccountScreen() {
     }
   }
 
+  async function pickAvatar() {
+    if (!auth) return;
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { Alert.alert("Permission needed", "Please allow photo access."); return; }
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.5, base64: true, allowsEditing: true, aspect: [1, 1] });
+    if (picked.canceled || !picked.assets[0]?.base64) return;
+    setBusy(true);
+    try {
+      const asset = picked.assets[0];
+      const dataUrl = `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}`;
+      const up = await authFetch("/uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl }) });
+      const upData = (await up.json()) as { url?: string; error?: { message?: string } };
+      if (!up.ok || !upData.url) throw new Error(upData.error?.message ?? "Upload failed");
+      const avatarUrl = upData.url.startsWith("http") ? upData.url : `${API_BASE_URL}${upData.url}`;
+      const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatarUrl }) });
+      if (!res.ok) throw new Error("Could not save profile photo.");
+      await refreshMe();
+    } catch (e) {
+      Alert.alert("Photo upload", e instanceof Error ? e.message : "Failed.");
+    } finally { setBusy(false); }
+  }
+
+  async function saveProfile() {
+    if (!auth) return;
+    setBusy(true);
+    try {
+      const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ area: area.trim() || undefined, bio: bio.trim() || undefined }) });
+      if (!res.ok) throw new Error("Could not save profile.");
+      await refreshMe();
+      setEditing(false);
+    } catch (e) {
+      Alert.alert("Profile", e instanceof Error ? e.message : "Failed.");
+    } finally { setBusy(false); }
+  }
+
   if (auth) {
+    const initials = auth.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
     return (
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.container}>
+          <View style={styles.profileHero}>
+            <Pressable onPress={() => void pickAvatar()} style={styles.avatarWrap}>
+              {auth.user.avatarUrl ? (
+                <Image source={{ uri: auth.user.avatarUrl }} style={styles.avatar} />
+              ) : (
+                <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials || "?"}</Text></View>
+              )}
+              <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>{busy ? "..." : "Edit"}</Text></View>
+            </Pressable>
+            <Text style={styles.profileName}>{auth.user.name}</Text>
+            <Text style={styles.profileArea}>{auth.user.area || "Add your area"}</Text>
+            <View style={styles.statRow}>
+              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{(auth.user.role || "USER").toLowerCase()}</Text><Text style={styles.statLabel}>Role</Text></View>
+            </View>
+          </View>
+
           <View style={styles.card}>
-            <Text style={styles.title}>Hi, {auth.user.name}</Text>
-            <Text style={styles.muted}>Area: {auth.user.area || "—"}</Text>
-            <Text style={styles.muted}>Trust score: {auth.user.trustScore ?? 100}</Text>
+            <View style={styles.cardHeader}>
+              <Text style={styles.sectionTitle}>Profile</Text>
+              <Pressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); }}>
+                <Text style={styles.linkText}>{editing ? "Cancel" : "Edit"}</Text>
+              </Pressable>
+            </View>
+            {editing ? (
+              <>
+                <Text style={styles.label}>Area / City</Text>
+                <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City" />
+                <Text style={styles.label}>Bio</Text>
+                <TextInput style={[styles.input, styles.multiline]} value={bio} onChangeText={setBio} placeholder="Short intro (optional)" multiline />
+                <Pressable style={styles.button} onPress={() => void saveProfile()} disabled={busy}>
+                  <Text style={styles.buttonText}>{busy ? "Saving..." : "Save profile"}</Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <Text style={styles.muted}>Bio: {auth.user.bio || "No bio yet."}</Text>
+                <Text style={styles.muted}>Tap your photo to add a profile picture.</Text>
+              </>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Account</Text>
+            <Text style={styles.muted}>Signed in with your full name and PIN.</Text>
             <Pressable style={styles.secondaryBtn} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
           </View>
         </ScrollView>
@@ -87,13 +167,28 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFF8EE" },
+  safe: { flex: 1, backgroundColor: "#F6F1E8" },
   container: { padding: 20, gap: 16, paddingBottom: 40 },
-  hero: { backgroundColor: "#1F6F4A", borderRadius: 20, padding: 20, gap: 8 },
-  eyebrow: { color: "#F9D77E", fontWeight: "800", fontSize: 12, textTransform: "uppercase" },
-  title: { color: "#FFFDF7", fontSize: 30, fontWeight: "900" },
-  subtitle: { color: "#EAF4EC", fontSize: 14, lineHeight: 21 },
+  hero: { backgroundColor: "#1E5B3F", borderRadius: 22, padding: 22, gap: 8 },
+  eyebrow: { color: "#F3D27A", fontWeight: "800", fontSize: 12, textTransform: "uppercase" },
+  title: { color: "#FFF9EF", fontSize: 30, fontWeight: "900" },
+  subtitle: { color: "#E6EFE8", fontSize: 14, lineHeight: 21 },
+  profileHero: { backgroundColor: "#1E5B3F", borderRadius: 24, padding: 24, gap: 10, alignItems: "center" },
+  avatarWrap: { width: 96, height: 96 },
+  avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: "#DCEFE3" },
+  avatarFallback: { width: 96, height: 96, borderRadius: 48, backgroundColor: "#E7B24A", alignItems: "center", justifyContent: "center" },
+  avatarInitials: { fontSize: 30, fontWeight: "900", color: "#2F2412" },
+  avatarBadge: { position: "absolute", right: -2, bottom: -2, backgroundColor: "#FFF9EF", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  avatarBadgeText: { fontSize: 10, fontWeight: "800", color: "#1E5B3F" },
+  profileName: { color: "#FFF9EF", fontSize: 26, fontWeight: "900", textAlign: "center" },
+  profileArea: { color: "#DCEFE3", fontSize: 14 },
+  statRow: { flexDirection: "row", gap: 12, marginTop: 4 },
+  stat: { backgroundColor: "rgba(255,249,239,0.12)", borderRadius: 14, paddingVertical: 10, paddingHorizontal: 18, alignItems: "center", minWidth: 96 },
+  statValue: { color: "#FFF9EF", fontSize: 20, fontWeight: "900" },
+  statLabel: { color: "#DCEFE3", fontSize: 12, marginTop: 2 },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
+  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  sectionTitle: { fontSize: 18, fontWeight: "800", color: "#2D241C" },
   row: { flexDirection: "row", gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: "#FFF8EE", borderWidth: 1, borderColor: "#E6D6B8" },
   chipActive: { backgroundColor: "#1F6F4A", borderColor: "#1F6F4A" },
@@ -101,12 +196,14 @@ const styles = StyleSheet.create({
   chipTextActive: { color: "#FFFDF7" },
   label: { fontSize: 13, fontWeight: "700", color: "#5B3A1A" },
   input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C" },
+  multiline: { minHeight: 72, textAlignVertical: "top" },
   hint: { fontSize: 12, color: "#7A6A5A" },
   error: { color: "#B33A2B", fontSize: 13 },
-  muted: { fontSize: 14, color: "#5A4A3A" },
-  button: { backgroundColor: "#F2B94B", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 4 },
+  muted: { fontSize: 14, color: "#5A4A3A", lineHeight: 20 },
+  linkText: { color: "#1E5B3F", fontWeight: "800" },
+  button: { backgroundColor: "#E7B24A", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 4 },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#3D2A10", fontWeight: "800", fontSize: 15 },
-  secondaryBtn: { marginTop: 8, alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: "#FFF1D6" },
+  buttonText: { color: "#2F2412", fontWeight: "800", fontSize: 15 },
+  secondaryBtn: { marginTop: 4, alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: "#FFF1D6" },
   secondaryBtnText: { color: "#6A4A1E", fontWeight: "800" },
 });

@@ -12,6 +12,8 @@ export type AuthUser = {
   name: string;
   email?: string | null;
   area?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
   role: string;
   trustScore?: number;
 };
@@ -24,6 +26,7 @@ type AuthContextValue = {
   login: (name: string, pin: string) => Promise<void>;
   register: (input: { name: string; pin: string; area?: string }) => Promise<void>;
   logout: () => void;
+  refreshMe: () => Promise<void>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
 };
 
@@ -111,7 +114,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return safeFetch(`${API_BASE_URL}${path}`, { ...init, headers });
   }
 
-  const value = useMemo(() => ({ auth, ready, login, register, logout, authFetch }), [auth, ready]);
+  async function refreshMe() {
+    if (!auth?.token) return;
+    const res = await authFetch("/auth/me");
+    if (!res.ok) return;
+    const data = (await res.json()) as { user: AuthUser };
+    setAndStore({ token: auth.token, user: data.user });
+  }
+
+  const value = useMemo(() => ({ auth, ready, login, register, logout, refreshMe, authFetch }), [auth, ready]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -128,7 +128,7 @@ export default function HomeScreen() {
   if (langReady && needsLang) {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.landingContainer}>
+        <View style={styles.langPromptWrap}>
           <View style={styles.langPrompt}>
             <Text style={styles.brandMarkDark}>HiramBayan</Text>
             <Text style={styles.langPromptTitle}>Choose your language</Text>
@@ -141,7 +141,7 @@ export default function HomeScreen() {
               ))}
             </View>
           </View>
-        </ScrollView>
+        </View>
       </SafeAreaView>
     );
   }
@@ -302,7 +302,8 @@ const styles = StyleSheet.create({
   smallButtonText: { color: "#3D2A10", fontWeight: "800" },
   subtleAppLink: { alignSelf: "center", paddingVertical: 8, marginTop: 4 },
   subtleAppLinkText: { color: "#8A7A63", fontSize: 12, fontWeight: "700", textDecorationLine: "underline" },
-  langPrompt: { backgroundColor: "#FFF9EF", borderRadius: 24, padding: 24, gap: 8, borderWidth: 1, borderColor: "#ECDDC2" },
+  langPromptWrap: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "#F6F1E8" },
+  langPrompt: { width: "100%", maxWidth: 420, backgroundColor: "#FFF9EF", borderRadius: 24, padding: 24, gap: 8, borderWidth: 1, borderColor: "#ECDDC2" },
   brandMarkDark: { color: "#1E5B3F", fontSize: 15, fontWeight: "800" },
   langPromptTitle: { fontSize: 30, lineHeight: 36, fontWeight: "900", color: "#2B241C" },
   langOption: { padding: 14, borderRadius: 14, backgroundColor: "#F6F1E8", borderWidth: 1, borderColor: "#E6D6B8" },

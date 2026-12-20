@@ -14,6 +14,7 @@ model User {
   passwordHash String
   area         String?
   bio          String?
+  avatarUrl    String?
   role         String    @default("USER") // USER | ADMIN
   trustScore   Int       @default(100) // deducted when booking rules are violated
   createdAt    DateTime  @default(now())
