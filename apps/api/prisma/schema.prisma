@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String?   @unique
+  name         String    @unique
+  passwordHash String
+  area         String?
+  bio          String?
+  role         String    @default("USER") // USER | ADMIN
+  trustScore   Int       @default(100) // deducted when booking rules are violated
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tools            Tool[]    @relation("ToolOwner")
+  bookings         Booking[] @relation("BookingBorrower")
+  sentMessages     Message[] @relation("MessageSender")
+  receivedMessages Message[] @relation("MessageReceiver")
+  reviewsWritten   Review[]  @relation("ReviewAuthor")
+  reviewsReceived  Review[]  @relation("ReviewTarget")
+  reportsMade      Report[]  @relation("ReportReporter")
+}
+
+model Tool {
+  id           String   @id @default(cuid())
+  ownerId      String
+  title        String
+  description  String
+  category     String
+  condition    String
+  imageUrl     String?  // photo of the item (uploaded/taken by user)
+  listingType  String   @default("LEND") // LEND (pahiram) | NEED (hanap/kailangan)
+  depositCents Int?
+  feeCents     Int?     // optional rental fee; null = free
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  owner    User      @relation("ToolOwner", fields: [ownerId], references: [id])
+  bookings Booking[]
+  reviews  Review[]
+  reports  Report[]
+
+  @@index([ownerId])
+  @@index([category])
+  @@index([listingType])
+}
+
+model Booking {
+  id                     String    @id @default(cuid())
+  toolId                 String
+  borrowerId             String
+  startDate              DateTime
+  returnDueAt            DateTime  // when the borrower must return the item
+  borrowDays             Int       // how long the item will be borrowed
+  intendedUse            String    // what the borrower will use it for
+  status                 String    @default("PENDING") // PENDING | APPROVED | DECLINED | PICKED_UP | RETURNED | CANCELLED | OVERDUE
+  note                   String?
+  returnedAt             DateTime?
+  violationType          String?   // e.g. LATE_RETURN | DAMAGE | MISUSE | NO_SHOW
+  trustPenalty           Int       @default(0) // trust-score points deducted for violations
+  agreementVersion       String    @default("v1")
+  agreementAccepted      Boolean   @default(false)
+  agreementAcceptedAt    DateTime?
+  agreementSnapshot      String?   // plain-text agreement accepted by borrower
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  tool     Tool @relation(fields: [toolId], references: [id])
+  borrower User @relation("BookingBorrower", fields: [borrowerId], references: [id])
+
+  @@index([toolId])
+  @@index([borrowerId])
+  @@index([startDate, returnDueAt])
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  bookingId  String?
+  body       String
+  createdAt  DateTime @default(now())
+  readAt     DateTime?
+
+  sender   User @relation("MessageSender", fields: [senderId], references: [id])
+  receiver User @relation("MessageReceiver", fields: [receiverId], references: [id])
+
+  @@index([senderId, receiverId])
+  @@index([bookingId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  bookingId String?  @unique
+  toolId    String?
+  authorId  String
+  targetUserId String
+  rating    Int      // 1-5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  author     User  @relation("ReviewAuthor", fields: [authorId], references: [id])
+  targetUser User  @relation("ReviewTarget", fields: [targetUserId], references: [id])
+  tool       Tool? @relation(fields: [toolId], references: [id])
+
+  @@index([targetUserId])
+  @@index([toolId])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  reporterId  String
+  toolId      String?
+  targetUserId String?
+  reason      String
+  details     String?
+  status      String   @default("OPEN") // OPEN | REVIEWED | DISMISSED
+  createdAt   DateTime @default(now())
+
+  reporter User  @relation("ReportReporter", fields: [reporterId], references: [id])
+  tool     Tool? @relation(fields: [toolId], references: [id])
+
+  @@index([status])
+}

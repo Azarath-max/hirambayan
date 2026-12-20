@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: API install + typecheck
+        working-directory: apps/api
+        run: |
+          npm ci
+          npx prisma generate
+          npx tsc -p tsconfig.json --noEmit
+      - name: Mobile install + typecheck
+        working-directory: apps/mobile
+        run: |
+          npm ci
+          npx tsc --noEmit

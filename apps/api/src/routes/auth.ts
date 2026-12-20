@@ -1,0 +1,77 @@
+import { Router } from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { z } from "zod";
+import { prisma } from "../prisma.js";
+import { env } from "../env.js";
+import { requireAuth } from "../middleware/auth.js";
+
+export const authRouter = Router();
+
+const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(5, "Please enter your full name")
+    .max(100)
+    .refine((v) => v.split(/\s+/).filter(Boolean).length >= 2, {
+      message: "Please enter your full name (first and last name) for safety.",
+    }),
+  pin: z.string().regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits."),
+  area: z.string().max(100).optional(),
+});
+
+authRouter.post("/register", async (req, res) => {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+  const { name, pin, area } = parsed.data;
+  const normalizedName = name.trim();
+  const existing = await prisma.user.findUnique({ where: { name: normalizedName } });
+  if (existing) {
+    return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This name is already registered. Use your full name or log in." } });
+  }
+  const passwordHash = await bcrypt.hash(pin, 10);
+  const user = await prisma.user.create({
+    data: { name: normalizedName, passwordHash, area },
+    select: { id: true, name: true, email: true, area: true, role: true, trustScore: true, createdAt: true },
+  });
+  const token = jwt.sign({ userId: user.id, role: user.role }, env.JWT_SECRET, { expiresIn: "30d" });
+  return res.status(201).json({ user, token });
+});
+
+const loginSchema = z.object({
+  name: z.string().trim().min(1),
+  pin: z.string().min(1),
+});
+
+authRouter.post("/login", async (req, res) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+  const { name, pin } = parsed.data;
+  const user = await prisma.user.findUnique({ where: { name: name.trim() } });
+  if (!user) {
+    return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid name or PIN" } });
+  }
+  const ok = await bcrypt.compare(pin, user.passwordHash);
+  if (!ok) {
+    return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid name or PIN" } });
+  }
+  const token = jwt.sign({ userId: user.id, role: user.role }, env.JWT_SECRET, { expiresIn: "30d" });
+  return res.json({
+    user: { id: user.id, name: user.name, email: user.email, area: user.area, role: user.role, trustScore: user.trustScore, createdAt: user.createdAt },
+    token,
+  });
+});
+
+authRouter.get("/me", requireAuth, async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.auth!.userId },
+    select: { id: true, name: true, email: true, area: true, bio: true, role: true, trustScore: true, createdAt: true },
+  });
+  if (!user) return res.status(404).json({ error: { code: "NOT_FOUND", message: "User not found" } });
+  return res.json({ user });
+});

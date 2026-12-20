@@ -1,0 +1,114 @@
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import Constants from "expo-constants";
+
+const API_BASE_URL =
+  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ?? "http://localhost:4000";
+const STORAGE_KEY = "hirambayan_auth";
+
+export type AuthUser = {
+  id: string;
+  name: string;
+  email?: string | null;
+  area?: string | null;
+  role: string;
+  trustScore?: number;
+};
+
+type AuthState = { token: string; user: AuthUser } | null;
+
+type AuthContextValue = {
+  auth: AuthState;
+  ready: boolean;
+  login: (name: string, pin: string) => Promise<void>;
+  register: (input: { name: string; pin: string; area?: string }) => Promise<void>;
+  logout: () => void;
+  authFetch: (path: string, init?: RequestInit) => Promise<Response>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+function loadStored(): AuthState {
+  try {
+    const raw = (globalThis as any).localStorage?.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as AuthState;
+  } catch {
+    return null;
+  }
+}
+
+function saveStored(value: AuthState) {
+  try {
+    const ls = (globalThis as any).localStorage;
+    if (!ls) return;
+    if (value) ls.setItem(STORAGE_KEY, JSON.stringify(value));
+    else ls.removeItem(STORAGE_KEY);
+  } catch {}
+}
+
+async function readError(res: Response): Promise<string> {
+  try {
+    const data = (await res.json()) as { error?: { message?: string; details?: { fieldErrors?: Record<string, string[]> } } };
+    const fieldErrors = data.error?.details?.fieldErrors;
+    const firstField = fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined;
+    return firstField || data.error?.message || `Request failed (${res.status})`;
+  } catch {
+    return `Request failed (${res.status})`;
+  }
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [auth, setAuth] = useState<AuthState>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    setAuth(loadStored());
+    setReady(true);
+  }, []);
+
+  function setAndStore(value: AuthState) {
+    setAuth(value);
+    saveStored(value);
+  }
+
+  async function login(name: string, pin: string) {
+    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, pin }),
+    });
+    if (!res.ok) throw new Error(await readError(res));
+    const data = (await res.json()) as { token: string; user: AuthUser };
+    setAndStore({ token: data.token, user: data.user });
+  }
+
+  async function register(input: { name: string; pin: string; area?: string }) {
+    const res = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await readError(res));
+    const data = (await res.json()) as { token: string; user: AuthUser };
+    setAndStore({ token: data.token, user: data.user });
+  }
+
+  function logout() { setAndStore(null); }
+
+  async function authFetch(path: string, init: RequestInit = {}) {
+    const headers = new Headers(init.headers || {});
+    if (auth?.token) headers.set("Authorization", `Bearer ${auth.token}`);
+    return fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  }
+
+  const value = useMemo(() => ({ auth, ready, login, register, logout, authFetch }), [auth, ready]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
+}
+
+export { API_BASE_URL };

@@ -1,0 +1,269 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../prisma.js";
+import { requireAuth } from "../middleware/auth.js";
+
+export const bookingsRouter = Router();
+
+const createBookingSchema = z.object({
+  toolId: z.string().min(1),
+  startDate: z.string().datetime(),
+  borrowDays: z.number().int().min(1).max(30),
+  intendedUse: z.string().min(3).max(300),
+  note: z.string().max(500).optional(),
+  agreementAccepted: z.literal(true),
+  agreementVersion: z.string().min(1).max(20).default("v1"),
+});
+
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
+}
+
+function buildAgreementSnapshot(input: {
+  borrowerName: string;
+  ownerName: string;
+  toolTitle: string;
+  borrowDays: number;
+  startDate: Date;
+  returnDueAt: Date;
+  intendedUse: string;
+  agreementVersion: string;
+}): string {
+  const start = input.startDate.toISOString().slice(0, 10);
+  const due = input.returnDueAt.toISOString().slice(0, 10);
+  return [
+    `HIRAMBAYAN BORROWING AGREEMENT (${input.agreementVersion})`,
+    `Date accepted: ${new Date().toISOString()}`,
+    "",
+    `Borrower: ${input.borrowerName}`,
+    `Owner/Lender: ${input.ownerName}`,
+    `Item: ${input.toolTitle}`,
+    `Intended use: ${input.intendedUse}`,
+    `Borrow period: ${input.borrowDays} day(s)`,
+    `Start date: ${start}`,
+    `Return due date: ${due}`,
+    "",
+    "Terms:",
+    "1. Borrower will use the item only for the stated intended use and will take reasonable care of it.",
+    "2. Borrower will return the item on or before the return due date in the same condition, normal wear excepted.",
+    "3. Borrower is responsible for loss, damage, or misuse caused during the borrowing period.",
+    "4. Late return or rule violation may result in trust-score deductions and account restrictions on HiramBayan.",
+    "5. Both parties confirm the details above are accurate and agree to communicate in good faith about pickup/return.",
+  ].join("\n");
+}
+
+bookingsRouter.post("/", requireAuth, async (req, res) => {
+  const parsed = createBookingSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+
+  const { toolId, startDate, borrowDays, intendedUse, note, agreementAccepted, agreementVersion } = parsed.data;
+  const start = new Date(startDate);
+  if (Number.isNaN(start.getTime())) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid startDate" } });
+  }
+
+  const tool = await prisma.tool.findUnique({ where: { id: toolId }, include: { owner: { select: { name: true } } } });
+  if (!tool || !tool.isActive) {
+    return res.status(404).json({ error: { code: "NOT_FOUND", message: "Tool not found" } });
+  }
+  if (tool.ownerId === req.auth!.userId) {
+    return res.status(400).json({ error: { code: "INVALID_REQUEST", message: "You cannot borrow your own tool" } });
+  }
+
+  const borrower = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { name: true } });
+  if (!borrower) {
+    return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "User not found" } });
+  }
+
+  const returnDueAt = addDays(start, borrowDays);
+  const agreementSnapshot = buildAgreementSnapshot({
+    borrowerName: borrower.name,
+    ownerName: tool.owner.name,
+    toolTitle: tool.title,
+    borrowDays,
+    startDate: start,
+    returnDueAt,
+    intendedUse,
+    agreementVersion,
+  });
+
+  // Block overlapping approved/picked up bookings for the same tool.
+  const conflict = await prisma.booking.findFirst({
+    where: {
+      toolId,
+      status: { in: ["APPROVED", "PICKED_UP"] },
+      startDate: { lt: returnDueAt },
+      returnDueAt: { gt: start },
+    },
+    select: { id: true },
+  });
+  if (conflict) {
+    return res.status(409).json({ error: { code: "BOOKING_CONFLICT", message: "Tool is not available for the selected dates" } });
+  }
+
+  const booking = await prisma.booking.create({
+    data: {
+      toolId,
+      borrowerId: req.auth!.userId,
+      startDate: start,
+      returnDueAt,
+      borrowDays,
+      intendedUse,
+      note,
+      agreementAccepted,
+      agreementAcceptedAt: new Date(),
+      agreementVersion,
+      agreementSnapshot,
+    },
+    include: { tool: { select: { id: true, title: true, ownerId: true } } },
+  });
+
+  return res.status(201).json({ booking, agreement: { version: agreementVersion, accepted: true, snapshot: agreementSnapshot } });
+});
+
+bookingsRouter.get("/mine", requireAuth, async (req, res) => {
+  const bookings = await prisma.booking.findMany({
+    where: { borrowerId: req.auth!.userId },
+    include: { tool: { select: { id: true, title: true, category: true, ownerId: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return res.json({ bookings });
+});
+
+bookingsRouter.get("/incoming", requireAuth, async (req, res) => {
+  const bookings = await prisma.booking.findMany({
+    where: { tool: { ownerId: req.auth!.userId } },
+    include: {
+      tool: { select: { id: true, title: true, category: true } },
+      borrower: { select: { id: true, name: true, trustScore: true, area: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return res.json({ bookings });
+});
+
+const statusSchema = z.object({ status: z.enum(["APPROVED", "DECLINED", "PICKED_UP", "CANCELLED"]) });
+
+bookingsRouter.patch("/:id/status", requireAuth, async (req, res) => {
+  const parsed = statusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+  const bookingId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { tool: true } });
+  if (!booking) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+
+  const next = parsed.data.status;
+  const isOwner = booking.tool.ownerId === req.auth!.userId;
+  const isBorrower = booking.borrowerId === req.auth!.userId;
+
+  const allowed =
+    (next === "APPROVED" && isOwner && booking.status === "PENDING") ||
+    (next === "DECLINED" && isOwner && booking.status === "PENDING") ||
+    (next === "PICKED_UP" && isOwner && booking.status === "APPROVED") ||
+    (next === "CANCELLED" && (isBorrower || isOwner) && ["PENDING", "APPROVED"].includes(booking.status));
+
+  if (!allowed) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "Status change not allowed" } });
+  }
+
+  const updated = await prisma.booking.update({ where: { id: bookingId }, data: { status: next } });
+  return res.json({ booking: updated });
+});
+
+bookingsRouter.get("/:id/agreement", requireAuth, async (req, res) => {
+  const bookingId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { tool: { select: { ownerId: true, title: true } }, borrower: { select: { id: true, name: true } } },
+  });
+  if (!booking) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+  if (booking.borrowerId !== req.auth!.userId && booking.tool.ownerId !== req.auth!.userId) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "Not allowed" } });
+  }
+  return res.json({
+    agreement: {
+      version: booking.agreementVersion,
+      accepted: booking.agreementAccepted,
+      acceptedAt: booking.agreementAcceptedAt,
+      snapshot: booking.agreementSnapshot,
+    },
+  });
+});
+
+const returnSchema = z.object({
+  returnedAt: z.string().datetime().optional(),
+});
+
+bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
+  const parsed = returnSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+
+  const bookingId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { tool: true, borrower: true },
+  });
+  if (!booking) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+
+  // Only the tool owner (or admin later) can confirm return.
+  if (booking.tool.ownerId !== req.auth!.userId) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "Only the tool owner can confirm return" } });
+  }
+  if (!["APPROVED", "PICKED_UP", "OVERDUE"].includes(booking.status)) {
+    return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Booking cannot be marked returned in its current status" } });
+  }
+
+  const returnedAt = parsed.data.returnedAt ? new Date(parsed.data.returnedAt) : new Date();
+  const isLate = returnedAt.getTime() > booking.returnDueAt.getTime();
+  const lateDays = isLate
+    ? Math.ceil((returnedAt.getTime() - booking.returnDueAt.getTime()) / (1000 * 60 * 60 * 24))
+    : 0;
+  // Rule: -5 trust points per late day (minimum 5 when late), capped at 50.
+  const trustPenalty = isLate ? Math.min(50, Math.max(5, lateDays * 5)) : 0;
+
+  const result = await prisma.$transaction(async (tx) => {
+    const updatedBooking = await tx.booking.update({
+      where: { id: booking.id },
+      data: {
+        status: "RETURNED",
+        returnedAt,
+        violationType: isLate ? "LATE_RETURN" : null,
+        trustPenalty,
+      },
+    });
+
+    if (trustPenalty > 0) {
+      await tx.user.update({
+        where: { id: booking.borrowerId },
+        data: { trustScore: { decrement: trustPenalty } },
+      });
+    }
+
+    const borrower = await tx.user.findUnique({
+      where: { id: booking.borrowerId },
+      select: { id: true, name: true, trustScore: true },
+    });
+
+    return { updatedBooking, borrower };
+  });
+
+  return res.json({
+    booking: result.updatedBooking,
+    violation: isLate
+      ? {
+          type: "LATE_RETURN",
+          lateDays,
+          trustPenalty: result.updatedBooking.trustPenalty,
+          borrowerTrustScore: result.borrower?.trustScore ?? null,
+          message: `Late return: ${lateDays} day(s) late. -${trustPenalty} trust score.`,
+        }
+      : null,
+  });
+});

@@ -1,0 +1,92 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../prisma.js";
+import { requireAuth } from "../middleware/auth.js";
+import { TOOL_CATEGORIES, isValidCategory, normalizeCategory } from "../categories.js";
+
+export const toolsRouter = Router();
+
+const createToolSchema = z.object({
+  title: z.string().min(1).max(120),
+  description: z.string().min(1).max(2000),
+  category: z.string().min(1).max(60),
+  condition: z.string().min(1).max(60),
+  imageUrl: z.string().min(1).max(2_000_000).optional(), // URL or uploaded path/data reference
+  listingType: z.enum(["LEND", "NEED"]).optional().default("LEND"),
+  depositCents: z.number().int().nonnegative().optional(),
+  feeCents: z.number().int().nonnegative().optional(),
+});
+
+toolsRouter.get("/categories", (_req, res) => {
+  return res.json({ categories: TOOL_CATEGORIES });
+});
+
+toolsRouter.get("/", async (req, res) => {
+  const rawCategory = typeof req.query.category === "string" ? req.query.category : undefined;
+  const category = rawCategory ? normalizeCategory(rawCategory) : undefined;
+  const q = typeof req.query.q === "string" ? req.query.q : undefined;
+  const listingType = typeof req.query.listingType === "string" ? req.query.listingType.toUpperCase() : undefined;
+
+  if (category && !isValidCategory(category)) {
+    return res.status(400).json({
+      error: {
+        code: "INVALID_CATEGORY",
+        message: "Unknown category. Use GET /tools/categories for allowed values.",
+        allowed: TOOL_CATEGORIES.map((c) => c.key),
+      },
+    });
+  }
+  if (listingType && listingType !== "LEND" && listingType !== "NEED") {
+    return res.status(400).json({ error: { code: "INVALID_LISTING_TYPE", message: "listingType must be LEND or NEED" } });
+  }
+
+  const tools = await prisma.tool.findMany({
+    where: {
+      isActive: true,
+      ...(category ? { category } : {}),
+      ...(listingType ? { listingType } : {}),
+      ...(q ? { title: { contains: q } } : {}),
+    },
+    include: { owner: { select: { id: true, name: true, area: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+  return res.json({ tools, ...(category ? { category } : {}), ...(listingType ? { listingType } : {}) });
+});
+
+toolsRouter.get("/:id", async (req, res) => {
+  const tool = await prisma.tool.findUnique({
+    where: { id: req.params.id },
+    include: {
+      owner: { select: { id: true, name: true, area: true } },
+      reviews: { orderBy: { createdAt: "desc" }, take: 10 },
+    },
+  });
+  if (!tool || !tool.isActive) {
+    return res.status(404).json({ error: { code: "NOT_FOUND", message: "Tool not found" } });
+  }
+  return res.json({ tool });
+});
+
+toolsRouter.post("/", requireAuth, async (req, res) => {
+  const parsed = createToolSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+
+  const category = normalizeCategory(parsed.data.category);
+  if (!isValidCategory(category)) {
+    return res.status(400).json({
+      error: {
+        code: "INVALID_CATEGORY",
+        message: "Unknown category. Use GET /tools/categories for allowed values.",
+        allowed: TOOL_CATEGORIES.map((c) => c.key),
+      },
+    });
+  }
+
+  const tool = await prisma.tool.create({
+    data: { ...parsed.data, category, ownerId: req.auth!.userId },
+  });
+  return res.status(201).json({ tool });
+});
