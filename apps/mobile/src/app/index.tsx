@@ -106,24 +106,34 @@ export default function HomeScreen() {
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.landingContainer}>
           <View style={styles.landingHero}>
-            <Text style={styles.eyebrow}>HiramBayan</Text>
-            <Text style={styles.landingTitle}>Hiram ng gamit,{"\n"}tulong sa kapitbahay.</Text>
-            <Text style={styles.subtitle}>Borrow, lend, and share tools in your community — fast, safe, and clear.</Text>
+            <Text style={styles.brandMark}>HiramBayan</Text>
+            <Text style={styles.landingTitle}>Hiram ng gamit.{"\n"}Tulong sa kapitbahay.</Text>
+            <Text style={styles.landingLead}>
+              Borrow, lend, or ask for tools in your community. Clear terms, real names, quick transactions.
+            </Text>
             <View style={styles.landingCard}>
-              <Text style={styles.landingCardTitle}>Get the app</Text>
-              <Text style={styles.muted}>Best experience on mobile. Download the Android app for quick access.</Text>
+              <Text style={styles.landingCardTitle}>Get the Android app</Text>
+              <Text style={styles.landingCardBody}>Made for quick hiraman on your phone.</Text>
               {APK_URL ? (
-                <Pressable style={styles.heroButton} onPress={() => void Linking.openURL(APK_URL)}>
-                  <Text style={styles.heroButtonText}>Download App (APK)</Text>
+                <Pressable style={styles.primaryAction} onPress={() => void Linking.openURL(APK_URL)}>
+                  <Text style={styles.primaryActionText}>Download APK</Text>
                 </Pressable>
               ) : (
-                <View style={styles.downloadPending}><Text style={styles.downloadPendingText}>APK download link will be available here soon.</Text></View>
+                <View style={styles.downloadPending}>
+                  <Text style={styles.downloadPendingText}>APK download will appear here once the build is ready.</Text>
+                </View>
               )}
-              <Pressable style={styles.webLink} onPress={() => setShowWeb(true)}>
-                <Text style={styles.webLinkText}>Use website instead →</Text>
+              <Pressable style={styles.secondaryAction} onPress={() => setShowWeb(true)}>
+                <Text style={styles.secondaryActionText}>Continue on website</Text>
               </Pressable>
             </View>
-            <Text style={styles.landingFoot}>Free to use • Full name + PIN • Community trust</Text>
+            <View style={styles.trustRow}>
+              <Text style={styles.trustItem}>Full name + PIN</Text>
+              <Text style={styles.trustDot}>•</Text>
+              <Text style={styles.trustItem}>Photo listings</Text>
+              <Text style={styles.trustDot}>•</Text>
+              <Text style={styles.trustItem}>Agreement record</Text>
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -202,16 +212,23 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#FFF8EE" },
   container: { padding: 24, gap: 16, paddingBottom: 40 },
-  landingContainer: { padding: 24, paddingVertical: 40, flexGrow: 1, justifyContent: "center" },
-  landingHero: { backgroundColor: "#1F6F4A", borderRadius: 28, padding: 28, gap: 16 },
-  landingTitle: { fontSize: 38, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
-  landingCard: { backgroundColor: "#FFFDF7", borderRadius: 18, padding: 18, gap: 12 },
-  landingCardTitle: { fontSize: 18, fontWeight: "800", color: "#2D241C" },
-  downloadPending: { backgroundColor: "#FFF1D6", borderRadius: 10, padding: 12, borderWidth: 1, borderColor: "#F0D9A8" },
+  landingContainer: { padding: 20, paddingVertical: 28, flexGrow: 1, justifyContent: "center", backgroundColor: "#F6F1E8" },
+  landingHero: { backgroundColor: "#1E5B3F", borderRadius: 28, padding: 28, gap: 18, borderWidth: 1, borderColor: "#2A6A4C" },
+  brandMark: { color: "#F3D27A", fontSize: 15, fontWeight: "800", letterSpacing: 0.5 },
+  landingTitle: { fontSize: 40, lineHeight: 46, fontWeight: "900", color: "#FFF9EF", maxWidth: 520 },
+  landingLead: { fontSize: 16, lineHeight: 25, color: "#E6EFE8", maxWidth: 520 },
+  landingCard: { backgroundColor: "#FFF9EF", borderRadius: 20, padding: 20, gap: 10, marginTop: 4 },
+  landingCardTitle: { fontSize: 20, fontWeight: "800", color: "#2B241C" },
+  landingCardBody: { fontSize: 14, lineHeight: 21, color: "#5E5347" },
+  primaryAction: { backgroundColor: "#E7B24A", paddingVertical: 14, borderRadius: 12, alignItems: "center", marginTop: 4 },
+  primaryActionText: { color: "#2F2412", fontWeight: "900", fontSize: 16 },
+  secondaryAction: { paddingVertical: 10, alignItems: "center" },
+  secondaryActionText: { color: "#1E5B3F", fontWeight: "800", fontSize: 15 },
+  downloadPending: { backgroundColor: "#F4EBDD", borderRadius: 12, padding: 12, borderWidth: 1, borderColor: "#E6D8BF" },
   downloadPendingText: { color: "#6A4A1E", fontSize: 13, lineHeight: 19 },
-  webLink: { paddingVertical: 6 },
-  webLinkText: { color: "#1F6F4A", fontWeight: "800", fontSize: 15, textDecorationLine: "underline" },
-  landingFoot: { color: "#DCEFE3", fontSize: 12, textAlign: "center" },
+  trustRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  trustItem: { color: "#D7E6DB", fontSize: 12, fontWeight: "700" },
+  trustDot: { color: "#F3D27A", fontSize: 12 },
   hero: { backgroundColor: "#1F6F4A", borderRadius: 24, padding: 24, gap: 10 },
   eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: "#F9D77E" },
   title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
