@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
@@ -9,7 +9,6 @@ const API_BASE_URL =
   (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ||
   "http://localhost:4000";
 
-type HealthState = { ok: boolean; service?: string } | { error: true } | null;
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 type ToolItem = { id: string; title: string; category: string; listingType?: string; description: string; imageUrl?: string | null };
 
@@ -31,8 +30,7 @@ const CATEGORIES = [
 
 const COPY: Record<Lang, {
   eyebrow: string; tagline: string; subtitle: string; browse: string; browseHint: string;
-  all: string; noTools: string; borrowCta: string; postCta: string; apiStatus: string; checking: string;
-  apiError: string; connected: string; retry: string; langLabel: string; agreement: string; agreementText: string;
+  all: string; noTools: string; borrowCta: string; postCta: string; langLabel: string; agreement: string; agreementText: string;
 }> = {
   taglish: {
     eyebrow: "Para sa bawat komunidad",
@@ -41,7 +39,7 @@ const COPY: Record<Lang, {
     browse: "Hanap by gamit",
     browseHint: "Piliin ang usage para lumabas ang tamang tools (hal. Plumbing).",
     all: "Lahat", noTools: "Wala pang item sa category na 'to.", borrowCta: "Gawa ng Hiram Request", postCta: "Post item (Pahiram/Kailangan)",
-    apiStatus: "API status", checking: "Checking...", apiError: "Hindi pa maabot ang API", connected: "Connected", retry: "I-check ulit", langLabel: "Piliin ang wika",
+    langLabel: "Piliin ang wika",
     agreement: "May kasunduan", agreementText: "Bawat hiram may one-tap agreement + return due date para klaro at fair.",
   },
   tagalog: {
@@ -51,7 +49,7 @@ const COPY: Record<Lang, {
     browse: "Hanap ayon sa gamit",
     browseHint: "Pumili ng gamit para lumabas ang tamang mga kagamitan (hal. Plumbing).",
     all: "Lahat", noTools: "Wala pang item sa kategoryang ito.", borrowCta: "Gumawa ng Hiling na Hiramin", postCta: "Mag-post ng item (Pahiram/Kailangan)",
-    apiStatus: "Katayuan ng API", checking: "Sinusuri...", apiError: "Hindi pa maabot ang API", connected: "Nakakonekta", retry: "Suriin muli", langLabel: "Pumili ng wika",
+    langLabel: "Pumili ng wika",
     agreement: "May kasunduan", agreementText: "Bawat hiram ay may one-tap na kasunduan at takdang petsa ng pagsasauli.",
   },
   bisaya: {
@@ -61,7 +59,7 @@ const COPY: Record<Lang, {
     browse: "Pangita base sa gamit",
     browseHint: "Pilia ang gamit para mogawas ang saktong tools (pananglitan Plumbing).",
     all: "Tanan", noTools: "Wala pay item ani nga kategorya.", borrowCta: "Himo og Hiram Request", postCta: "Post og item (Pahulam/Kailangan)",
-    apiStatus: "Kahimtang sa API", checking: "Gisusi...", apiError: "Dili pa maabot ang API", connected: "Konektado", retry: "Susiha balik", langLabel: "Pilia ang pinulongan",
+    langLabel: "Pilia ang pinulongan",
     agreement: "Naay kasabutan", agreementText: "Matag hiram naay one-tap agreement ug return due date para klaro ug patas.",
   },
   english: {
@@ -71,29 +69,21 @@ const COPY: Record<Lang, {
     browse: "Browse by use",
     browseHint: "Pick a use to see matching tools (e.g. Plumbing).",
     all: "All", noTools: "No items in this category yet.", borrowCta: "Create Borrow Request", postCta: "Post item (Lend/Need)",
-    apiStatus: "API status", checking: "Checking...", apiError: "API is not reachable yet", connected: "Connected", retry: "Check again", langLabel: "Choose language",
+    langLabel: "Choose language",
     agreement: "Built-in agreement", agreementText: "Every borrow has a one-tap agreement and return due date for clarity and fairness.",
   },
 };
 
+const APK_URL = process.env.EXPO_PUBLIC_APK_URL || (Constants.expoConfig?.extra?.apkUrl as string | undefined) || "";
+
 export default function HomeScreen() {
   const { auth } = useAuth();
-  const [health, setHealth] = useState<HealthState>(null);
   const [lang, setLang] = useState<Lang>("taglish");
   const [category, setCategory] = useState<string>("all");
   const [tools, setTools] = useState<ToolItem[]>([]);
   const [loadingTools, setLoadingTools] = useState(false);
+  const [showWeb, setShowWeb] = useState(Platform.OS !== "web");
   const t = COPY[lang];
-
-  async function checkHealth() {
-    try {
-      const res = await fetch(`${API_BASE_URL}/health`);
-      const data = (await res.json()) as { ok: boolean; service?: string };
-      setHealth(data);
-    } catch {
-      setHealth({ error: true });
-    }
-  }
 
   async function loadTools(selected: string) {
     setLoadingTools(true);
@@ -109,8 +99,36 @@ export default function HomeScreen() {
     }
   }
 
-  useEffect(() => { void checkHealth(); }, []);
   useEffect(() => { void loadTools(category); }, [category]);
+
+  if (!showWeb) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={styles.landingContainer}>
+          <View style={styles.landingHero}>
+            <Text style={styles.eyebrow}>HiramBayan</Text>
+            <Text style={styles.landingTitle}>Hiram ng gamit,{"\n"}tulong sa kapitbahay.</Text>
+            <Text style={styles.subtitle}>Borrow, lend, and share tools in your community — fast, safe, and clear.</Text>
+            <View style={styles.landingCard}>
+              <Text style={styles.landingCardTitle}>Get the app</Text>
+              <Text style={styles.muted}>Best experience on mobile. Download the Android app for quick access.</Text>
+              {APK_URL ? (
+                <Pressable style={styles.heroButton} onPress={() => void Linking.openURL(APK_URL)}>
+                  <Text style={styles.heroButtonText}>Download App (APK)</Text>
+                </Pressable>
+              ) : (
+                <View style={styles.downloadPending}><Text style={styles.downloadPendingText}>APK download link will be available here soon.</Text></View>
+              )}
+              <Pressable style={styles.webLink} onPress={() => setShowWeb(true)}>
+                <Text style={styles.webLinkText}>Use website instead →</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.landingFoot}>Free to use • Full name + PIN • Community trust</Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -176,15 +194,6 @@ export default function HomeScreen() {
           <Text style={styles.cardLabel}>{t.agreement}</Text>
           <Text style={styles.body}>{t.agreementText}</Text>
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>{t.apiStatus}</Text>
-          <Text style={styles.cardValue}>
-            {health === null ? t.checking : "error" in health ? t.apiError : health.ok ? `${t.connected}: ${health.service ?? "API"}` : "Unexpected response"}
-          </Text>
-          <Text style={styles.muted}>Base URL: {API_BASE_URL}</Text>
-          <Pressable style={styles.smallButton} onPress={() => void checkHealth()}><Text style={styles.smallButtonText}>{t.retry}</Text></Pressable>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -193,6 +202,16 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#FFF8EE" },
   container: { padding: 24, gap: 16, paddingBottom: 40 },
+  landingContainer: { padding: 24, paddingVertical: 40, flexGrow: 1, justifyContent: "center" },
+  landingHero: { backgroundColor: "#1F6F4A", borderRadius: 28, padding: 28, gap: 16 },
+  landingTitle: { fontSize: 38, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
+  landingCard: { backgroundColor: "#FFFDF7", borderRadius: 18, padding: 18, gap: 12 },
+  landingCardTitle: { fontSize: 18, fontWeight: "800", color: "#2D241C" },
+  downloadPending: { backgroundColor: "#FFF1D6", borderRadius: 10, padding: 12, borderWidth: 1, borderColor: "#F0D9A8" },
+  downloadPendingText: { color: "#6A4A1E", fontSize: 13, lineHeight: 19 },
+  webLink: { paddingVertical: 6 },
+  webLinkText: { color: "#1F6F4A", fontWeight: "800", fontSize: 15, textDecorationLine: "underline" },
+  landingFoot: { color: "#DCEFE3", fontSize: 12, textAlign: "center" },
   hero: { backgroundColor: "#1F6F4A", borderRadius: 24, padding: 24, gap: 10 },
   eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: "#F9D77E" },
   title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
