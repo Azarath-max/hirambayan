@@ -59,6 +59,14 @@ async function readError(res: Response): Promise<string> {
   }
 }
 
+async function safeFetch(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new Error("Can't reach the server. Check your connection or API URL.");
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [auth, setAuth] = useState<AuthState>(null);
   const [ready, setReady] = useState(false);
@@ -74,7 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function login(name: string, pin: string) {
-    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+    const res = await safeFetch(`${API_BASE_URL}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, pin }),
@@ -85,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function register(input: { name: string; pin: string; area?: string }) {
-    const res = await fetch(`${API_BASE_URL}/auth/register`, {
+    const res = await safeFetch(`${API_BASE_URL}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -100,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function authFetch(path: string, init: RequestInit = {}) {
     const headers = new Headers(init.headers || {});
     if (auth?.token) headers.set("Authorization", `Bearer ${auth.token}`);
-    return fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    return safeFetch(`${API_BASE_URL}${path}`, { ...init, headers });
   }
 
   const value = useMemo(() => ({ auth, ready, login, register, logout, authFetch }), [auth, ready]);
