@@ -55,8 +55,9 @@ toolsRouter.get("/", async (req, res) => {
 });
 
 toolsRouter.get("/:id", async (req, res) => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const tool = await prisma.tool.findUnique({
-    where: { id: req.params.id },
+    where: { id },
     include: {
       owner: { select: { id: true, name: true, area: true } },
       reviews: { orderBy: { createdAt: "desc" }, take: 10 },

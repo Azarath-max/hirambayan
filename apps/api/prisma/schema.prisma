@@ -98,19 +98,20 @@ model Message {
 }
 
 model Review {
-  id        String   @id @default(cuid())
-  bookingId String?  @unique
-  toolId    String?
-  authorId  String
+  id           String   @id @default(cuid())
+  bookingId    String
+  toolId       String?
+  authorId     String
   targetUserId String
-  rating    Int      // 1-5
-  comment   String?
-  createdAt DateTime @default(now())
+  rating       Int      // 1-5
+  comment      String?
+  createdAt    DateTime @default(now())
 
   author     User  @relation("ReviewAuthor", fields: [authorId], references: [id])
   targetUser User  @relation("ReviewTarget", fields: [targetUserId], references: [id])
   tool       Tool? @relation(fields: [toolId], references: [id])
 
+  @@unique([bookingId, authorId])
   @@index([targetUserId])
   @@index([toolId])
 }

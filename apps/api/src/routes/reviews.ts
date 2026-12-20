@@ -6,8 +6,7 @@ import { requireAuth } from "../middleware/auth.js";
 export const reviewsRouter = Router();
 
 const createReviewSchema = z.object({
-  bookingId: z.string().min(1).optional(),
-  toolId: z.string().min(1).optional(),
+  bookingId: z.string().min(1),
   targetUserId: z.string().min(1),
   rating: z.number().int().min(1).max(5),
   comment: z.string().max(1000).optional(),
@@ -16,21 +15,23 @@ const createReviewSchema = z.object({
 reviewsRouter.post("/", requireAuth, async (req, res) => {
   const parsed = createReviewSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
-  const { bookingId, toolId, targetUserId, rating, comment } = parsed.data;
+  const { bookingId, targetUserId, rating, comment } = parsed.data;
 
-  if (bookingId) {
-    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { tool: true } });
-    if (!booking) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
-    if (booking.borrowerId !== req.auth!.userId && booking.tool.ownerId !== req.auth!.userId) {
-      return res.status(403).json({ error: { code: "FORBIDDEN", message: "Not allowed" } });
-    }
-    if (booking.status !== "RETURNED") {
-      return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Can only review after return" } });
-    }
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { tool: true } });
+  if (!booking) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+  if (booking.borrowerId !== req.auth!.userId && booking.tool.ownerId !== req.auth!.userId) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "Not allowed" } });
+  }
+  if (booking.status !== "RETURNED") {
+    return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Can only review after return" } });
+  }
+  const allowedTargets = [booking.borrowerId, booking.tool.ownerId];
+  if (!allowedTargets.includes(targetUserId) || targetUserId === req.auth!.userId) {
+    return res.status(400).json({ error: { code: "INVALID_TARGET", message: "Invalid review target" } });
   }
 
   const review = await prisma.review.create({
-    data: { bookingId, toolId, targetUserId, authorId: req.auth!.userId, rating, comment },
+    data: { bookingId, toolId: booking.toolId, targetUserId, authorId: req.auth!.userId, rating, comment },
   });
   return res.status(201).json({ review });
 });

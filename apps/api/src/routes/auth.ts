@@ -8,6 +8,24 @@ import { requireAuth } from "../middleware/auth.js";
 
 export const authRouter = Router();
 
+const authHits = new Map<string, { count: number; resetAt: number }>();
+function authRateLimit(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction) {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const now = Date.now();
+  const entry = authHits.get(ip);
+  if (!entry || entry.resetAt < now) {
+    authHits.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    return next();
+  }
+  entry.count += 1;
+  if (entry.count > 30) {
+    return res.status(429).json({ error: { code: "RATE_LIMITED", message: "Too many attempts. Try again later." } });
+  }
+  return next();
+}
+
+authRouter.use(authRateLimit);
+
 const registerSchema = z.object({
   name: z
     .string()
