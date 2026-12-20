@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Link } from "expo-router";
+import { Link, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
 
@@ -75,10 +76,21 @@ const COPY: Record<Lang, {
 };
 
 const APK_URL = process.env.EXPO_PUBLIC_APK_URL || (Constants.expoConfig?.extra?.apkUrl as string | undefined) || "";
+const LANG_KEY = "hirambayan_lang";
+
+function readSavedLang(): Lang | null {
+  try {
+    const v = (globalThis as any).localStorage?.getItem(LANG_KEY);
+    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v;
+  } catch {}
+  return null;
+}
 
 export default function HomeScreen() {
   const { auth } = useAuth();
   const [lang, setLang] = useState<Lang>("taglish");
+  const [langReady, setLangReady] = useState(false);
+  const [needsLang, setNeedsLang] = useState(false);
   const [category, setCategory] = useState<string>("all");
   const [tools, setTools] = useState<ToolItem[]>([]);
   const [loadingTools, setLoadingTools] = useState(false);
@@ -99,7 +111,40 @@ export default function HomeScreen() {
     }
   }
 
+  useFocusEffect(useCallback(() => {
+    const saved = readSavedLang();
+    if (saved) { setLang(saved); setNeedsLang(false); } else { setNeedsLang(true); }
+    setLangReady(true);
+  }, []));
+
   useEffect(() => { void loadTools(category); }, [category]);
+
+  function chooseLang(next: Lang) {
+    setLang(next);
+    setNeedsLang(false);
+    try { (globalThis as any).localStorage?.setItem(LANG_KEY, next); } catch {}
+  }
+
+  if (langReady && needsLang) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={styles.landingContainer}>
+          <View style={styles.langPrompt}>
+            <Text style={styles.brandMarkDark}>HiramBayan</Text>
+            <Text style={styles.langPromptTitle}>Choose your language</Text>
+            <Text style={styles.muted}>You can change this anytime in Settings.</Text>
+            <View style={{ gap: 10, marginTop: 8 }}>
+              {(["taglish", "tagalog", "bisaya", "english"] as Lang[]).map((key) => (
+                <Pressable key={key} style={styles.langOption} onPress={() => chooseLang(key)}>
+                  <Text style={styles.langOptionText}>{LANG_LABELS[key]}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   if (!showWeb) {
     return (
@@ -154,20 +199,12 @@ export default function HomeScreen() {
             <View style={styles.heroRow}>
               <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
               <Link href="/account" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Account</Text></Pressable></Link>
+              <Link href="/settings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Settings</Text></Pressable></Link>
             </View>
           </View>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>{t.langLabel}</Text>
-          <View style={styles.chipRow}>
-            {(Object.keys(LANG_LABELS) as Lang[]).map((key) => (
-              <Pressable key={key} onPress={() => setLang(key)} style={[styles.chip, key === lang && styles.chipActive]}>
-                <Text style={[styles.chipText, key === lang && styles.chipTextActive]}>{LANG_LABELS[key]}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+
 
         <View style={styles.card}>
           <Text style={styles.cardLabel}>{t.browse}</Text>
@@ -204,6 +241,10 @@ export default function HomeScreen() {
           <Text style={styles.cardLabel}>{t.agreement}</Text>
           <Text style={styles.body}>{t.agreementText}</Text>
         </View>
+
+        <Pressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
+          <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -259,4 +300,11 @@ const styles = StyleSheet.create({
   borrowBtnText: { color: "#3D2A10", fontWeight: "800", fontSize: 12 },
   smallButton: { marginTop: 4, alignSelf: "flex-start", backgroundColor: "#F2B94B", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
   smallButtonText: { color: "#3D2A10", fontWeight: "800" },
+  subtleAppLink: { alignSelf: "center", paddingVertical: 8, marginTop: 4 },
+  subtleAppLinkText: { color: "#8A7A63", fontSize: 12, fontWeight: "700", textDecorationLine: "underline" },
+  langPrompt: { backgroundColor: "#FFF9EF", borderRadius: 24, padding: 24, gap: 8, borderWidth: 1, borderColor: "#ECDDC2" },
+  brandMarkDark: { color: "#1E5B3F", fontSize: 15, fontWeight: "800" },
+  langPromptTitle: { fontSize: 30, lineHeight: 36, fontWeight: "900", color: "#2B241C" },
+  langOption: { padding: 14, borderRadius: 14, backgroundColor: "#F6F1E8", borderWidth: 1, borderColor: "#E6D6B8" },
+  langOptionText: { fontSize: 16, fontWeight: "800", color: "#2B241C" },
 });

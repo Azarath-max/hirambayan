@@ -16,6 +16,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ title: "HiramBayan" }} />
         <Stack.Screen name="account" options={{ title: "Account" }} />
+        <Stack.Screen name="settings" options={{ title: "Settings" }} />
         <Stack.Screen name="borrow" options={{ title: "Hiram Request" }} />
         <Stack.Screen name="list-item" options={{ title: "Post Item" }} />
         <Stack.Screen name="my-bookings" options={{ title: "My Bookings" }} />
