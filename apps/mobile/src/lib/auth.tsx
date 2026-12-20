@@ -2,7 +2,9 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Constants from "expo-constants";
 
 const API_BASE_URL =
-  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ?? "http://localhost:4000";
+  process.env.EXPO_PUBLIC_API_BASE_URL ||
+  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ||
+  "http://localhost:4000";
 const STORAGE_KEY = "hirambayan_auth";
 
 export type AuthUser = {

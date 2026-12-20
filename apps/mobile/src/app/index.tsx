@@ -5,7 +5,9 @@ import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
 
 const API_BASE_URL =
-  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ?? "http://localhost:4000";
+  process.env.EXPO_PUBLIC_API_BASE_URL ||
+  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ||
+  "http://localhost:4000";
 
 type HealthState = { ok: boolean; service?: string } | { error: true } | null;
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
