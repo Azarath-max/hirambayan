@@ -108,19 +108,30 @@ export default function AccountScreen() {
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.container}>
           <View style={styles.profileHero}>
-            <Pressable onPress={() => void pickAvatar()} style={styles.avatarWrap}>
-              {auth.user.avatarUrl ? (
-                <Image source={{ uri: auth.user.avatarUrl.startsWith("http") ? auth.user.avatarUrl : `${API_BASE_URL}${auth.user.avatarUrl}` }} style={styles.avatar} />
-              ) : (
-                <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials || "?"}</Text></View>
-              )}
-              <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>{busy ? "..." : "Edit"}</Text></View>
-            </Pressable>
-            <Text style={styles.profileName}>{auth.user.name}</Text>
-            <Text style={styles.profileArea}>{auth.user.area || "Add your area"}</Text>
+            <View style={styles.profileTop}>
+              <Pressable onPress={() => void pickAvatar()} style={styles.avatarWrap}>
+                {auth.user.avatarUrl ? (
+                  <Image source={{ uri: auth.user.avatarUrl.startsWith("http") ? auth.user.avatarUrl : `${API_BASE_URL}${auth.user.avatarUrl}` }} style={styles.avatar} />
+                ) : (
+                  <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials || "?"}</Text></View>
+                )}
+                <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>{busy ? "..." : "Edit"}</Text></View>
+              </Pressable>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.eyebrow}>Bayanihan profile</Text>
+                <Text style={styles.profileName}>{auth.user.name}</Text>
+                <Text style={styles.profileArea}>{auth.user.area || "Add your area"}</Text>
+                {(auth.user as any).createdAt ? <Text style={styles.memberSince}>Member since {new Date((auth.user as any).createdAt).toLocaleDateString()}</Text> : null}
+              </View>
+            </View>
             <View style={styles.statRow}>
-              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust score</Text><Text style={[styles.tierBadge, { color: trustTier(auth.user.trustScore ?? 100).color, backgroundColor: trustTier(auth.user.trustScore ?? 100).bg }]}>{trustTier(auth.user.trustScore ?? 100).label}</Text></View>
+              <View style={styles.stat}>
+                <Text style={[styles.statValue, { color: trustTier(auth.user.trustScore ?? 100).color }]}>{auth.user.trustScore ?? 100}</Text>
+                <Text style={styles.statLabel}>Trust score</Text>
+                {trustTier(auth.user.trustScore ?? 100).label ? <Text style={[styles.tierBadge, { color: trustTier(auth.user.trustScore ?? 100).color, backgroundColor: trustTier(auth.user.trustScore ?? 100).bg }]}>{trustTier(auth.user.trustScore ?? 100).label}</Text> : null}
+              </View>
               <View style={styles.stat}><Text style={styles.statValue}>{(auth.user.role || "USER").toLowerCase()}</Text><Text style={styles.statLabel}>Role</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{myTools.filter((x)=>x.isActive).length}</Text><Text style={styles.statLabel}>Listings</Text></View>
             </View>
           </View>
 
@@ -274,17 +285,19 @@ const styles = StyleSheet.create({
   eyebrow: { color: "#F3D27A", fontWeight: "800", fontSize: 12, textTransform: "uppercase" },
   title: { color: "#FFF9EF", fontSize: 30, fontWeight: "900" },
   subtitle: { color: "#E6EFE8", fontSize: 14, lineHeight: 21 },
-  profileHero: { backgroundColor: "#1E5B3F", borderRadius: 24, padding: 24, gap: 10, alignItems: "center" },
+  profileHero: { backgroundColor: "#1E5B3F", borderRadius: 24, padding: 20, gap: 16, borderWidth: 1, borderColor: "#2A6A4C" },
+  profileTop: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatarWrap: { width: 96, height: 96 },
   avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: "#DCEFE3" },
   avatarFallback: { width: 96, height: 96, borderRadius: 48, backgroundColor: "#E7B24A", alignItems: "center", justifyContent: "center" },
   avatarInitials: { fontSize: 30, fontWeight: "900", color: "#2F2412" },
   avatarBadge: { position: "absolute", right: -2, bottom: -2, backgroundColor: "#FFF9EF", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
   avatarBadgeText: { fontSize: 10, fontWeight: "800", color: "#1E5B3F" },
-  profileName: { color: "#FFF9EF", fontSize: 26, fontWeight: "900", textAlign: "center" },
+  profileName: { color: "#FFF9EF", fontSize: 24, fontWeight: "900" },
   profileArea: { color: "#DCEFE3", fontSize: 14 },
-  statRow: { flexDirection: "row", gap: 12, marginTop: 4 },
-  stat: { backgroundColor: "rgba(255,249,239,0.12)", borderRadius: 14, paddingVertical: 10, paddingHorizontal: 18, alignItems: "center", minWidth: 96 },
+  memberSince: { color: "#CFE3D6", fontSize: 12 },
+  statRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
+  stat: { backgroundColor: "rgba(255,249,239,0.10)", borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, alignItems: "center", minWidth: 92, flexGrow: 1, borderWidth: 1, borderColor: "rgba(255,249,239,0.08)" },
   statValue: { color: "#FFF9EF", fontSize: 20, fontWeight: "900" },
   statLabel: { color: "#DCEFE3", fontSize: 12, marginTop: 2 },
   tierBadge: { marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden", fontSize: 11, fontWeight: "800" },

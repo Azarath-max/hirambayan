@@ -1,11 +1,12 @@
 export function trustTier(score: number): { label: string; color: string; bg: string } {
-  if (score >= 76) return { label: "Gold", color: "#8A5A00", bg: "#FFF3C4" };
-  if (score >= 51) return { label: "Silver", color: "#5A6470", bg: "#EEF2F6" };
-  if (score >= 26) return { label: "Bronze", color: "#8A4B1A", bg: "#FBE9D7" };
-  return { label: "Risk", color: "#B33A2B", bg: "#FBEAE7" };
+  if (score >= 100) return { label: "Gold", color: "#D4A017", bg: "#FFF3C4" };
+  if (score >= 76) return { label: "", color: "#D4A017", bg: "#FFF8DB" }; // good: color number only
+  if (score >= 51) return { label: "Silver", color: "#7A8694", bg: "#EEF2F6" };
+  if (score >= 26) return { label: "Bronze", color: "#B0682A", bg: "#FBE9D7" };
+  return { label: "Risk", color: "#C0352B", bg: "#FBEAE7" };
 }
 
 export function trustLabel(score: number): string {
   const t = trustTier(score);
-  return `${score} (${t.label})`;
+  return t.label ? `${score} (${t.label})` : `${score}`;
 }
