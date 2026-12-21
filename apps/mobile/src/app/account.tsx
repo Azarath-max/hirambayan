@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Alert, Image, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
@@ -7,9 +7,26 @@ import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
+import { getPref, setPref } from "../lib/prefs";
 
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
 type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
+
+const CARD_COLORS = [
+  { key: "green", label: "Bayanihan Green", color: "#1E5B3F", border: "#2A6A4C" },
+  { key: "blue", label: "Dagat Blue", color: "#1F4F6A", border: "#2E6585" },
+  { key: "brown", label: "Lupa Brown", color: "#6A4A2E", border: "#7D5A3A" },
+  { key: "ube", label: "Ube", color: "#5A3E7A", border: "#6D5290" },
+  { key: "dusk", label: "Dusk", color: "#7A3E3E", border: "#8F4E4E" },
+  { key: "charcoal", label: "Charcoal", color: "#2F3A3A", border: "#445252" },
+];
+function prefsKey(userId: string) { return `hb_prefs_${userId}`; }
+async function readPrefs(userId: string): Promise<{ cardColor?: string }> {
+  try { const raw = await getPref(prefsKey(userId)); return raw ? JSON.parse(raw) : {}; } catch { return {}; }
+}
+async function writePrefs(userId: string, prefs: { cardColor?: string }) {
+  try { await setPref(prefsKey(userId), JSON.stringify(prefs)); } catch {}
+}
 
 export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
@@ -27,6 +44,7 @@ export default function AccountScreen() {
   const [showHistory, setShowHistory] = useState(false);
   const [incoming, setIncoming] = useState<IncomingBooking[]>([]);
   const [openTerms, setOpenTerms] = useState<string | null>(null);
+  const [cardColor, setCardColor] = useState(CARD_COLORS[0].key);
 
   async function loadMine() {
     if (!auth) return;
@@ -43,6 +61,13 @@ export default function AccountScreen() {
   }
 
   useEffect(() => { void loadMine(); void loadIncoming(); }, [auth?.user?.id]);
+  useEffect(() => {
+    if (!auth?.user?.id) return;
+    void (async () => {
+      const p = await readPrefs(auth.user.id);
+      if (p.cardColor && CARD_COLORS.some((c) => c.key === p.cardColor)) setCardColor(p.cardColor);
+    })();
+  }, [auth?.user?.id]);
 
   async function removeTool(id: string) {
     setBusy(true);
@@ -99,6 +124,7 @@ export default function AccountScreen() {
       const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName.trim() || undefined, area: area.trim() || undefined, bio: bio.trim() || undefined }) });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) throw new Error(data.error?.message ?? "Could not save profile.");
+      await writePrefs(auth.user.id, { cardColor });
       await refreshMe();
       setEditing(false);
     } catch (e) {
@@ -108,10 +134,18 @@ export default function AccountScreen() {
 
   if (auth) {
     const initials = auth.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
+    const theme = CARD_COLORS.find((c) => c.key === cardColor) ?? CARD_COLORS[0];
+    const displayBadge = auth.user.role === "ADMIN" ? "Admin" : "Ka-Hiram";
     return (
       <SafeAreaView style={styles.safe}>
         <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
-          <View style={styles.profileHero}>
+          <View style={[styles.profileHero, { backgroundColor: theme.color, borderColor: theme.border }]}>
+            <View style={styles.heroHeader}>
+              <Text style={styles.eyebrow}>Bayanihan profile</Text>
+              <HoverPressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }} style={styles.editTopBtn}>
+                <Text style={styles.editTopBtnText}>{editing ? "Close" : "Edit"}</Text>
+              </HoverPressable>
+            </View>
             <View style={styles.profileTop}>
               <HoverPressable onPress={() => void pickAvatar()} style={styles.avatarWrap}>
                 {auth.user.avatarUrl ? (
@@ -119,13 +153,13 @@ export default function AccountScreen() {
                 ) : (
                   <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials || "?"}</Text></View>
                 )}
-                <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>{busy ? "..." : "Edit"}</Text></View>
+                <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>{busy ? "..." : "Photo"}</Text></View>
               </HoverPressable>
               <View style={{ flex: 1, gap: 4 }}>
-                <Text style={styles.eyebrow}>Bayanihan profile</Text>
                 <Text style={styles.profileName}>{auth.user.name}</Text>
                 <Text style={styles.profileArea}>{auth.user.area || "Add your area"}</Text>
                 {(auth.user as any).createdAt ? <Text style={styles.memberSince}>Member since {new Date((auth.user as any).createdAt).toLocaleDateString()}</Text> : null}
+                {auth.user.bio ? <Text style={styles.bioText} numberOfLines={2}>{auth.user.bio}</Text> : null}
               </View>
             </View>
             <View style={styles.statRow}>
@@ -134,36 +168,34 @@ export default function AccountScreen() {
                 <Text style={styles.statLabel}>Trust score</Text>
                 {trustTier(auth.user.trustScore ?? 100).label ? <Text style={[styles.tierBadge, { color: trustTier(auth.user.trustScore ?? 100).color, backgroundColor: trustTier(auth.user.trustScore ?? 100).bg }]}>{trustTier(auth.user.trustScore ?? 100).label}</Text> : null}
               </View>
-              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.role === "ADMIN" ? "Admin" : "Kapitbahay"}</Text><Text style={styles.statLabel}>Badge</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{displayBadge}</Text><Text style={styles.statLabel}>Badge</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{myTools.filter((x)=>x.isActive).length}</Text><Text style={styles.statLabel}>Listings</Text></View>
             </View>
-          </View>
 
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.sectionTitle}>Profile</Text>
-              <HoverPressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }}>
-                <Text style={styles.linkText}>{editing ? "Cancel" : "Edit"}</Text>
-              </HoverPressable>
-            </View>
             {editing ? (
-              <>
-                <Text style={styles.label}>Alias / Nickname</Text>
-                <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="e.g. Gabby" autoCapitalize="none" />
-                <Text style={styles.label}>Area / City (broad only)</Text>
-                <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City (no exact address)" />
-                <Text style={styles.label}>Bio</Text>
-                <TextInput style={[styles.input, styles.multiline]} value={bio} onChangeText={setBio} placeholder="Short intro (optional)" multiline />
-                <HoverPressable style={styles.button} onPress={() => void saveProfile()} disabled={busy}>
-                  <Text style={styles.buttonText}>{busy ? "Saving..." : "Save profile"}</Text>
+              <View style={styles.editPanel}>
+                <Text style={styles.editSectionTitle}>Personalize your card</Text>
+                <Text style={styles.editLabel}>Card color</Text>
+                <View style={styles.colorRow}>
+                  {CARD_COLORS.map((c) => (
+                    <HoverPressable key={c.key} onPress={() => setCardColor(c.key)} style={[styles.colorSwatch, { backgroundColor: c.color }, cardColor === c.key && styles.colorSwatchActive]}>
+                      {cardColor === c.key ? <Text style={styles.swatchCheck}>✓</Text> : null}
+                    </HoverPressable>
+                  ))}
+                </View>
+
+                <Text style={styles.editSectionTitle}>Profile details</Text>
+                <Text style={styles.editLabel}>Alias / Nickname</Text>
+                <TextInput style={styles.inputOnDark} value={editName} onChangeText={setEditName} placeholder="e.g. Gabby" placeholderTextColor="#B9CFC2" autoCapitalize="none" />
+                <Text style={styles.editLabel}>Area / City (broad only)</Text>
+                <TextInput style={styles.inputOnDark} value={area} onChangeText={setArea} placeholder="e.g. Quezon City (no exact address)" placeholderTextColor="#B9CFC2" />
+                <Text style={styles.editLabel}>Bio</Text>
+                <TextInput style={[styles.inputOnDark, styles.multiline]} value={bio} onChangeText={setBio} placeholder="Short intro (optional)" placeholderTextColor="#B9CFC2" multiline />
+                <HoverPressable style={styles.saveBtn} onPress={() => void saveProfile()} disabled={busy}>
+                  <Text style={styles.saveBtnText}>{busy ? "Saving..." : "Save changes"}</Text>
                 </HoverPressable>
-              </>
-            ) : (
-              <>
-                <Text style={styles.muted}>Bio: {auth.user.bio || "No bio yet."}</Text>
-                <Text style={styles.muted}>Tap your photo to add a profile picture.</Text>
-              </>
-            )}
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.card}>
@@ -177,7 +209,7 @@ export default function AccountScreen() {
               <View key={t.id} style={styles.listRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.listTitle}>{t.title}</Text>
-                  <Text style={styles.muted}>{t.listingType} · {t.category} · {t.availability === "BORROWED" ? "Borrowed" : "Available"}</Text>
+                  <Text style={styles.muted}>{t.listingType} • {t.category} • {t.availability === "BORROWED" ? "Borrowed" : "Available"}</Text>
                 </View>
                 <HoverPressable style={styles.smallDanger} onPress={() => void removeTool(t.id)} disabled={busy}><Text style={styles.smallDangerText}>Remove</Text></HoverPressable>
               </View>
@@ -189,7 +221,7 @@ export default function AccountScreen() {
                   <View key={t.id} style={styles.listRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.listTitle}>{t.title}</Text>
-                      <Text style={styles.muted}>{t.listingType} · {t.category} · Removed</Text>
+                      <Text style={styles.muted}>{t.listingType} • {t.category} • Removed</Text>
                     </View>
                   </View>
                 ))}
@@ -210,7 +242,7 @@ export default function AccountScreen() {
                   </Text>
                   {typeof b.borrower?.provenReports === "number" && b.borrower.provenReports > 0 ? <Text style={styles.warnText}>Proven reports: {b.borrower.provenReports} (resolved)</Text> : null}
                   {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
-                  <Text style={styles.muted}>Status: {b.status}{b.returnDueAt ? ` · Due ${new Date(b.returnDueAt).toLocaleDateString()}` : ""}</Text>
+                  <Text style={styles.muted}>Status: {b.status}{b.returnDueAt ? ` • Due ${new Date(b.returnDueAt).toLocaleDateString()}` : ""}</Text>
                   {b.intendedUse ? <Text style={styles.muted}>Use: {b.intendedUse}</Text> : null}
                   {b.agreementSnapshot ? (
                     <HoverPressable onPress={() => setOpenTerms(openTerms === b.id ? null : b.id)}>
@@ -225,7 +257,7 @@ export default function AccountScreen() {
 
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Account</Text>
-            <Text style={styles.muted}>Signed in with your full name and password.</Text>
+            <Text style={styles.muted}>Signed in with your alias and password.</Text>
             <View style={styles.actionRow}>
               <Link href="/settings" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></HoverPressable></Link>
               {auth.user.role === "ADMIN" ? (
@@ -291,6 +323,9 @@ const styles = StyleSheet.create({
   title: { color: "#FFF9EF", fontSize: 30, fontWeight: "900" },
   subtitle: { color: "#E6EFE8", fontSize: 14, lineHeight: 21 },
   profileHero: { backgroundColor: "#1E5B3F", borderRadius: 24, padding: 20, gap: 16, borderWidth: 1, borderColor: "#2A6A4C" },
+  heroHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  editTopBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: "rgba(255,249,239,0.16)", borderWidth: 1, borderColor: "rgba(255,249,239,0.22)" },
+  editTopBtnText: { color: "#FFF9EF", fontWeight: "800", fontSize: 12 },
   profileTop: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatarWrap: { width: 96, height: 96 },
   avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: "#DCEFE3" },
@@ -301,11 +336,27 @@ const styles = StyleSheet.create({
   profileName: { color: "#FFF9EF", fontSize: 24, fontWeight: "900" },
   profileArea: { color: "#DCEFE3", fontSize: 14 },
   memberSince: { color: "#CFE3D6", fontSize: 12 },
+  bioText: { color: "#ECF5EE", fontSize: 12, lineHeight: 18, marginTop: 2 },
   statRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
   stat: { backgroundColor: "rgba(255,249,239,0.10)", borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, alignItems: "center", minWidth: 92, flexGrow: 1, borderWidth: 1, borderColor: "rgba(255,249,239,0.08)" },
   statValue: { color: "#FFF9EF", fontSize: 20, fontWeight: "900" },
   statLabel: { color: "#DCEFE3", fontSize: 12, marginTop: 2 },
   tierBadge: { marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden", fontSize: 11, fontWeight: "800" },
+  editPanel: { gap: 10, marginTop: 4, paddingTop: 14, borderTopWidth: 1, borderTopColor: "rgba(255,249,239,0.18)" },
+  editSectionTitle: { color: "#FFF9EF", fontSize: 15, fontWeight: "900" },
+  editLabel: { color: "#EAF4EE", fontSize: 12, fontWeight: "700" },
+  colorRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  colorSwatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center" },
+  colorSwatchActive: { borderColor: "#F3D27A", transform: [{ scale: 1.08 }] },
+  swatchCheck: { color: "#FFF9EF", fontWeight: "900", fontSize: 14 },
+  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  badgeChip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: "rgba(255,249,239,0.10)", borderWidth: 1, borderColor: "rgba(255,249,239,0.18)" },
+  badgeChipActive: { backgroundColor: "#F3D27A", borderColor: "#F3D27A" },
+  badgeChipText: { color: "#F3F8F4", fontWeight: "700", fontSize: 12 },
+  badgeChipTextActive: { color: "#3A2A10" },
+  inputOnDark: { borderWidth: 1, borderColor: "rgba(255,249,239,0.28)", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "rgba(255,249,239,0.10)", color: "#FFF9EF" },
+  saveBtn: { backgroundColor: "#E7B24A", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 4 },
+  saveBtnText: { color: "#2F2412", fontWeight: "800", fontSize: 15 },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { fontSize: 18, fontWeight: "800", color: "#2D241C" },
