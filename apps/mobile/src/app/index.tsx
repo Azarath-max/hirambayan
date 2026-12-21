@@ -151,17 +151,23 @@ export default function HomeScreen() {
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.landingContainer}>
           <View style={styles.landingHero}>
-            <Text style={styles.brandMark}>HiramBayan</Text>
+            <View style={styles.brandRow}>
+              <Text style={styles.brandMark}>HiramBayan</Text>
+              <View style={styles.androidPill}><Text style={styles.androidPillText}>Android app</Text></View>
+            </View>
             <Text style={styles.landingTitle}>Hiram ng gamit.{"\n"}Tulong sa kapitbahay.</Text>
             <Text style={styles.landingLead}>
               Borrow, lend, or ask for tools in your community. Clear terms, real names, quick transactions.
             </Text>
+
             <View style={styles.landingCard}>
+              <Text style={styles.landingCardKicker}>Best on mobile</Text>
               <Text style={styles.landingCardTitle}>Get the Android app</Text>
-              <Text style={styles.landingCardBody}>Made for quick hiraman on your phone.</Text>
+              <Text style={styles.landingCardBody}>Download HiramBayan for faster posting, borrowing, and updates on the go.</Text>
               {APK_URL ? (
                 <Pressable style={styles.primaryAction} onPress={() => void Linking.openURL(APK_URL)}>
                   <Text style={styles.primaryActionText}>Download APK</Text>
+                  <Text style={styles.primaryActionSub}>Free • Android</Text>
                 </Pressable>
               ) : (
                 <View style={styles.downloadPending}>
@@ -172,12 +178,11 @@ export default function HomeScreen() {
                 <Text style={styles.secondaryActionText}>Continue on website</Text>
               </Pressable>
             </View>
-            <View style={styles.trustRow}>
-              <Text style={styles.trustItem}>Full name + PIN</Text>
-              <Text style={styles.trustDot}>•</Text>
-              <Text style={styles.trustItem}>Photo listings</Text>
-              <Text style={styles.trustDot}>•</Text>
-              <Text style={styles.trustItem}>Agreement record</Text>
+
+            <View style={styles.valueRow}>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>Post</Text><Text style={styles.valueText}>Photo + category</Text></View>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>Borrow</Text><Text style={styles.valueText}>Clear due date</Text></View>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>Trust</Text><Text style={styles.valueText}>Real names + score</Text></View>
             </View>
           </View>
         </ScrollView>
@@ -255,21 +260,27 @@ const styles = StyleSheet.create({
   container: { padding: 24, gap: 16, paddingBottom: 40 },
   landingContainer: { padding: 20, paddingVertical: 28, flexGrow: 1, justifyContent: "center", backgroundColor: "#F6F1E8" },
   landingHero: { backgroundColor: "#1E5B3F", borderRadius: 28, padding: 28, gap: 18, borderWidth: 1, borderColor: "#2A6A4C" },
+  brandRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   brandMark: { color: "#F3D27A", fontSize: 15, fontWeight: "800", letterSpacing: 0.5 },
-  landingTitle: { fontSize: 40, lineHeight: 46, fontWeight: "900", color: "#FFF9EF", maxWidth: 520 },
+  androidPill: { backgroundColor: "rgba(255,249,239,0.14)", borderWidth: 1, borderColor: "rgba(255,249,239,0.2)", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  androidPillText: { color: "#FFF9EF", fontSize: 11, fontWeight: "800" },
+  landingTitle: { fontSize: 42, lineHeight: 48, fontWeight: "900", color: "#FFF9EF", maxWidth: 560 },
   landingLead: { fontSize: 16, lineHeight: 25, color: "#E6EFE8", maxWidth: 520 },
-  landingCard: { backgroundColor: "#FFF9EF", borderRadius: 20, padding: 20, gap: 10, marginTop: 4 },
-  landingCardTitle: { fontSize: 20, fontWeight: "800", color: "#2B241C" },
+  landingCard: { backgroundColor: "#FFF9EF", borderRadius: 22, padding: 22, gap: 10, marginTop: 4, borderWidth: 1, borderColor: "#F0E2C8" },
+  landingCardKicker: { color: "#1E5B3F", fontSize: 12, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.8 },
+  landingCardTitle: { fontSize: 24, fontWeight: "900", color: "#2B241C" },
   landingCardBody: { fontSize: 14, lineHeight: 21, color: "#5E5347" },
-  primaryAction: { backgroundColor: "#E7B24A", paddingVertical: 14, borderRadius: 12, alignItems: "center", marginTop: 4 },
-  primaryActionText: { color: "#2F2412", fontWeight: "900", fontSize: 16 },
+  primaryAction: { backgroundColor: "#E7B24A", paddingVertical: 14, paddingHorizontal: 16, borderRadius: 14, alignItems: "center", marginTop: 6 },
+  primaryActionText: { color: "#2F2412", fontWeight: "900", fontSize: 17 },
+  primaryActionSub: { color: "#5A4318", fontWeight: "700", fontSize: 12, marginTop: 2 },
   secondaryAction: { paddingVertical: 10, alignItems: "center" },
   secondaryActionText: { color: "#1E5B3F", fontWeight: "800", fontSize: 15 },
   downloadPending: { backgroundColor: "#F4EBDD", borderRadius: 12, padding: 12, borderWidth: 1, borderColor: "#E6D8BF" },
   downloadPendingText: { color: "#6A4A1E", fontSize: 13, lineHeight: 19 },
-  trustRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  trustItem: { color: "#D7E6DB", fontSize: 12, fontWeight: "700" },
-  trustDot: { color: "#F3D27A", fontSize: 12 },
+  valueRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
+  valueItem: { flexGrow: 1, flexBasis: 120, backgroundColor: "rgba(255,249,239,0.1)", borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: "rgba(255,249,239,0.12)" },
+  valueTitle: { color: "#FFF9EF", fontWeight: "800", fontSize: 14 },
+  valueText: { color: "#D7E6DB", fontSize: 12 },
   hero: { backgroundColor: "#1F6F4A", borderRadius: 24, padding: 24, gap: 10 },
   eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: "#F9D77E" },
   title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
