@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useLocalSearchParams } from "expo-router";
 import { API_BASE_URL, useAuth } from "../lib/auth";
+import { trustLabel, trustTier } from "../lib/trust";
 
 type BookingResponse = {
   booking?: { id: string; status: string; returnDueAt: string; borrowDays: number; intendedUse: string };
@@ -111,7 +112,7 @@ export default function BorrowScreen() {
           </View>
         ) : (
           <View style={styles.card}>
-            <Text style={styles.hint}>Borrowing as: {auth.user.name} (Trust: {auth.user.trustScore ?? 100})</Text>
+            <Text style={styles.hint}>Borrowing as: {auth.user.name} (Trust: <Text style={{ color: trustTier(auth.user.trustScore ?? 100).color, fontWeight: "800" }}>{trustLabel(auth.user.trustScore ?? 100)}</Text>)</Text>
             {toolInfo ? (
               <View style={styles.noteBox}>
                 <Text style={styles.noteTitle}>{toolInfo.title ?? "Item"}</Text>

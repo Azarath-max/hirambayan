@@ -2,12 +2,13 @@ import { useCallback, useState } from "react";
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
+import { trustLabel, trustTier } from "../lib/trust";
 
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
   tool: { id: string; title: string; category: string; ownerId?: string };
   borrowerId?: string;
-  borrower?: { id: string; name: string; trustScore: number };
+  borrower?: { id: string; name: string; trustScore: number; provenReports?: number };
 };
 
 const REASONS = [
@@ -125,7 +126,11 @@ export default function MyBookingsScreen() {
           {incoming.length === 0 ? <Text style={styles.muted}>No incoming requests.</Text> : incoming.map((b) => (
             <View key={b.id} style={styles.row}>
               <Text style={styles.itemTitle}>{b.tool.title}</Text>
-              <Text style={styles.meta}>{b.status} · borrower: {b.borrower?.name ?? "?"} (trust {b.borrower?.trustScore ?? 100})</Text>
+              <Text style={styles.meta}>
+                {b.status} • borrower: {b.borrower?.name ?? "?"} (Trust <Text style={{ color: trustTier(b.borrower?.trustScore ?? 100).color, fontWeight: "900" }}>{trustLabel(b.borrower?.trustScore ?? 100)}</Text>)
+              </Text>
+              {typeof b.borrower?.provenReports === "number" && b.borrower.provenReports > 0 ? <Text style={styles.warnText}>Proven reports: {b.borrower.provenReports} (resolved)</Text> : null}
+              {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
               <Text style={styles.muted}>Use: {b.intendedUse} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <View style={styles.actions}>
                 {b.status === "PENDING" && <Pressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>Approve</Text></Pressable>}
@@ -157,6 +162,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: "#1E5B3F", fontWeight: "700" },
   muted: { fontSize: 13, color: "#6A5A45", lineHeight: 19 },
   penalty: { fontSize: 12, color: "#B33A2B", fontWeight: "700" },
+  warnText: { fontSize: 12, color: "#A14A1A", fontWeight: "700", marginTop: 2 },
   msg: { fontSize: 13, color: "#5B3A1A", paddingHorizontal: 4 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   btn: { backgroundColor: "#F2B94B", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 6 },

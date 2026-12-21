@@ -146,7 +146,14 @@ bookingsRouter.get("/incoming", requireAuth, async (req, res) => {
     },
     orderBy: { createdAt: "desc" },
   });
-  return res.json({ bookings });
+
+  const borrowerIds = [...new Set(bookings.map((b) => b.borrowerId))];
+  const resolvedReports = borrowerIds.length
+    ? await prisma.report.groupBy({ by: ["targetUserId"], where: { targetUserId: { in: borrowerIds }, status: "RESOLVED" }, _count: { _all: true } })
+    : [];
+  const reportMap = new Map(resolvedReports.map((r) => [r.targetUserId, r._count._all]));
+  const enriched = bookings.map((b) => ({ ...b, borrower: { ...b.borrower, provenReports: reportMap.get(b.borrowerId) ?? 0 } }));
+  return res.json({ bookings: enriched });
 });
 
 const statusSchema = z.object({ status: z.enum(["APPROVED", "DECLINED", "PICKED_UP", "CANCELLED"]) });

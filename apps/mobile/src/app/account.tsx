@@ -3,9 +3,10 @@ import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, Te
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
+import { trustLabel, trustTier } from "../lib/trust";
 
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
-type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number } };
+type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
 
 export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
@@ -118,7 +119,7 @@ export default function AccountScreen() {
             <Text style={styles.profileName}>{auth.user.name}</Text>
             <Text style={styles.profileArea}>{auth.user.area || "Add your area"}</Text>
             <View style={styles.statRow}>
-              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust score</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust score</Text><Text style={[styles.tierBadge, { color: trustTier(auth.user.trustScore ?? 100).color, backgroundColor: trustTier(auth.user.trustScore ?? 100).bg }]}>{trustTier(auth.user.trustScore ?? 100).label}</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{(auth.user.role || "USER").toLowerCase()}</Text><Text style={styles.statLabel}>Role</Text></View>
             </View>
           </View>
@@ -187,7 +188,12 @@ export default function AccountScreen() {
               <View key={b.id} style={styles.listRow}>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={styles.listTitle}>{b.tool?.title ?? "Item"}</Text>
-                  <Text style={styles.muted}>Borrower: {b.borrower?.name ?? "Unknown"}{b.borrower?.trustScore != null ? ` (Trust ${b.borrower.trustScore})` : ""}</Text>
+                  <Text style={styles.muted}>
+                    Borrower: {b.borrower?.name ?? "Unknown"}
+                    {b.borrower?.trustScore != null ? " · Trust " : ""}
+                    {b.borrower?.trustScore != null ? <Text style={{ color: trustTier(b.borrower.trustScore).color, fontWeight: "800" }}>{trustLabel(b.borrower.trustScore)}</Text> : null}
+                  </Text>
+                  {typeof b.borrower?.provenReports === "number" && b.borrower.provenReports > 0 ? <Text style={styles.warnText}>Proven reports: {b.borrower.provenReports} (resolved)</Text> : null}
                   {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
                   <Text style={styles.muted}>Status: {b.status}{b.returnDueAt ? ` · Due ${new Date(b.returnDueAt).toLocaleDateString()}` : ""}</Text>
                   {b.intendedUse ? <Text style={styles.muted}>Use: {b.intendedUse}</Text> : null}
@@ -281,6 +287,7 @@ const styles = StyleSheet.create({
   stat: { backgroundColor: "rgba(255,249,239,0.12)", borderRadius: 14, paddingVertical: 10, paddingHorizontal: 18, alignItems: "center", minWidth: 96 },
   statValue: { color: "#FFF9EF", fontSize: 20, fontWeight: "900" },
   statLabel: { color: "#DCEFE3", fontSize: 12, marginTop: 2 },
+  tierBadge: { marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden", fontSize: 11, fontWeight: "800" },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { fontSize: 18, fontWeight: "800", color: "#2D241C" },

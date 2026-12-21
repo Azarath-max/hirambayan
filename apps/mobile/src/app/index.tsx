@@ -3,6 +3,7 @@ import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, Style
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
+import { trustLabel, trustTier } from "../lib/trust";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -249,7 +250,7 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.tagline}>{t.tagline}</Text>
           <Text style={styles.subtitle}>{t.subtitle}</Text>
-          {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust {auth.user.trustScore ?? 100}</Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
+          {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust <Text style={{ color: trustTier(auth.user.trustScore ?? 100).color, fontWeight: "900" }}>{trustLabel(auth.user.trustScore ?? 100)}</Text></Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
           <View style={styles.heroActions}>
             <Link href="/list-item" asChild><Pressable style={styles.heroButton}><Text style={styles.heroButtonText}>{t.postCta}</Text></Pressable></Link>
             <View style={styles.heroRow}>
