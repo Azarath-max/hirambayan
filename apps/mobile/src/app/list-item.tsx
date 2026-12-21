@@ -103,7 +103,7 @@ export default function ListItemScreen() {
           <Text style={styles.eyebrow}>List / Hanap</Text>
           <Text style={styles.title}>Post an item</Text>
           <Text style={styles.subtitle}>Lend, need, or give away something for free. Add a photo, pick a category, post.</Text>
-          <BayanihanCorners opacity={0.35} height={52} />
+          <BayanihanCorners opacity={0.65} height={52} />
         </View>
 
         {!auth ? (

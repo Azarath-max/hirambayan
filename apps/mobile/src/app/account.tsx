@@ -110,7 +110,7 @@ export default function AccountScreen() {
               <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{(auth.user.role || "USER").toLowerCase()}</Text><Text style={styles.statLabel}>Role</Text></View>
             </View>
-            <BayanihanCorners opacity={0.3} />
+            <BayanihanCorners opacity={0.6} />
           </View>
 
           <View style={styles.card}>

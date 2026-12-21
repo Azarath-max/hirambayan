@@ -198,7 +198,7 @@ export default function HomeScreen() {
             <Text style={styles.landingLead}>
               Borrow, lend, or ask for tools in your community. Clear terms, real names, quick transactions.
             </Text>
-            <BayanihanScene height={40} opacity={0.4} />
+            <BayanihanScene height={40} opacity={0.7} />
 
             <View style={styles.landingCard}>
               <Text style={styles.landingCardKicker}>Best on mobile</Text>
@@ -224,7 +224,7 @@ export default function HomeScreen() {
               <View style={styles.valueItem}><Text style={styles.valueTitle}>Borrow</Text><Text style={styles.valueText}>Clear due date</Text></View>
               <View style={styles.valueItem}><Text style={styles.valueTitle}>Trust</Text><Text style={styles.valueText}>Real names + score</Text></View>
             </View>
-            <BayanihanCorners opacity={0.35} />
+            <BayanihanCorners opacity={0.6} />
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -258,7 +258,7 @@ export default function HomeScreen() {
               <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
             </View>
           </View>
-          <BayanihanScene height={44} opacity={0.5} />
+          <BayanihanScene height={44} opacity={0.75} />
         </View>
 
 
@@ -305,7 +305,7 @@ export default function HomeScreen() {
           <Text style={styles.body}>{t.agreementText}</Text>
         </View>
 
-        <BayanihanCorners opacity={0.22} />
+        <BayanihanCorners opacity={0.45} />
         {Platform.OS === "web" ? (
           <Pressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
             <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
