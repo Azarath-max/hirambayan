@@ -37,6 +37,14 @@ const registerSchema = z.object({
   area: z.string().max(60).optional(),
 });
 
+async function findUserByNameCaseInsensitive(name: string) {
+  const trimmed = name.trim();
+  const exact = await prisma.user.findUnique({ where: { name: trimmed } });
+  if (exact) return exact;
+  const users = await prisma.user.findMany();
+  return users.find((u) => u.name.toLowerCase() === trimmed.toLowerCase()) ?? null;
+}
+
 authRouter.post("/register", async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -44,7 +52,7 @@ authRouter.post("/register", async (req, res) => {
   }
   const { name, password, area } = parsed.data;
   const normalizedName = name.trim();
-  const existing = await prisma.user.findUnique({ where: { name: normalizedName } });
+  const existing = await findUserByNameCaseInsensitive(normalizedName);
   if (existing) {
     return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This alias is already taken. Try another or log in." } });
   }
@@ -68,7 +76,7 @@ authRouter.post("/login", async (req, res) => {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   }
   const { name, password } = parsed.data;
-  const user = await prisma.user.findUnique({ where: { name: name.trim() } });
+  const user = await findUserByNameCaseInsensitive(name);
   if (!user) {
     return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid name or password" } });
   }
@@ -103,7 +111,7 @@ authRouter.patch("/me", requireAuth, async (req, res) => {
   const parsed = updateMeSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   if (parsed.data.name) {
-    const taken = await prisma.user.findUnique({ where: { name: parsed.data.name.trim() } });
+    const taken = await findUserByNameCaseInsensitive(parsed.data.name);
     if (taken && taken.id !== req.auth!.userId) {
       return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This alias is already taken." } });
     }
