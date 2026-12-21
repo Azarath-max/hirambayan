@@ -1,13 +1,23 @@
 import { useCallback, useState } from "react";
-import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
 
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
-  tool: { id: string; title: string; category: string };
+  tool: { id: string; title: string; category: string; ownerId?: string };
+  borrowerId?: string;
   borrower?: { id: string; name: string; trustScore: number };
 };
+
+const REASONS = [
+  { value: "ITEM_RETURNED_BROKEN", label: "Item returned broken" },
+  { value: "NO_RETURN", label: "No return / not returned" },
+  { value: "DAMAGED_ITEM", label: "Damaged item" },
+  { value: "MISUSE", label: "Misuse of item" },
+  { value: "OTHER", label: "Other" },
+] as const;
+type ReasonValue = (typeof REASONS)[number]["value"];
 
 export default function MyBookingsScreen() {
   const { auth, authFetch } = useAuth();
@@ -15,6 +25,9 @@ export default function MyBookingsScreen() {
   const [incoming, setIncoming] = useState<Booking[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [reportFor, setReportFor] = useState<string | null>(null);
+  const [reason, setReason] = useState<ReasonValue>("ITEM_RETURNED_BROKEN");
+  const [details, setDetails] = useState("");
 
   const load = useCallback(async () => {
     if (!auth) return;
@@ -39,6 +52,22 @@ export default function MyBookingsScreen() {
     } catch { setMsg("Network error."); } finally { setBusyId(null); }
   }
 
+  async function submitReport() {
+    if (!reportFor) return;
+    setBusyId(reportFor);
+    setMsg(null);
+    try {
+      const res = await authFetch("/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: reportFor, reason, details: details.trim() || undefined }),
+      });
+      const data = (await res.json()) as { error?: { message?: string } };
+      if (!res.ok) setMsg(data.error?.message ?? "Report failed.");
+      else { setMsg("Report submitted. Thank you."); setReportFor(null); setDetails(""); setReason("ITEM_RETURNED_BROKEN"); }
+    } catch { setMsg("Network error."); } finally { setBusyId(null); }
+  }
+
   if (!auth) {
     return (
       <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.container}>
@@ -56,6 +85,25 @@ export default function MyBookingsScreen() {
         <View style={styles.hero}><Text style={styles.eyebrow}>Hiram status</Text><Text style={styles.heroTitle}>My Bookings</Text><Text style={styles.heroSub}>Track your requests and manage incoming hiram. Fast actions, clear status.</Text></View>
         {msg ? <Text style={styles.msg}>{msg}</Text> : null}
 
+        {reportFor ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Report issue</Text>
+            <Text style={styles.muted}>Use this if an item was returned broken, not returned, or misused.</Text>
+            <View style={styles.actions}>
+              {REASONS.map((r) => (
+                <Pressable key={r.value} onPress={() => setReason(r.value)} style={[styles.smallBtnAlt, reason === r.value && styles.smallBtnActive]}>
+                  <Text style={[styles.smallBtnAltText, reason === r.value && styles.smallBtnTextActive]}>{r.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput style={styles.input} value={details} onChangeText={setDetails} placeholder="Details (optional)" multiline />
+            <View style={styles.actions}>
+              <Pressable style={styles.smallBtn} onPress={() => void submitReport()} disabled={busyId === reportFor}><Text style={styles.smallBtnText}>Submit report</Text></Pressable>
+              <Pressable style={styles.smallBtnAlt} onPress={() => { setReportFor(null); setDetails(""); }}><Text style={styles.smallBtnAltText}>Cancel</Text></Pressable>
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>My requests (borrower)</Text>
           {mine.length === 0 ? <Text style={styles.muted}>No requests yet.</Text> : mine.map((b) => (
@@ -66,6 +114,7 @@ export default function MyBookingsScreen() {
               {b.trustPenalty ? <Text style={styles.penalty}>Trust penalty: -{b.trustPenalty}</Text> : null}
               <View style={styles.actions}>
                 {["PENDING", "APPROVED"].includes(b.status) && <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>Cancel</Text></Pressable>}
+                <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></Pressable>
               </View>
             </View>
           ))}
@@ -83,6 +132,7 @@ export default function MyBookingsScreen() {
                 {b.status === "PENDING" && <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>Decline</Text></Pressable>}
                 {b.status === "APPROVED" && <Pressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Mark picked up</Text></Pressable>}
                 {["APPROVED", "PICKED_UP", "OVERDUE"].includes(b.status) && <Pressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returned")}><Text style={styles.smallBtnText}>Confirm return</Text></Pressable>}
+                <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></Pressable>
               </View>
             </View>
           ))}
@@ -115,4 +165,7 @@ const styles = StyleSheet.create({
   smallBtnText: { color: "#3D2A10", fontWeight: "800", fontSize: 12 },
   smallBtnAlt: { backgroundColor: "#FFF1D6", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8" },
   smallBtnAltText: { color: "#6A4A1E", fontWeight: "800", fontSize: 12 },
+  smallBtnActive: { backgroundColor: "#1F6F4A", borderColor: "#1F6F4A" },
+  smallBtnTextActive: { color: "#FFFDF7" },
+  input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C", minHeight: 60, textAlignVertical: "top" },
 });

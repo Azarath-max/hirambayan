@@ -118,17 +118,20 @@ model Review {
 }
 
 model Report {
-  id          String   @id @default(cuid())
-  reporterId  String
-  toolId      String?
+  id           String   @id @default(cuid())
+  reporterId   String
+  bookingId    String?
+  toolId       String?
   targetUserId String?
-  reason      String
-  details     String?
-  status      String   @default("OPEN") // OPEN | REVIEWED | DISMISSED
-  createdAt   DateTime @default(now())
+  reason       String
+  details      String?
+  status       String   @default("OPEN") // OPEN | REVIEWED | DISMISSED | RESOLVED
+  createdAt    DateTime @default(now())
 
   reporter User  @relation("ReportReporter", fields: [reporterId], references: [id])
   tool     Tool? @relation(fields: [toolId], references: [id])
 
   @@index([status])
+  @@index([bookingId])
+  @@index([targetUserId])
 }

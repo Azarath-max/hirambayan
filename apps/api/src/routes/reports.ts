@@ -5,17 +5,64 @@ import { requireAuth } from "../middleware/auth.js";
 
 export const reportsRouter = Router();
 
+const ALLOWED_REASONS = [
+  "ITEM_RETURNED_BROKEN",
+  "NO_RETURN",
+  "DAMAGED_ITEM",
+  "MISUSE",
+  "OTHER",
+] as const;
+
 const createReportSchema = z.object({
-  toolId: z.string().min(1).optional(),
-  targetUserId: z.string().min(1).optional(),
-  reason: z.string().min(3).max(200),
-  details: z.string().max(2000).optional(),
+  bookingId: z.string().min(1),
+  reason: z.enum(ALLOWED_REASONS),
+  details: z.string().max(1000).optional(),
 });
 
 reportsRouter.post("/", requireAuth, async (req, res) => {
   const parsed = createReportSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
-  const report = await prisma.report.create({ data: { ...parsed.data, reporterId: req.auth!.userId } });
+
+  const { bookingId, reason, details } = parsed.data;
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { tool: true } });
+  if (!booking) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+
+  const isBorrower = booking.borrowerId === req.auth!.userId;
+  const isOwner = booking.tool.ownerId === req.auth!.userId;
+  if (!isBorrower && !isOwner) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "You can only report bookings you are part of" } });
+  }
+
+  // Only allow reports for bookings that have progressed or are overdue context
+  const allowedStatuses = ["APPROVED", "PICKED_UP", "RETURNED", "OVERDUE"];
+  if (!allowedStatuses.includes(booking.status)) {
+    return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Report can be filed after a booking is approved/picked up/returned/overdue" } });
+  }
+
+  const targetUserId = isBorrower ? booking.tool.ownerId : booking.borrowerId;
+  if (targetUserId === req.auth!.userId) {
+    return res.status(400).json({ error: { code: "INVALID_TARGET", message: "Cannot report yourself" } });
+  }
+
+  // Prevent duplicate open report for same booking/reporter/reason
+  const existing = await prisma.report.findFirst({
+    where: { bookingId, reporterId: req.auth!.userId, reason, status: { in: ["OPEN", "REVIEWED"] } },
+    select: { id: true },
+  });
+  if (existing) {
+    return res.status(409).json({ error: { code: "DUPLICATE_REPORT", message: "A similar report is already open for this booking" } });
+  }
+
+  const report = await prisma.report.create({
+    data: {
+      bookingId,
+      toolId: booking.toolId,
+      targetUserId,
+      reporterId: req.auth!.userId,
+      reason,
+      details: details?.trim() || undefined,
+    },
+  });
   return res.status(201).json({ report });
 });
 
