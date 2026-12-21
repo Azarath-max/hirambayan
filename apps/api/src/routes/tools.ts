@@ -118,9 +118,17 @@ toolsRouter.post("/", requireAuth, async (req, res) => {
 
 toolsRouter.delete("/:id", requireAuth, async (req, res) => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const tool = await prisma.tool.findUnique({ where: { id } });
+  const tool = await prisma.tool.findUnique({ where: { id }, include: { bookings: { select: { id: true }, take: 1 }, reviews: { select: { id: true }, take: 1 }, reports: { select: { id: true }, take: 1 } } });
   if (!tool) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Tool not found" } });
   if (tool.ownerId !== req.auth!.userId) return res.status(403).json({ error: { code: "FORBIDDEN", message: "Not allowed" } });
+
+  const hasRefs = tool.bookings.length > 0 || tool.reviews.length > 0 || tool.reports.length > 0;
+  if (!hasRefs) {
+    await prisma.tool.delete({ where: { id } });
+    return res.json({ ok: true, deleted: true });
+  }
+
+  // Keep record for booking/report history, but hide from active listings.
   await prisma.tool.update({ where: { id }, data: { isActive: false } });
-  return res.json({ ok: true });
+  return res.json({ ok: true, deleted: false, archived: true });
 });

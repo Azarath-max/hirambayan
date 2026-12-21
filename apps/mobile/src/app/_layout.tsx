@@ -24,11 +24,21 @@ function BackHome() {
         if (router.canGoBack()) router.back();
         else router.replace("/");
       }}
-      hitSlop={8}
-      style={{ flexDirection: "row", alignItems: "center", paddingVertical: 8, paddingRight: 12 }}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel="Go back home"
+      style={({ pressed }) => ({
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: pressed ? "#EAF4EC" : "transparent",
+        marginLeft: -4,
+        marginRight: 4,
+      })}
     >
-      <Text style={{ color: colors.primary, fontSize: 22, lineHeight: 24, marginRight: 2 }}>‹</Text>
-      <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 15 }}>Home</Text>
+      <Text style={{ color: colors.primary, fontSize: 24, lineHeight: 28, marginTop: -2 }}>‹</Text>
     </Pressable>
   );
 }
@@ -52,6 +62,7 @@ export default function RootLayout() {
         <Stack.Screen name="borrow" options={{ title: "Hiram Request", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="list-item" options={{ title: "Post Item", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="my-bookings" options={{ title: "My Bookings", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="admin-reports" options={{ title: "Reports (Admin)", headerLeft: () => <BackHome /> }} />
       </Stack>
     </AuthProvider>
   );

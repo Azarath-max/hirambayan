@@ -1,27 +1,29 @@
 import { useState } from "react";
-import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
 import { useAuth } from "../lib/auth";
 
-const CATEGORIES = [
-  { key: "plumbing", label: "Plumbing", hint: "plunger, pipe wrench" },
-  { key: "electrical", label: "Electrical", hint: "drill, tester" },
-  { key: "cleaning", label: "Cleaning", hint: "vacuum, pressure washer" },
-  { key: "gardening", label: "Gardening", hint: "shovel, grass cutter" },
-  { key: "carpentry", label: "Carpentry", hint: "hammer, saw" },
-  { key: "painting", label: "Painting", hint: "roller, ladder" },
-  { key: "automotive", label: "Automotive", hint: "jack, socket set" },
-  { key: "cooking", label: "Cooking", hint: "griller, big pot" },
-  { key: "events", label: "Events", hint: "tent, sound system" },
-  { key: "electronics", label: "Electronics", hint: "projector, soldering iron" },
-  { key: "other", label: "Other", hint: "misc" },
-] as const;
+type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+const LANG_KEY = "hirambayan_lang";
+function readLang(): Lang {
+  try { const v = (globalThis as any).localStorage?.getItem(LANG_KEY); if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v; } catch {}
+  return "taglish";
+}
+const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
+  taglish: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
+  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglilinis", gardening: "Paghahardin", carpentry: "Karpintero", painting: "Pagpipinta", automotive: "Sasakyan", cooking: "Pagluluto", events: "Okasyon", electronics: "Elektroniks", other: "Iba pa" },
+  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglimpyo", gardening: "Pananom", carpentry: "Karpintero", painting: "Pintal", automotive: "Sakyanan", cooking: "Pagluto", events: "Okasyon", electronics: "Elektroniks", other: "Uban pa" },
+  english: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Cleaning", gardening: "Gardening", carpentry: "Carpentry", painting: "Painting", automotive: "Automotive", cooking: "Cooking", events: "Events", electronics: "Electronics", other: "Other" },
+};
+const CATEGORY_HINTS: Record<string, string> = { plumbing: "plunger, pipe wrench", electrical: "drill, tester", cleaning: "vacuum, pressure washer", gardening: "shovel, grass cutter", carpentry: "hammer, saw", painting: "roller, ladder", automotive: "jack, socket set", cooking: "griller, big pot", events: "tent, sound system", electronics: "projector, soldering iron", other: "misc" };
+const CATEGORY_KEYS = ["plumbing","electrical","cleaning","gardening","carpentry","painting","automotive","cooking","events","electronics","other"] as const;
 
 type ListingType = "LEND" | "NEED" | "GIVE";
 
 export default function ListItemScreen() {
   const { auth, authFetch } = useAuth();
+  const [lang] = useState<Lang>(() => readLang());
   const [listingType, setListingType] = useState<ListingType>("LEND");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -33,16 +35,32 @@ export default function ListItemScreen() {
   const [result, setResult] = useState<string | null>(null);
 
   async function pickPhoto(fromCamera: boolean) {
-    const perm = fromCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { Alert.alert("Permission needed", "Please allow photo access to continue."); return; }
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.6, base64: true, allowsEditing: true, aspect: [4, 3] };
-    const picked = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-    if (picked.canceled || !picked.assets[0]) return;
-    const asset = picked.assets[0];
-    setPhotoUri(asset.uri);
-    setPhotoDataUrl(asset.base64 ? `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}` : null);
+    try {
+      if (fromCamera) {
+        // On web, browser handles the camera permission prompt; skip the pre-check which can be unreliable.
+        if (Platform.OS !== "web") {
+          const perm = await ImagePicker.requestCameraPermissionsAsync();
+          if (!perm.granted) { Alert.alert("Permission needed", "Please allow camera access to continue."); return; }
+        }
+        const picked = await ImagePicker.launchCameraAsync(opts);
+        if (picked.canceled || !picked.assets[0]) return;
+        const asset = picked.assets[0];
+        setPhotoUri(asset.uri);
+        setPhotoDataUrl(asset.base64 ? `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}` : null);
+        return;
+      }
+
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted && Platform.OS !== "web") { Alert.alert("Permission needed", "Please allow photo access to continue."); return; }
+      const picked = await ImagePicker.launchImageLibraryAsync(opts);
+      if (picked.canceled || !picked.assets[0]) return;
+      const asset = picked.assets[0];
+      setPhotoUri(asset.uri);
+      setPhotoDataUrl(asset.base64 ? `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}` : null);
+    } catch {
+      Alert.alert("Photo", "Could not open camera. Please use \"Choose photo\" instead.");
+    }
   }
 
   async function uploadPhoto(): Promise<string | undefined> {
@@ -117,13 +135,15 @@ export default function ListItemScreen() {
 
             <Text style={styles.label}>Usage category</Text>
             <View style={styles.row}>
-              {CATEGORIES.map((c) => (
-                <Pressable key={c.key} onPress={() => setCategory(c.key)} style={[styles.chip, category === c.key && styles.chipActive]}>
-                  <Text style={[styles.chipText, category === c.key && styles.chipTextActive]}>{c.label}</Text>
+              {CATEGORY_KEYS.map((key) => {
+                const label = CATEGORY_LABELS[lang][key] ?? key;
+                return (
+                <Pressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
+                  <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{label}</Text>
                 </Pressable>
-              ))}
+              ); })}
             </View>
-            <Text style={styles.hint}>Selected: {CATEGORIES.find((c) => c.key === category)?.label} — {CATEGORIES.find((c) => c.key === category)?.hint}</Text>
+            <Text style={styles.hint}>Selected: {CATEGORY_LABELS[lang][category] ?? category} — {CATEGORY_HINTS[category] ?? ""}</Text>
 
             <Text style={styles.label}>Item name</Text>
             <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="e.g. Pipe wrench" />

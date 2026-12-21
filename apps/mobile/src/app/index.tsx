@@ -26,19 +26,13 @@ function timeAgo(dateStr?: string) {
 
 const LANG_LABELS: Record<Lang, string> = { taglish: "Taglish", bisaya: "Bisaya", tagalog: "Tagalog", english: "English" };
 
-const CATEGORIES = [
-  { key: "plumbing", label: "Plumbing" },
-  { key: "electrical", label: "Electrical" },
-  { key: "cleaning", label: "Cleaning" },
-  { key: "gardening", label: "Gardening" },
-  { key: "carpentry", label: "Carpentry" },
-  { key: "painting", label: "Painting" },
-  { key: "automotive", label: "Automotive" },
-  { key: "cooking", label: "Cooking" },
-  { key: "events", label: "Events" },
-  { key: "electronics", label: "Electronics" },
-  { key: "other", label: "Other" },
-];
+const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
+  taglish: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
+  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglilinis", gardening: "Paghahardin", carpentry: "Karpintero", painting: "Pagpipinta", automotive: "Sasakyan", cooking: "Pagluluto", events: "Okasyon", electronics: "Elektroniks", other: "Iba pa" },
+  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglimpyo", gardening: "Pananom", carpentry: "Karpintero", painting: "Pintal", automotive: "Sakyanan", cooking: "Pagluto", events: "Okasyon", electronics: "Elektroniks", other: "Uban pa" },
+  english: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Cleaning", gardening: "Gardening", carpentry: "Carpentry", painting: "Painting", automotive: "Automotive", cooking: "Cooking", events: "Events", electronics: "Electronics", other: "Other" },
+};
+const CATEGORY_KEYS = ["plumbing","electrical","cleaning","gardening","carpentry","painting","automotive","cooking","events","electronics","other"] as const;
 
 const COPY: Record<Lang, {
   eyebrow: string; tagline: string; subtitle: string; browse: string; browseHint: string;
@@ -50,7 +44,7 @@ const COPY: Record<Lang, {
     subtitle: "Share tools anywhere in your community — borrow, lend, or post what you need. May photo, malinaw na usapan, at agreement.",
     browse: "Hanap by gamit",
     browseHint: "Piliin ang usage para lumabas ang tamang tools (hal. Plumbing).",
-    all: "Lahat", noTools: "Wala pang item sa category na 'to.", borrowCta: "Gawa ng Hiram Request", postCta: "Post item (Pahiram/Kailangan)",
+    all: "Lahat", noTools: "Wala pang item sa category na 'to.", borrowCta: "Gawa ng Hiram Request", postCta: "Post item (Pahiram / Kailangan / Libre)",
     langLabel: "Piliin ang wika",
     agreement: "May kasunduan", agreementText: "Bawat hiram may one-tap agreement + return due date para klaro at fair.",
   },
@@ -60,7 +54,7 @@ const COPY: Record<Lang, {
     subtitle: "Magbahagi ng kagamitan saan mang komunidad — humiram, magpahiram, o mag-post ng kailangan. May larawan, malinaw na usapan, at kasunduan.",
     browse: "Hanap ayon sa gamit",
     browseHint: "Pumili ng gamit para lumabas ang tamang mga kagamitan (hal. Plumbing).",
-    all: "Lahat", noTools: "Wala pang item sa kategoryang ito.", borrowCta: "Gumawa ng Hiling na Hiramin", postCta: "Mag-post ng item (Pahiram/Kailangan)",
+    all: "Lahat", noTools: "Wala pang item sa kategoryang ito.", borrowCta: "Gumawa ng Hiling na Hiramin", postCta: "Mag-post ng item (Pahiram / Kailangan / Libre)",
     langLabel: "Pumili ng wika",
     agreement: "May kasunduan", agreementText: "Bawat hiram ay may one-tap na kasunduan at takdang petsa ng pagsasauli.",
   },
@@ -70,7 +64,7 @@ const COPY: Record<Lang, {
     subtitle: "Pag-ambit og gamit bisan asa sa imong komunidad — manghulam, magpahulam, o mag-post sa imong gikinahanglan. Naay litrato, klaro nga sabot, ug kasabutan.",
     browse: "Pangita base sa gamit",
     browseHint: "Pilia ang gamit para mogawas ang saktong tools (pananglitan Plumbing).",
-    all: "Tanan", noTools: "Wala pay item ani nga kategorya.", borrowCta: "Himo og Hiram Request", postCta: "Post og item (Pahulam/Kailangan)",
+    all: "Tanan", noTools: "Wala pay item ani nga kategorya.", borrowCta: "Himo og Hiram Request", postCta: "Post og item (Pahulam / Kailangan / Libre)",
     langLabel: "Pilia ang pinulongan",
     agreement: "Naay kasabutan", agreementText: "Matag hiram naay one-tap agreement ug return due date para klaro ug patas.",
   },
@@ -80,7 +74,7 @@ const COPY: Record<Lang, {
     subtitle: "Share tools in any community — borrow, lend, or post what you need. With photos, clear terms, and an agreement.",
     browse: "Browse by use",
     browseHint: "Pick a use to see matching tools (e.g. Plumbing).",
-    all: "All", noTools: "No items in this category yet.", borrowCta: "Create Borrow Request", postCta: "Post item (Lend/Need)",
+    all: "All", noTools: "No items in this category yet.", borrowCta: "Create Borrow Request", postCta: "Post item (Lend / Need / Give away)",
     langLabel: "Choose language",
     agreement: "Built-in agreement", agreementText: "Every borrow has a one-tap agreement and return due date for clarity and fairness.",
   },
@@ -257,9 +251,8 @@ export default function HomeScreen() {
           <View style={styles.heroActions}>
             <Link href="/list-item" asChild><Pressable style={styles.heroButton}><Text style={styles.heroButtonText}>{t.postCta}</Text></Pressable></Link>
             <View style={styles.heroRow}>
-              <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
               <Link href="/account" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Account</Text></Pressable></Link>
-              <Link href="/settings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Settings</Text></Pressable></Link>
+              <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
             </View>
           </View>
         </View>
@@ -273,11 +266,13 @@ export default function HomeScreen() {
             <Pressable onPress={() => setCategory("all")} style={[styles.chip, category === "all" && styles.chipActive]}>
               <Text style={[styles.chipText, category === "all" && styles.chipTextActive]}>{t.all}</Text>
             </Pressable>
-            {CATEGORIES.map((c) => (
-              <Pressable key={c.key} onPress={() => setCategory(c.key)} style={[styles.chip, category === c.key && styles.chipActive]}>
-                <Text style={[styles.chipText, category === c.key && styles.chipTextActive]}>{c.label}</Text>
+            {CATEGORY_KEYS.map((key) => {
+              const label = CATEGORY_LABELS[lang][key] ?? key;
+              return (
+              <Pressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
+                <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{label}</Text>
               </Pressable>
-            ))}
+            ); })}
           </View>
           <View style={{ gap: 8, marginTop: 4 }}>
             {loadingTools ? <Text style={styles.muted}>...</Text> : tools.length === 0 ? <Text style={styles.muted}>{t.noTools}</Text> : tools.map((item) => (
@@ -363,8 +358,8 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
   heroButton: { alignSelf: "flex-start", backgroundColor: "#F2B94B", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
   heroButtonText: { color: "#3D2A10", fontWeight: "800" },
-  heroButtonAlt: { alignSelf: "flex-start", backgroundColor: "#EAF4EC", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
-  heroButtonAltText: { color: "#1E5B3F", fontWeight: "800" },
+  heroButtonAlt: { alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,249,239,0.35)" },
+  heroButtonAltText: { color: "#FFF9EF", fontWeight: "700", fontSize: 13 },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
   cardLabel: { fontSize: 12, fontWeight: "800", textTransform: "uppercase", color: "#7A5A3A" },
   cardValue: { fontSize: 16, fontWeight: "700", color: "#2D241C" },

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { Link } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
 
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
@@ -16,6 +17,7 @@ export default function AccountScreen() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [myTools, setMyTools] = useState<MyTool[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
 
   async function loadMine() {
     if (!auth) return;
@@ -135,22 +137,45 @@ export default function AccountScreen() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>My listings</Text>
-            {myTools.length === 0 ? <Text style={styles.muted}>No listings yet.</Text> : myTools.map((t) => (
+            <View style={styles.cardHeader}>
+              <Text style={styles.sectionTitle}>My listings</Text>
+              {myTools.some((x) => !x.isActive) ? (
+                <Pressable onPress={() => setShowHistory((v) => !v)}><Text style={styles.linkText}>{showHistory ? "Hide history" : "History"}</Text></Pressable>
+              ) : null}
+            </View>
+            {myTools.filter((x) => x.isActive).length === 0 ? <Text style={styles.muted}>No active listings.</Text> : myTools.filter((x) => x.isActive).map((t) => (
               <View key={t.id} style={styles.listRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.listTitle}>{t.title}</Text>
-                  <Text style={styles.muted}>{t.listingType} · {t.category} · {t.isActive ? (t.availability === "BORROWED" ? "Borrowed" : "Available") : "Removed"}</Text>
+                  <Text style={styles.muted}>{t.listingType} · {t.category} · {t.availability === "BORROWED" ? "Borrowed" : "Available"}</Text>
                 </View>
-                {t.isActive ? <Pressable style={styles.smallDanger} onPress={() => void removeTool(t.id)} disabled={busy}><Text style={styles.smallDangerText}>Remove</Text></Pressable> : null}
+                <Pressable style={styles.smallDanger} onPress={() => void removeTool(t.id)} disabled={busy}><Text style={styles.smallDangerText}>Remove</Text></Pressable>
               </View>
             ))}
+            {showHistory && myTools.some((x) => !x.isActive) ? (
+              <View style={{ marginTop: 8, gap: 6 }}>
+                <Text style={styles.label}>History</Text>
+                {myTools.filter((x) => !x.isActive).map((t) => (
+                  <View key={t.id} style={styles.listRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.listTitle}>{t.title}</Text>
+                      <Text style={styles.muted}>{t.listingType} · {t.category} · Removed</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
-
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Account</Text>
             <Text style={styles.muted}>Signed in with your full name and password.</Text>
-            <Pressable style={styles.secondaryBtn} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
+            <View style={styles.row}>
+              <Link href="/settings" asChild><Pressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></Pressable></Link>
+              <Pressable style={styles.secondaryBtn} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
+            </View>
+            {auth.user.role === "ADMIN" ? (
+              <Link href="/admin-reports" asChild><Pressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></Pressable></Link>
+            ) : null}
           </View>
         </ScrollView>
       </SafeAreaView>

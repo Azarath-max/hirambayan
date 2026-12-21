@@ -70,3 +70,28 @@ reportsRouter.get("/mine", requireAuth, async (req, res) => {
   const reports = await prisma.report.findMany({ where: { reporterId: req.auth!.userId }, orderBy: { createdAt: "desc" } });
   return res.json({ reports });
 });
+
+reportsRouter.get("/", requireAuth, async (req, res) => {
+  const me = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { role: true } });
+  if (me?.role !== "ADMIN") return res.status(403).json({ error: { code: "FORBIDDEN", message: "Admin only" } });
+  const reports = await prisma.report.findMany({
+    include: {
+      reporter: { select: { id: true, name: true } },
+      tool: { select: { id: true, title: true, ownerId: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  return res.json({ reports });
+});
+
+reportsRouter.patch("/:id/status", requireAuth, async (req, res) => {
+  const me = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { role: true } });
+  if (me?.role !== "ADMIN") return res.status(403).json({ error: { code: "FORBIDDEN", message: "Admin only" } });
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const status = typeof req.body?.status === "string" ? req.body.status : "";
+  const allowed = ["OPEN", "REVIEWED", "DISMISSED", "RESOLVED"];
+  if (!allowed.includes(status)) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid status" } });
+  const report = await prisma.report.update({ where: { id }, data: { status } });
+  return res.json({ report });
+});
