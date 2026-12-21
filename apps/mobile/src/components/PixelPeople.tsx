@@ -163,37 +163,35 @@ function AnimatedSprite({ kind, x, y, s = 3, delay = 0, flip = false, move = "bo
 
 type Item = { kind: Kind; x: number; y: number; s?: number; delay?: number; flip?: boolean; move?: Move; dist?: number; dur?: number };
 
-function seeded(n: number) {
-  const x = Math.sin(n * 999) * 10000;
-  return x - Math.floor(x);
-}
-
 export function BayanihanScene({ height = 72, opacity = 0.5, density = 8 }: { height?: number; opacity?: number; density?: number }) {
   const { width } = useWindowDimensions();
   const items = useMemo<Item[]>(() => {
     const kinds: Kind[] = ["cook", "carpenter", "teacher", "farmer", "driver", "police", "doctor", "child"];
     const moves: Move[] = ["x", "y", "bob", "x", "y", "bob", "x", "bob"];
     const count = Math.max(4, Math.min(density, 10));
+    const maxX = Math.max(40, width - 50);
+    const slots = Array.from({ length: count }).map((_, i) => i / count);
+    // shuffle slots for random-but-spread placement (not on top of each other)
+    for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
     return Array.from({ length: count }).map((_, i) => {
-      const r1 = seeded(i + 1);
-      const r2 = seeded(i + 7);
-      const r3 = seeded(i + 13);
-      const kind = kinds[i % kinds.length];
-      const move = moves[i % moves.length];
-      const maxX = Math.max(40, width - 50);
+      const kind = kinds[Math.floor(Math.random() * kinds.length)];
+      const move = moves[Math.floor(Math.random() * moves.length)];
+      const slot = slots[i] ?? Math.random();
       return {
         kind,
-        x: Math.round(r1 * maxX),
-        y: Math.round(r2 * Math.max(0, height - 54)),
+        x: Math.round(slot * maxX + (Math.random() * 24 - 12)),
+        y: Math.round(Math.random() * Math.max(0, height - 54)),
         s: kind === "child" ? 2 : 3,
-        delay: Math.round(r3 * 600),
-        flip: r2 > 0.5,
+        delay: Math.round(Math.random() * 700),
+        flip: Math.random() > 0.5,
         move,
-        dist: move === "bob" ? 3 : 10 + Math.round(r1 * 22),
-        dur: 700 + Math.round(r3 * 900),
+        dist: move === "bob" ? 3 : 10 + Math.round(Math.random() * 26),
+        dur: 700 + Math.round(Math.random() * 900),
       };
     });
-  }, [width, height, density]);
+  // randomize once per mount/size bucket
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Math.round(width / 40), height, density]);
 
   return (
     <View style={{ width: "100%", height, overflow: "hidden", opacity }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
