@@ -8,7 +8,7 @@ import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { getPref, setPref } from "../lib/prefs";
-import { CARD_COLORS, cardHeroStyle, getCardTheme, prefsKey } from "../lib/cardTheme";
+import { CARD_COLORS, CUSTOM_GRADIENT_KEY, cardHeroStyle, hslToHex, prefsKey, resolveCardTheme } from "../lib/cardTheme";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 const LANG_KEY = "hirambayan_lang";
@@ -59,10 +59,11 @@ type MyTool = { id: string; title: string; category: string; listingType: string
 type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
 
 
-async function readPrefs(userId: string): Promise<{ cardColor?: string }> {
+type CardPrefs = { cardColor?: string; customFrom?: string; customTo?: string };
+async function readPrefs(userId: string): Promise<CardPrefs> {
   try { const raw = await getPref(prefsKey(userId)); return raw ? JSON.parse(raw) : {}; } catch { return {}; }
 }
-async function writePrefs(userId: string, prefs: { cardColor?: string }) {
+async function writePrefs(userId: string, prefs: CardPrefs) {
   try { await setPref(prefsKey(userId), JSON.stringify(prefs)); } catch {}
 }
 
@@ -85,6 +86,8 @@ export default function AccountScreen() {
   const [incoming, setIncoming] = useState<IncomingBooking[]>([]);
   const [openTerms, setOpenTerms] = useState<string | null>(null);
   const [cardColor, setCardColor] = useState(CARD_COLORS[0].key);
+  const [customFrom, setCustomFrom] = useState("#1E5B3F");
+  const [customTo, setCustomTo] = useState("#C78A2A");
 
   async function loadMine() {
     if (!auth) return;
@@ -105,7 +108,9 @@ export default function AccountScreen() {
     if (!auth?.user?.id) return;
     void (async () => {
       const p = await readPrefs(auth.user.id);
-      if (p.cardColor && CARD_COLORS.some((c) => c.key === p.cardColor)) setCardColor(p.cardColor);
+      if (p.cardColor && (CARD_COLORS.some((c) => c.key === p.cardColor) || p.cardColor === CUSTOM_GRADIENT_KEY)) setCardColor(p.cardColor);
+      if (typeof p.customFrom === "string" && /^#[0-9a-fA-F]{6}$/.test(p.customFrom)) setCustomFrom(p.customFrom);
+      if (typeof p.customTo === "string" && /^#[0-9a-fA-F]{6}$/.test(p.customTo)) setCustomTo(p.customTo);
     })();
   }, [auth?.user?.id]);
 
@@ -164,7 +169,7 @@ export default function AccountScreen() {
       const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName.trim() || undefined, area: area.trim(), bio: bio.trim() }) });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) throw new Error(data.error?.message ?? "Could not save profile.");
-      await writePrefs(auth.user.id, { cardColor });
+      await writePrefs(auth.user.id, { cardColor, customFrom, customTo });
       await refreshMe();
       setEditing(false);
     } catch (e) {
@@ -174,7 +179,7 @@ export default function AccountScreen() {
 
   if (auth) {
     const initials = auth.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
-    const theme = getCardTheme(cardColor);
+    const theme = resolveCardTheme(cardColor, customFrom, customTo);
     const displayBadge = auth.user.role === "ADMIN" ? "Admin" : "Ka-Hiram";
     return (
       <SafeAreaView style={styles.safe}>
@@ -218,11 +223,34 @@ export default function AccountScreen() {
                 <Text style={styles.editLabel}>{t.cardColor}</Text>
                 <View style={styles.colorRow}>
                   {CARD_COLORS.map((c) => (
-                    <HoverPressable key={c.key} onPress={() => setCardColor(c.key)} style={[styles.colorSwatch, { backgroundColor: c.color }, c.colors ? ({ backgroundImage: `linear-gradient(135deg, ${c.colors[0]}, ${c.colors[1]})` } as any) : null, cardColor === c.key && styles.colorSwatchActive]}>
-                      {cardColor === c.key ? <Text style={styles.swatchCheck}>✓</Text> : null}
+                    <HoverPressable key={c.key} onPress={() => setCardColor(c.key)} style={[styles.colorSwatch, { backgroundColor: c.color }, cardColor === c.key && styles.colorSwatchActive]}>
+                      {cardColor === c.key ? <Text style={styles.swatchCheck}>?</Text> : null}
                     </HoverPressable>
                   ))}
+                  <HoverPressable key="custom_gradient" onPress={() => setCardColor(CUSTOM_GRADIENT_KEY)} style={[styles.colorSwatch, styles.rainbowSwatch, ({ backgroundImage: "linear-gradient(135deg, #ff4d4d, #ffd24d, #4dd07a, #4da6ff, #b44dff)" } as any), cardColor === CUSTOM_GRADIENT_KEY && styles.colorSwatchActive]}>
+                    {cardColor === CUSTOM_GRADIENT_KEY ? <Text style={styles.swatchCheck}>?</Text> : <Text style={styles.swatchCheck}>+</Text>}
+                  </HoverPressable>
                 </View>
+                {cardColor === CUSTOM_GRADIENT_KEY ? (
+                  <View style={{ gap: 8, marginTop: 4 }}>
+                    <Text style={styles.editLabel}>Pick gradient colors</Text>
+                    <View style={styles.spectrumRow}>
+                      {[0,20,40,60,90,120,150,180,210,240,270,300,330,350].map((h) => {
+                        const col = hslToHex(h, 68, 42);
+                        return <HoverPressable key={`a-${h}`} onPress={() => setCustomFrom(col)} style={[styles.spectrumDot, { backgroundColor: col }, customFrom === col && styles.spectrumDotActive]} />;
+                      })}
+                    </View>
+                    <View style={styles.spectrumRow}>
+                      {[0,20,40,60,90,120,150,180,210,240,270,300,330,350].map((h) => {
+                        const col = hslToHex(h, 62, 55);
+                        return <HoverPressable key={`b-${h}`} onPress={() => setCustomTo(col)} style={[styles.spectrumDot, { backgroundColor: col }, customTo === col && styles.spectrumDotActive]} />;
+                      })}
+                    </View>
+                    <View style={[styles.gradientPreview, ({ backgroundImage: `linear-gradient(135deg, ${customFrom}, ${customTo})`, backgroundColor: customFrom } as any)]}>
+                      <Text style={styles.gradientPreviewText}>Preview</Text>
+                    </View>
+                  </View>
+                ) : null}
 
                 <Text style={styles.editSectionTitle}>{t.profileDetails}</Text>
                 <Text style={styles.editLabel}>Alias / Nickname</Text>
@@ -394,6 +422,12 @@ const styles = StyleSheet.create({
   colorSwatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: "rgba(255,255,255,0.25)", alignItems: "center", justifyContent: "center" },
   colorSwatchActive: { borderColor: "#F3D27A", transform: [{ scale: 1.08 }] },
   swatchCheck: { color: "#FFF9EF", fontWeight: "900", fontSize: 14 },
+  rainbowSwatch: { backgroundColor: "#6A5ACD" },
+  spectrumRow: { flexDirection: "row", flexWrap: "nowrap", gap: 0, borderRadius: 8, overflow: "hidden" },
+  spectrumDot: { flex: 1, minWidth: 18, height: 28, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
+  spectrumDotActive: { borderColor: "#FFF9EF", borderWidth: 2, transform: [{ scaleY: 1.12 }] },
+  gradientPreview: { height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.2)" },
+  gradientPreviewText: { color: "#FFF9EF", fontWeight: "800", fontSize: 12 },
   badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   badgeChip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: "rgba(255,249,239,0.10)", borderWidth: 1, borderColor: "rgba(255,249,239,0.18)" },
   badgeChipActive: { backgroundColor: "#F3D27A", borderColor: "#F3D27A" },

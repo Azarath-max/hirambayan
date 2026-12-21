@@ -8,7 +8,7 @@ import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { getPref } from "../lib/prefs";
-import { cardHeroStyle, getCardTheme, prefsKey } from "../lib/cardTheme";
+import { cardHeroStyle, resolveCardTheme, prefsKey } from "../lib/cardTheme";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -146,8 +146,10 @@ export default function HomeScreen() {
     try { return (globalThis as any).localStorage?.getItem("hb_show_web") === "1"; } catch { return false; }
   });
   const [cardColor, setCardColor] = useState("green");
+  const [customFrom, setCustomFrom] = useState("#1E5B3F");
+  const [customTo, setCustomTo] = useState("#C78A2A");
   const t = COPY[lang];
-  const heroThemeStyle = cardHeroStyle(getCardTheme(cardColor));
+  const heroThemeStyle = cardHeroStyle(resolveCardTheme(cardColor, customFrom, customTo));
 
   async function loadTools(selected: string) {
     setLoadingTools(true);
@@ -177,8 +179,10 @@ export default function HomeScreen() {
         const raw = await getPref(prefsKey(auth.user.id));
         if (!alive) return;
         if (raw) {
-          const p = JSON.parse(raw) as { cardColor?: string };
+          const p = JSON.parse(raw) as { cardColor?: string; customFrom?: string; customTo?: string };
           if (p.cardColor) setCardColor(p.cardColor);
+          if (typeof p.customFrom === "string") setCustomFrom(p.customFrom);
+          if (typeof p.customTo === "string") setCustomTo(p.customTo);
         }
       } catch {}
     })();
