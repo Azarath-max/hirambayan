@@ -194,6 +194,12 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.hero}>
+          <View style={styles.bayanStrip}>
+            <View style={[styles.bayanStripSeg, { backgroundColor: "#F3D27A" }]} />
+            <View style={[styles.bayanStripSeg, { backgroundColor: "#E7B24A" }]} />
+            <View style={[styles.bayanStripSeg, { backgroundColor: "#D97B4A" }]} />
+            <View style={[styles.bayanStripSeg, { backgroundColor: "#4FAE7A" }]} />
+          </View>
           <Text style={styles.eyebrow}>{t.eyebrow}</Text>
           <Text style={styles.title}>HiramBayan</Text>
           <Text style={styles.tagline}>{t.tagline}</Text>
@@ -250,13 +256,14 @@ export default function HomeScreen() {
         <Pressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
           <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
         </Pressable>
+        <Text style={styles.footerNote}>Made for community sharing, the bayanihan way.</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFF8EE" },
+  safe: { flex: 1, backgroundColor: "#F6F1E8" },
   container: { padding: 24, gap: 16, paddingBottom: 40 },
   landingContainer: { padding: 20, paddingVertical: 28, flexGrow: 1, justifyContent: "center", backgroundColor: "#F6F1E8" },
   landingHero: { backgroundColor: "#1E5B3F", borderRadius: 28, padding: 28, gap: 18, borderWidth: 1, borderColor: "#2A6A4C" },
@@ -281,7 +288,9 @@ const styles = StyleSheet.create({
   valueItem: { flexGrow: 1, flexBasis: 120, backgroundColor: "rgba(255,249,239,0.1)", borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: "rgba(255,249,239,0.12)" },
   valueTitle: { color: "#FFF9EF", fontWeight: "800", fontSize: 14 },
   valueText: { color: "#D7E6DB", fontSize: 12 },
-  hero: { backgroundColor: "#1F6F4A", borderRadius: 24, padding: 24, gap: 10 },
+  hero: { backgroundColor: "#1E5B3F", borderRadius: 24, padding: 24, gap: 10, borderWidth: 1, borderColor: "#2A6A4C" },
+  bayanStrip: { flexDirection: "row", gap: 6, marginBottom: 4 },
+  bayanStripSeg: { flex: 1, height: 6, borderRadius: 999 },
   eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: "#F9D77E" },
   title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
   tagline: { fontSize: 18, lineHeight: 26, fontWeight: "700", color: "#FBE7B2" },
@@ -313,6 +322,7 @@ const styles = StyleSheet.create({
   smallButtonText: { color: "#3D2A10", fontWeight: "800" },
   subtleAppLink: { alignSelf: "center", paddingVertical: 8, marginTop: 4 },
   subtleAppLinkText: { color: "#8A7A63", fontSize: 12, fontWeight: "700", textDecorationLine: "underline" },
+  footerNote: { textAlign: "center", color: "#8A7A63", fontSize: 12, marginBottom: 8 },
   langPromptWrap: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "#F6F1E8" },
   langPrompt: { width: "100%", maxWidth: 420, backgroundColor: "#FFF9EF", borderRadius: 24, padding: 24, gap: 8, borderWidth: 1, borderColor: "#ECDDC2" },
   brandMarkDark: { color: "#1E5B3F", fontSize: 15, fontWeight: "800" },
