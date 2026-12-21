@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
@@ -8,6 +8,7 @@ import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { getPref, setPref } from "../lib/prefs";
+import { CARD_COLORS, cardHeroStyle, getCardTheme, prefsKey } from "../lib/cardTheme";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 const LANG_KEY = "hirambayan_lang";
@@ -57,15 +58,7 @@ function readSavedLang(): Lang {
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
 type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
 
-const CARD_COLORS = [
-  { key: "green", label: "Bayanihan Green", color: "#1E5B3F", border: "#2A6A4C" },
-  { key: "blue", label: "Dagat Blue", color: "#1F4F6A", border: "#2E6585" },
-  { key: "brown", label: "Lupa Brown", color: "#6A4A2E", border: "#7D5A3A" },
-  { key: "ube", label: "Ube", color: "#5A3E7A", border: "#6D5290" },
-  { key: "dusk", label: "Dusk", color: "#7A3E3E", border: "#8F4E4E" },
-  { key: "charcoal", label: "Charcoal", color: "#2F3A3A", border: "#445252" },
-];
-function prefsKey(userId: string) { return `hb_prefs_${userId}`; }
+
 async function readPrefs(userId: string): Promise<{ cardColor?: string }> {
   try { const raw = await getPref(prefsKey(userId)); return raw ? JSON.parse(raw) : {}; } catch { return {}; }
 }
@@ -168,7 +161,7 @@ export default function AccountScreen() {
     if (!auth) return;
     setBusy(true);
     try {
-      const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName.trim() || undefined, area: area.trim() || undefined, bio: bio.trim() || undefined }) });
+      const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName.trim() || undefined, area: area.trim(), bio: bio.trim() }) });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) throw new Error(data.error?.message ?? "Could not save profile.");
       await writePrefs(auth.user.id, { cardColor });
@@ -181,12 +174,12 @@ export default function AccountScreen() {
 
   if (auth) {
     const initials = auth.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
-    const theme = CARD_COLORS.find((c) => c.key === cardColor) ?? CARD_COLORS[0];
+    const theme = getCardTheme(cardColor);
     const displayBadge = auth.user.role === "ADMIN" ? "Admin" : "Ka-Hiram";
     return (
       <SafeAreaView style={styles.safe}>
         <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
-          <View style={[styles.profileHero, { backgroundColor: theme.color, borderColor: theme.border }]}>
+          <View style={[styles.profileHero, cardHeroStyle(theme)]}>
             <View style={styles.heroHeader}>
               <Text style={styles.eyebrow}>{t.eyebrow}</Text>
               <HoverPressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }} style={styles.editTopBtn}>
@@ -225,7 +218,7 @@ export default function AccountScreen() {
                 <Text style={styles.editLabel}>{t.cardColor}</Text>
                 <View style={styles.colorRow}>
                   {CARD_COLORS.map((c) => (
-                    <HoverPressable key={c.key} onPress={() => setCardColor(c.key)} style={[styles.colorSwatch, { backgroundColor: c.color }, cardColor === c.key && styles.colorSwatchActive]}>
+                    <HoverPressable key={c.key} onPress={() => setCardColor(c.key)} style={[styles.colorSwatch, { backgroundColor: c.color }, c.colors ? ({ backgroundImage: `linear-gradient(135deg, ${c.colors[0]}, ${c.colors[1]})` } as any) : null, cardColor === c.key && styles.colorSwatchActive]}>
                       {cardColor === c.key ? <Text style={styles.swatchCheck}>✓</Text> : null}
                     </HoverPressable>
                   ))}

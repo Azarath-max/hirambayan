@@ -7,6 +7,8 @@ import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
+import { getPref } from "../lib/prefs";
+import { cardHeroStyle, getCardTheme, prefsKey } from "../lib/cardTheme";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -143,7 +145,9 @@ export default function HomeScreen() {
     if (Platform.OS !== "web") return true;
     try { return (globalThis as any).localStorage?.getItem("hb_show_web") === "1"; } catch { return false; }
   });
+  const [cardColor, setCardColor] = useState("green");
   const t = COPY[lang];
+  const heroThemeStyle = cardHeroStyle(getCardTheme(cardColor));
 
   async function loadTools(selected: string) {
     setLoadingTools(true);
@@ -164,6 +168,22 @@ export default function HomeScreen() {
     if (saved) { setLang(saved); setNeedsLang(false); } else { setNeedsLang(true); }
     setLangReady(true);
   }, []));
+
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    void (async () => {
+      if (!auth?.user?.id) { if (alive) setCardColor("green"); return; }
+      try {
+        const raw = await getPref(prefsKey(auth.user.id));
+        if (!alive) return;
+        if (raw) {
+          const p = JSON.parse(raw) as { cardColor?: string };
+          if (p.cardColor) setCardColor(p.cardColor);
+        }
+      } catch {}
+    })();
+    return () => { alive = false; };
+  }, [auth?.user?.id]));
 
   useEffect(() => { void loadTools(category); }, [category]);
 
@@ -242,7 +262,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
-        <View style={styles.hero}>
+        <View style={[styles.hero, heroThemeStyle]}>
           <View style={styles.bayanStrip}>
             <View style={[styles.bayanStripSeg, { backgroundColor: "#F3D27A" }]} />
             <View style={[styles.bayanStripSeg, { backgroundColor: "#E7B24A" }]} />
