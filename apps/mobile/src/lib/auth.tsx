@@ -23,8 +23,8 @@ type AuthState = { token: string; user: AuthUser } | null;
 type AuthContextValue = {
   auth: AuthState;
   ready: boolean;
-  login: (name: string, pin: string) => Promise<void>;
-  register: (input: { name: string; pin: string; area?: string }) => Promise<void>;
+  login: (name: string, password: string) => Promise<void>;
+  register: (input: { name: string; password: string; area?: string }) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
@@ -84,18 +84,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     saveStored(value);
   }
 
-  async function login(name: string, pin: string) {
+  async function login(name: string, password: string) {
     const res = await safeFetch(`${API_BASE_URL}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, pin }),
+      body: JSON.stringify({ name, password }),
     });
     if (!res.ok) throw new Error(await readError(res));
     const data = (await res.json()) as { token: string; user: AuthUser };
     setAndStore({ token: data.token, user: data.user });
   }
 
-  async function register(input: { name: string; pin: string; area?: string }) {
+  async function register(input: { name: string; password: string; area?: string }) {
     const res = await safeFetch(`${API_BASE_URL}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

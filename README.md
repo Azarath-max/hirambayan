@@ -5,7 +5,7 @@ Full-stack Filipino community tool-sharing app (mobile + web + API).
 
 ## What it does
 
-- **Easy account**: create account / log in with **full name + 4-6 digit PIN** (no email). Full name required for safety.
+- **Easy account**: create account / log in with **full name + password** (no email). Full name required for safety.
 - **Usage-based categories**: Plumbing, Electrical, Cleaning, Gardening, Carpentry, Painting, Automotive, Cooking, Events, Electronics, Other.
 - **Post items**: Lend or Need, with photo (camera/gallery), category, description.
 - **Fast hiram flow**: pick item -> set borrow days + intended use + return due date -> one-tap agreement -> submit.
@@ -73,8 +73,8 @@ If `apps/mobile/dist` exists next to the API, the API serves it automatically (s
 
 ## Key API endpoints
 
-- `POST /auth/register` `{ name, pin, area? }` (full name + 4-6 digit PIN)
-- `POST /auth/login` `{ name, pin }`
+- `POST /auth/register` `{ name, password, area? }` (full name + password)
+- `POST /auth/login` `{ name, password }`
 - `GET /tools/categories`
 - `GET /tools?category=plumbing&listingType=LEND`
 - `POST /tools` (auth)

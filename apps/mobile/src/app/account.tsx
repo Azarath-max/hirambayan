@@ -7,7 +7,7 @@ export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [name, setName] = useState("");
-  const [pin, setPin] = useState("");
+  const [password, setPassword] = useState("");
   const [area, setArea] = useState("");
   const [bio, setBio] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,10 +19,10 @@ export default function AccountScreen() {
     setBusy(true);
     try {
       if (mode === "register") {
-        await register({ name, pin, area: area.trim() || undefined });
+        await register({ name, password, area: area.trim() || undefined });
         Alert.alert("Account created", "Welcome to HiramBayan!");
       } else {
-        await login(name, pin);
+        await login(name, password);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -115,7 +115,7 @@ export default function AccountScreen() {
 
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Account</Text>
-            <Text style={styles.muted}>Signed in with your full name and PIN.</Text>
+            <Text style={styles.muted}>Signed in with your full name and password.</Text>
             <Pressable style={styles.secondaryBtn} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
           </View>
         </ScrollView>
@@ -129,7 +129,7 @@ export default function AccountScreen() {
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>Easy & safe</Text>
           <Text style={styles.title}>{mode === "register" ? "Create your account" : "Welcome back"}</Text>
-          <Text style={styles.subtitle}>Just your full name and a PIN. Quick sign up, no hassle.</Text>
+          <Text style={styles.subtitle}>Just your full name and a password. Quick sign up, no hassle.</Text>
         </View>
 
         <View style={styles.card}>
@@ -146,8 +146,8 @@ export default function AccountScreen() {
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" />
           {mode === "register" && <Text style={styles.hint}>For safety, use your real full name.</Text>}
 
-          <Text style={styles.label}>PIN (4-6 digits)</Text>
-          <TextInput style={styles.input} value={pin} onChangeText={setPin} placeholder="e.g. 1234" keyboardType="number-pad" secureTextEntry maxLength={6} />
+          <Text style={styles.label}>Password (8+ characters)</Text>
+          <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />
 
           {mode === "register" && (
             <>

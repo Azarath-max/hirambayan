@@ -35,7 +35,7 @@ const registerSchema = z.object({
     .refine((v) => v.split(/\s+/).filter(Boolean).length >= 2, {
       message: "Please enter your full name (first and last name) for safety.",
     }),
-  pin: z.string().regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits."),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(100),
   area: z.string().max(100).optional(),
 });
 
@@ -44,13 +44,13 @@ authRouter.post("/register", async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   }
-  const { name, pin, area } = parsed.data;
+  const { name, password, area } = parsed.data;
   const normalizedName = name.trim();
   const existing = await prisma.user.findUnique({ where: { name: normalizedName } });
   if (existing) {
     return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This name is already registered. Use your full name or log in." } });
   }
-  const passwordHash = await bcrypt.hash(pin, 10);
+  const passwordHash = await bcrypt.hash(password, 12);
   const user = await prisma.user.create({
     data: { name: normalizedName, passwordHash, area },
     select: { id: true, name: true, email: true, area: true, bio: true, avatarUrl: true, role: true, trustScore: true, createdAt: true },
@@ -61,7 +61,7 @@ authRouter.post("/register", async (req, res) => {
 
 const loginSchema = z.object({
   name: z.string().trim().min(1),
-  pin: z.string().min(1),
+  password: z.string().min(1),
 });
 
 authRouter.post("/login", async (req, res) => {
@@ -69,14 +69,14 @@ authRouter.post("/login", async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   }
-  const { name, pin } = parsed.data;
+  const { name, password } = parsed.data;
   const user = await prisma.user.findUnique({ where: { name: name.trim() } });
   if (!user) {
-    return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid name or PIN" } });
+    return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid name or password" } });
   }
-  const ok = await bcrypt.compare(pin, user.passwordHash);
+  const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) {
-    return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid name or PIN" } });
+    return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid name or password" } });
   }
   const token = jwt.sign({ userId: user.id, role: user.role }, env.JWT_SECRET, { expiresIn: "30d" });
   return res.json({
