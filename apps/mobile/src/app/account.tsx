@@ -118,7 +118,7 @@ export default function AccountScreen() {
             <Text style={styles.profileName}>{auth.user.name}</Text>
             <Text style={styles.profileArea}>{auth.user.area || "Add your area"}</Text>
             <View style={styles.statRow}>
-              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust score</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{(auth.user.role || "USER").toLowerCase()}</Text><Text style={styles.statLabel}>Role</Text></View>
             </View>
           </View>
@@ -188,6 +188,7 @@ export default function AccountScreen() {
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={styles.listTitle}>{b.tool?.title ?? "Item"}</Text>
                   <Text style={styles.muted}>Borrower: {b.borrower?.name ?? "Unknown"}{b.borrower?.trustScore != null ? ` (Trust ${b.borrower.trustScore})` : ""}</Text>
+                  {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
                   <Text style={styles.muted}>Status: {b.status}{b.returnDueAt ? ` · Due ${new Date(b.returnDueAt).toLocaleDateString()}` : ""}</Text>
                   {b.intendedUse ? <Text style={styles.muted}>Use: {b.intendedUse}</Text> : null}
                   {b.agreementSnapshot ? (
@@ -307,4 +308,5 @@ const styles = StyleSheet.create({
   smallDanger: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FBEAE7" },
   smallDangerText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
   terms: { fontSize: 12, lineHeight: 18, color: "#5A4A3A", backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#ECDDC2", borderRadius: 10, padding: 10, marginTop: 4 },
+  warnText: { fontSize: 12, lineHeight: 18, color: "#A14A1A", fontWeight: "700" },
 });

@@ -214,7 +214,7 @@ export default function HomeScreen() {
                   <Text style={styles.downloadPendingText}>APK download will appear here once the build is ready.</Text>
                 </View>
               )}
-              <Pressable style={styles.secondaryAction} onPress={() => { setShowWeb(true); router.push("/account"); }}>
+              <Pressable style={styles.secondaryAction} onPress={() => { setShowWeb(true); router.replace("/account"); }}>
                 <Text style={styles.secondaryActionText}>Continue on website</Text>
               </Pressable>
             </View>
