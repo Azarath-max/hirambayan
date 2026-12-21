@@ -5,6 +5,7 @@ import { Link } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
 
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
+type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number } };
 
 export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
@@ -18,6 +19,8 @@ export default function AccountScreen() {
   const [editing, setEditing] = useState(false);
   const [myTools, setMyTools] = useState<MyTool[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [incoming, setIncoming] = useState<IncomingBooking[]>([]);
+  const [openTerms, setOpenTerms] = useState<string | null>(null);
 
   async function loadMine() {
     if (!auth) return;
@@ -26,7 +29,14 @@ export default function AccountScreen() {
     setMyTools(data.tools ?? []);
   }
 
-  useEffect(() => { void loadMine(); }, [auth?.user?.id]);
+  async function loadIncoming() {
+    if (!auth) return;
+    const res = await authFetch("/bookings/incoming");
+    const data = (await res.json()) as { bookings?: IncomingBooking[] };
+    setIncoming(data.bookings ?? []);
+  }
+
+  useEffect(() => { void loadMine(); void loadIncoming(); }, [auth?.user?.id]);
 
   async function removeTool(id: string) {
     setBusy(true);
@@ -167,6 +177,27 @@ export default function AccountScreen() {
             ) : null}
           </View>
           <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Who borrowed my items</Text>
+            <Text style={styles.muted}>Only you can see this.</Text>
+            {incoming.length === 0 ? <Text style={styles.muted}>No borrow requests yet.</Text> : incoming.map((b) => (
+              <View key={b.id} style={styles.listRow}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.listTitle}>{b.tool?.title ?? "Item"}</Text>
+                  <Text style={styles.muted}>Borrower: {b.borrower?.name ?? "Unknown"}{b.borrower?.trustScore != null ? ` (Trust ${b.borrower.trustScore})` : ""}</Text>
+                  <Text style={styles.muted}>Status: {b.status}{b.returnDueAt ? ` · Due ${new Date(b.returnDueAt).toLocaleDateString()}` : ""}</Text>
+                  {b.intendedUse ? <Text style={styles.muted}>Use: {b.intendedUse}</Text> : null}
+                  {b.agreementSnapshot ? (
+                    <Pressable onPress={() => setOpenTerms(openTerms === b.id ? null : b.id)}>
+                      <Text style={styles.linkText}>{openTerms === b.id ? "Hide terms" : "View terms (Kasunduan)"}</Text>
+                    </Pressable>
+                  ) : null}
+                  {openTerms === b.id && b.agreementSnapshot ? <Text style={styles.terms}>{b.agreementSnapshot}</Text> : null}
+                </View>
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.card}>
             <Text style={styles.sectionTitle}>Account</Text>
             <Text style={styles.muted}>Signed in with your full name and password.</Text>
             <View style={styles.row}>
@@ -269,4 +300,5 @@ const styles = StyleSheet.create({
   listTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
   smallDanger: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FBEAE7" },
   smallDangerText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
+  terms: { fontSize: 12, lineHeight: 18, color: "#5A4A3A", backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#ECDDC2", borderRadius: 10, padding: 10, marginTop: 4 },
 });
