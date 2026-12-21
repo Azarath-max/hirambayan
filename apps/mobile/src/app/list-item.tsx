@@ -18,6 +18,7 @@ const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
 };
 const CATEGORY_HINTS: Record<string, string> = { plumbing: "plunger, pipe wrench", electrical: "drill, tester", cleaning: "vacuum, pressure washer", gardening: "shovel, grass cutter", carpentry: "hammer, saw", painting: "roller, ladder", automotive: "jack, socket set", cooking: "griller, big pot", events: "tent, sound system", electronics: "projector, soldering iron", other: "misc" };
 const CATEGORY_KEYS = ["plumbing","electrical","cleaning","gardening","carpentry","painting","automotive","cooking","events","electronics","other"] as const;
+const CATEGORY_ICONS: Record<string, string> = { plumbing: "🔧", electrical: "⚡", cleaning: "🧹", gardening: "🌿", carpentry: "🪚", painting: "🎨", automotive: "🚗", cooking: "🍲", events: "🎉", electronics: "💻", other: "📦" };
 
 type ListingType = "LEND" | "NEED" | "GIVE";
 
@@ -137,9 +138,10 @@ export default function ListItemScreen() {
             <View style={styles.row}>
               {CATEGORY_KEYS.map((key) => {
                 const label = CATEGORY_LABELS[lang][key] ?? key;
+                const icon = CATEGORY_ICONS[key] ?? "📦";
                 return (
                 <Pressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
-                  <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{label}</Text>
+                  <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{icon} {label}</Text>
                 </Pressable>
               ); })}
             </View>

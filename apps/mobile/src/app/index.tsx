@@ -3,7 +3,6 @@ import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, Style
 import { Link, useFocusEffect } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
-import { BayanihanLine } from "../components/PixelPeople";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -34,6 +33,7 @@ const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
   english: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Cleaning", gardening: "Gardening", carpentry: "Carpentry", painting: "Painting", automotive: "Automotive", cooking: "Cooking", events: "Events", electronics: "Electronics", other: "Other" },
 };
 const CATEGORY_KEYS = ["plumbing","electrical","cleaning","gardening","carpentry","painting","automotive","cooking","events","electronics","other"] as const;
+const CATEGORY_ICONS: Record<string, string> = { plumbing: "🔧", electrical: "⚡", cleaning: "🧹", gardening: "🌿", carpentry: "🪚", painting: "🎨", automotive: "🚗", cooking: "🍲", events: "🎉", electronics: "💻", other: "📦" };
 
 const COPY: Record<Lang, {
   eyebrow: string; tagline: string; subtitle: string; browse: string; browseHint: string;
@@ -256,7 +256,6 @@ export default function HomeScreen() {
               <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
             </View>
           </View>
-          <BayanihanLine />
         </View>
 
 
@@ -270,9 +269,10 @@ export default function HomeScreen() {
             </Pressable>
             {CATEGORY_KEYS.map((key) => {
               const label = CATEGORY_LABELS[lang][key] ?? key;
+              const icon = CATEGORY_ICONS[key] ?? "📦";
               return (
               <Pressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
-                <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{label}</Text>
+                <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{icon} {label}</Text>
               </Pressable>
             ); })}
           </View>
