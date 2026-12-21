@@ -3,6 +3,7 @@ import { Alert, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
 import { useAuth } from "../lib/auth";
+import { BayanihanCorners } from "../components/PixelPeople";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 const LANG_KEY = "hirambayan_lang";
@@ -102,6 +103,7 @@ export default function ListItemScreen() {
           <Text style={styles.eyebrow}>List / Hanap</Text>
           <Text style={styles.title}>Post an item</Text>
           <Text style={styles.subtitle}>Lend, need, or give away something for free. Add a photo, pick a category, post.</Text>
+          <BayanihanCorners opacity={0.35} height={52} />
         </View>
 
         {!auth ? (
