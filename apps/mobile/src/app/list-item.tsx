@@ -50,7 +50,7 @@ export default function ListItemScreen() {
     const res = await authFetch("/uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: photoDataUrl }) });
     const data = (await res.json()) as { url?: string; error?: { message?: string } };
     if (!res.ok || !data.url) throw new Error(data.error?.message ?? "Photo upload failed");
-    return data.url.startsWith("http") ? data.url : `${API_BASE_URL}${data.url}`;
+    return data.url; // store relative path; resolve at render time
   }
 
   async function submit() {

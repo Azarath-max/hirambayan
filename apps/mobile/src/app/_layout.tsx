@@ -1,4 +1,4 @@
-import { Link, Stack } from "expo-router";
+import { Link, Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Pressable, Text, View } from "react-native";
 import { AuthProvider } from "../lib/auth";
@@ -16,12 +16,17 @@ function BrandTitle() {
 }
 
 function HomeLink() {
+  const router = useRouter();
   return (
-    <Link href="/" asChild>
-      <Pressable style={{ paddingVertical: 6, paddingRight: 10 }}>
-        <Text style={{ color: "#1E5B3F", fontWeight: "800" }}>Home</Text>
-      </Pressable>
-    </Link>
+    <Pressable
+      onPress={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+      }}
+      style={{ paddingVertical: 6, paddingRight: 10, paddingLeft: 2 }}
+    >
+      <Text style={{ color: "#1E5B3F", fontWeight: "800", fontSize: 14 }}>← Back</Text>
+    </Pressable>
   );
 }
 

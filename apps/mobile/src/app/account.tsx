@@ -65,7 +65,7 @@ export default function AccountScreen() {
       const up = await authFetch("/uploads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl }) });
       const upData = (await up.json()) as { url?: string; error?: { message?: string } };
       if (!up.ok || !upData.url) throw new Error(upData.error?.message ?? "Upload failed");
-      const avatarUrl = upData.url.startsWith("http") ? upData.url : `${API_BASE_URL}${upData.url}`;
+      const avatarUrl = upData.url; // store relative path; resolve at render time
       const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatarUrl }) });
       if (!res.ok) throw new Error("Could not save profile photo.");
       await refreshMe();
@@ -95,7 +95,7 @@ export default function AccountScreen() {
           <View style={styles.profileHero}>
             <Pressable onPress={() => void pickAvatar()} style={styles.avatarWrap}>
               {auth.user.avatarUrl ? (
-                <Image source={{ uri: auth.user.avatarUrl }} style={styles.avatar} />
+                <Image source={{ uri: auth.user.avatarUrl.startsWith("http") ? auth.user.avatarUrl : `${API_BASE_URL}${auth.user.avatarUrl}` }} style={styles.avatar} />
               ) : (
                 <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials || "?"}</Text></View>
               )}
