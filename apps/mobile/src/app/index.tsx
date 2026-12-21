@@ -135,7 +135,10 @@ export default function HomeScreen() {
   const [category, setCategory] = useState<string>("all");
   const [tools, setTools] = useState<ToolItem[]>([]);
   const [loadingTools, setLoadingTools] = useState(false);
-  const [showWeb, setShowWeb] = useState(Platform.OS !== "web");
+  const [showWeb, setShowWeb] = useState(() => {
+    if (Platform.OS !== "web") return true;
+    try { return (globalThis as any).localStorage?.getItem("hb_show_web") === "1"; } catch { return false; }
+  });
   const t = COPY[lang];
 
   async function loadTools(selected: string) {
@@ -215,7 +218,7 @@ export default function HomeScreen() {
                   <Text style={styles.downloadPendingText}>APK download will appear here once the build is ready.</Text>
                 </View>
               )}
-              <Pressable style={styles.secondaryAction} onPress={() => { setShowWeb(true); router.replace("/account"); }}>
+              <Pressable style={styles.secondaryAction} onPress={() => { try { (globalThis as any).localStorage?.setItem("hb_show_web","1"); } catch {} setShowWeb(true); router.push("/account"); }}>
                 <Text style={styles.secondaryActionText}>Continue on website</Text>
               </Pressable>
             </View>
