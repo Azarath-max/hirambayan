@@ -1,4 +1,4 @@
-# HiramBayan
+# HiramBayan (Hiraman ng Bayan)
 
 Full-stack Filipino community tool-sharing app (mobile + web + API).  
 **Tagline:** *Hiram ng gamit, tulong sa kapitbahay.*
