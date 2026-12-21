@@ -10,6 +10,7 @@ import { bookingsRouter } from "./routes/bookings.js";
 import { uploadsRouter } from "./routes/uploads.js";
 import { reviewsRouter } from "./routes/reviews.js";
 import { reportsRouter } from "./routes/reports.js";
+import { adminRouter } from "./routes/admin.js";
 
 const app = express();
 
@@ -27,13 +28,14 @@ app.use("/bookings", bookingsRouter);
 app.use("/uploads", uploadsRouter);
 app.use("/reviews", reviewsRouter);
 app.use("/reports", reportsRouter);
+app.use("/admin", adminRouter);
 
 // Serve Expo web export in production (single-deploy option)
 const webDist = path.resolve(process.cwd(), "../mobile/dist");
 if (fs.existsSync(webDist)) {
   app.use(express.static(webDist));
   app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/auth") || req.path.startsWith("/tools") || req.path.startsWith("/bookings") || req.path.startsWith("/uploads") || req.path.startsWith("/reviews") || req.path.startsWith("/reports") || req.path.startsWith("/health")) {
+    if (req.path.startsWith("/auth") || req.path.startsWith("/tools") || req.path.startsWith("/bookings") || req.path.startsWith("/uploads") || req.path.startsWith("/reviews") || req.path.startsWith("/reports") || req.path.startsWith("/admin") || req.path.startsWith("/health")) {
       return next();
     }
     return res.sendFile(path.join(webDist, "index.html"));

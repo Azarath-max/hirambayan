@@ -308,7 +308,10 @@ export default function AccountScreen() {
             <View style={styles.actionRow}>
               <Link href="/settings" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></HoverPressable></Link>
               {auth.user.role === "ADMIN" ? (
-                <Link href="/admin-reports" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></HoverPressable></Link>
+                <View style={{ gap: 8 }}>
+                  <Link href="/admin-reports" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></HoverPressable></Link>
+                  <Link href="/admin-users" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Manage users</Text></HoverPressable></Link>
+                </View>
               ) : null}
               <HoverPressable style={[styles.secondaryBtn, styles.logoutBtn]} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></HoverPressable>
             </View>
