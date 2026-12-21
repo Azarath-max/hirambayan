@@ -291,9 +291,11 @@ export default function HomeScreen() {
           <Text style={styles.body}>{t.agreementText}</Text>
         </View>
 
-        <Pressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
-          <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
-        </Pressable>
+        {Platform.OS === "web" ? (
+          <Pressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
+            <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
+          </Pressable>
+        ) : null}
         <Text style={styles.footerNote}>Made for community sharing, the bayanihan way.</Text>
       </ScrollView>
     </SafeAreaView>
@@ -331,8 +333,8 @@ const styles = StyleSheet.create({
   bayanStripSeg: { flex: 1, height: 6, borderRadius: 999 },
   heroTopRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
   eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: "#F9D77E" },
-  title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
-  kapeWrap: { width: 54, alignItems: "center", paddingTop: 4 },
+  title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7", flexShrink: 1 },
+  kapeWrap: { width: 54, alignItems: "center", paddingTop: 4, flexShrink: 0 },
   kapeSteamRow: { flexDirection: "row", gap: 4, height: 18, alignItems: "flex-end", marginBottom: 2 },
   kapeSteam: { width: 4, height: 10, borderRadius: 4, backgroundColor: "#F3E7C8" },
   kapeSteamMid: { height: 14 },
