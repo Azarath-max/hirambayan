@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import { Animated, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Text, View } from "react-native";
 
 type Kind = "cook" | "carpenter" | "teacher" | "farmer" | "driver" | "police" | "doctor" | "child";
 type Move = "bob" | "x" | "y";
@@ -74,8 +74,8 @@ function Sprite({ kind, step, s }: { kind: Kind; step: 0 | 1; s: number }) {
       <P x={2} y={4 + yOff} w={2} h={1} c="#6B4F3A" s={s} />
       <P x={6} y={4 + yOff} w={2} h={1} c="#6B4F3A" s={s} />
       <Arms shirt="#2DD4BF" />
-      <P x={9} y={6 + yOff} w={2} h={3} c="#D94A4A" s={s} />
-      <P x={10} y={5 + yOff} w={1} h={1} c="#D94A4A" s={s} />
+      <P x={9} y={6 + yOff} w={2} h={3} c="#EF4444" s={s} />
+      <P x={10} y={5 + yOff} w={1} h={1} c="#EF4444" s={s} />
     </View>
   );
   if (kind === "farmer") return (
@@ -113,13 +113,12 @@ function Sprite({ kind, step, s }: { kind: Kind; step: 0 | 1; s: number }) {
     <View style={{ width: 12 * s, height: 16 * s }}>
       {Head}
       <Arms shirt="#F8FAFC" />
-      <P x={4} y={7 + yOff} w={1} h={2} c="#D94A4A" s={s} />
-      <P x={3} y={8 + yOff} w={3} h={1} c="#D94A4A" s={s} />
+      <P x={4} y={7 + yOff} w={1} h={2} c="#EF4444" s={s} />
+      <P x={3} y={8 + yOff} w={3} h={1} c="#EF4444" s={s} />
       <P x={9} y={7 + yOff} w={1} h={3} c="#7A8A99" s={s} />
       <P x={9} y={10 + yOff} w={2} h={1} c="#7A8A99" s={s} />
     </View>
   );
-  // child
   return (
     <View style={{ width: 12 * s, height: 16 * s }}>
       {Head}
@@ -127,79 +126,85 @@ function Sprite({ kind, step, s }: { kind: Kind; step: 0 | 1; s: number }) {
       <P x={1} y={6 + yOff + armUp} w={1} h={2} c={skin} s={s} />
       <P x={8} y={6 + yOff + (armUp ? 0 : 1)} w={1} h={2} c={skin} s={s} />
       {Legs}
-      <P x={9} y={5 + yOff} w={1} h={1} c="#E7B24A" s={s} />
+      <P x={9} y={5 + yOff} w={1} h={1} c="#FFC83D" s={s} />
     </View>
   );
 }
 
-function AnimatedSprite({ kind, x, y, s = 3, delay = 0, flip = false, move = "bob", dist = 18, dur = 900 }: { kind: Kind; x: number; y: number; s?: number; delay?: number; flip?: boolean; move?: Move; dist?: number; dur?: number }) {
-  const t = useRef(new Animated.Value(0)).current;
+export function BayanihanLine() {
+  const kinds: Kind[] = ["cook", "carpenter", "teacher", "farmer", "driver", "police", "doctor", "child"];
+  const size = 2;
+  const gap = 34;
+  const rowWidth = kinds.length * gap;
+  const itemX = useRef(new Animated.Value(0)).current;
   const frame = useRef(new Animated.Value(0)).current;
+  const heartL = useRef(new Animated.Value(0)).current;
+  const heartR = useRef(new Animated.Value(0)).current;
+  const dir = useRef(1);
+
   useEffect(() => {
-    const a = Animated.loop(Animated.sequence([
-      Animated.delay(delay),
-      Animated.timing(t, { toValue: 1, duration: dur, useNativeDriver: true }),
-      Animated.timing(t, { toValue: 0, duration: dur, useNativeDriver: true }),
+    const walk = Animated.loop(Animated.sequence([
+      Animated.timing(frame, { toValue: 1, duration: 350, useNativeDriver: true }),
+      Animated.timing(frame, { toValue: 0, duration: 350, useNativeDriver: true }),
     ]));
-    const b = Animated.loop(Animated.sequence([
-      Animated.delay(delay),
-      Animated.timing(frame, { toValue: 1, duration: 420, useNativeDriver: true }),
-      Animated.timing(frame, { toValue: 0, duration: 420, useNativeDriver: true }),
-    ]));
-    a.start(); b.start();
-    return () => { a.stop(); b.stop(); };
-  }, [t, frame, delay, dur]);
-  const tx = move === "x" ? t.interpolate({ inputRange: [0, 1], outputRange: [0, dist] }) : 0;
-  const ty = move === "y" ? t.interpolate({ inputRange: [0, 1], outputRange: [0, dist] }) : t.interpolate({ inputRange: [0, 1], outputRange: [0, -3] });
+    walk.start();
+
+    const pass = () => {
+      const toRight = dir.current === 1;
+      itemX.setValue(toRight ? 0 : 1);
+      Animated.timing(itemX, { toValue: toRight ? 1 : 0, duration: 3200, useNativeDriver: true }).start(({ finished }) => {
+        if (!finished) return;
+        const heart = toRight ? heartR : heartL;
+        heart.setValue(0);
+        Animated.sequence([
+          Animated.timing(heart, { toValue: 1, duration: 220, useNativeDriver: true }),
+          Animated.delay(500),
+          Animated.timing(heart, { toValue: 0, duration: 220, useNativeDriver: true }),
+        ]).start(() => {
+          dir.current = toRight ? -1 : 1;
+          pass();
+        });
+      });
+    };
+    pass();
+    return () => { walk.stop(); itemX.stopAnimation(); heartL.stopAnimation(); heartR.stopAnimation(); };
+  }, [itemX, frame, heartL, heartR]);
+
+  const translateX = itemX.interpolate({ inputRange: [0, 1], outputRange: [0, rowWidth - 24] });
   const fa = frame.interpolate({ inputRange: [0, 0.49, 0.5, 1], outputRange: [1, 1, 0, 0] });
   const fb = frame.interpolate({ inputRange: [0, 0.49, 0.5, 1], outputRange: [0, 0, 1, 1] });
-  return (
-    <Animated.View style={{ position: "absolute", left: x, top: y, transform: [{ translateX: tx as any }, { translateY: ty as any }, { scaleX: flip ? -1 : 1 }] }}>
-      <Animated.View style={{ opacity: fa }}><Sprite kind={kind} step={0} s={s} /></Animated.View>
-      <Animated.View style={{ position: "absolute", left: 0, top: 0, opacity: fb }}><Sprite kind={kind} step={1} s={s} /></Animated.View>
-    </Animated.View>
-  );
-}
-
-type Item = { kind: Kind; x: number; y: number; s?: number; delay?: number; flip?: boolean; move?: Move; dist?: number; dur?: number };
-
-export function BayanihanScene({ height = 72, opacity = 0.5, density = 8 }: { height?: number; opacity?: number; density?: number }) {
-  const { width } = useWindowDimensions();
-  const items = useMemo<Item[]>(() => {
-    const kinds: Kind[] = ["cook", "carpenter", "teacher", "farmer", "driver", "police", "doctor", "child"];
-    const moves: Move[] = ["x", "y", "bob", "x", "y", "bob", "x", "bob"];
-    const count = Math.max(4, Math.min(density, 10));
-    const maxX = Math.max(40, width - 50);
-    const slots = Array.from({ length: count }).map((_, i) => i / count);
-    // shuffle slots for random-but-spread placement (not on top of each other)
-    for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
-    return Array.from({ length: count }).map((_, i) => {
-      const kind = kinds[Math.floor(Math.random() * kinds.length)];
-      const move = moves[Math.floor(Math.random() * moves.length)];
-      const slot = slots[i] ?? Math.random();
-      return {
-        kind,
-        x: Math.round(slot * maxX + (Math.random() * 24 - 12)),
-        y: Math.round(Math.random() * Math.max(0, height - 54)),
-        s: kind === "child" ? 2 : 3,
-        delay: Math.round(Math.random() * 700),
-        flip: Math.random() > 0.5,
-        move,
-        dist: move === "bob" ? 3 : 10 + Math.round(Math.random() * 26),
-        dur: 700 + Math.round(Math.random() * 900),
-      };
-    });
-  // randomize once per mount/size bucket
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Math.round(width / 40), height, density]);
+  const heartStyle = (v: Animated.Value) => ({ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.2] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }] });
 
   return (
-    <View style={{ width: "100%", height, overflow: "hidden", opacity }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {items.map((it, i) => <AnimatedSprite key={i} {...it} />)}
+    <View style={{ marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,249,239,0.18)" }}>
+      <Text style={{ color: "#FBE7B2", fontSize: 11, fontWeight: "700", textAlign: "center", marginBottom: 4 }}>Bayanihan sa komunidad</Text>
+      <View style={{ height: 54, width: "100%", maxWidth: rowWidth, alignSelf: "center", position: "relative", overflow: "hidden" }}>
+        {kinds.map((kind, i) => (
+          <View key={kind} style={{ position: "absolute", left: i * gap, bottom: 0 }}>
+            <Animated.View style={{ opacity: fa }}><Sprite kind={kind} step={0} s={size} /></Animated.View>
+            <Animated.View style={{ position: "absolute", left: 0, top: 0, opacity: fb }}><Sprite kind={kind} step={1} s={size} /></Animated.View>
+          </View>
+        ))}
+        <Animated.View style={{ position: "absolute", bottom: 14, left: 8, transform: [{ translateX }] }}>
+          <View style={{ width: 10, height: 8, backgroundColor: "#FFC83D", borderRadius: 1, borderWidth: 1, borderColor: "#C46A2B" }} />
+        </Animated.View>
+        <Animated.View style={[{ position: "absolute", left: 2, top: -2 }, heartStyle(heartL)]}>
+          <Heart />
+        </Animated.View>
+        <Animated.View style={[{ position: "absolute", right: 2, top: -2 }, heartStyle(heartR)]}>
+          <Heart />
+        </Animated.View>
+      </View>
     </View>
   );
 }
 
-export function BayanihanCorners({ opacity = 0.35, height = 64 }: { opacity?: number; height?: number }) {
-  return <BayanihanScene height={height} opacity={opacity} density={8} />;
+function Heart() {
+  return (
+    <View style={{ width: 14, height: 12 }}>
+      <View style={{ position: "absolute", left: 1, top: 2, width: 5, height: 5, backgroundColor: "#FF5A8A", borderRadius: 2 }} />
+      <View style={{ position: "absolute", left: 6, top: 2, width: 5, height: 5, backgroundColor: "#FF5A8A", borderRadius: 2 }} />
+      <View style={{ position: "absolute", left: 3, top: 5, width: 6, height: 5, backgroundColor: "#FF5A8A", transform: [{ rotate: "45deg" }] }} />
+    </View>
+  );
 }

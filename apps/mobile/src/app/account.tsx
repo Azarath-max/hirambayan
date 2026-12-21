@@ -3,7 +3,6 @@ import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, Te
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
-import { BayanihanCorners } from "../components/PixelPeople";
 
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
 
@@ -110,7 +109,6 @@ export default function AccountScreen() {
               <View style={styles.stat}><Text style={styles.statValue}>{auth.user.trustScore ?? 100}</Text><Text style={styles.statLabel}>Trust</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{(auth.user.role || "USER").toLowerCase()}</Text><Text style={styles.statLabel}>Role</Text></View>
             </View>
-            <BayanihanCorners opacity={0.6} />
           </View>
 
           <View style={styles.card}>
