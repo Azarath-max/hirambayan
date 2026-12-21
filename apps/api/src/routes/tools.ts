@@ -47,20 +47,34 @@ toolsRouter.get("/", async (req, res) => {
       ...(listingType ? { listingType } : {}),
       ...(q ? { title: { contains: q } } : {}),
     },
-    include: { owner: { select: { id: true, name: true, area: true } } },
+    include: {
+      owner: { select: { id: true, name: true, area: true } },
+      bookings: {
+        where: { status: { in: ["APPROVED", "PICKED_UP"] } },
+        select: { id: true, status: true, returnDueAt: true },
+        take: 1,
+      },
+    },
     orderBy: { createdAt: "desc" },
     take: 50,
   });
-  return res.json({ tools, ...(category ? { category } : {}), ...(listingType ? { listingType } : {}) });
+  const mapped = tools.map(({ bookings, ...tool }) => ({
+    ...tool,
+    availability: bookings.length > 0 ? "BORROWED" : "AVAILABLE",
+    activeBooking: bookings[0] ?? null,
+  }));
+  return res.json({ tools: mapped, ...(category ? { category } : {}), ...(listingType ? { listingType } : {}) });
 });
 
 
 toolsRouter.get("/mine", requireAuth, async (req, res) => {
   const tools = await prisma.tool.findMany({
     where: { ownerId: req.auth!.userId },
+    include: { bookings: { where: { status: { in: ["APPROVED", "PICKED_UP"] } }, select: { id: true, status: true, returnDueAt: true }, take: 1 } },
     orderBy: { createdAt: "desc" },
   });
-  return res.json({ tools });
+  const mapped = tools.map(({ bookings, ...tool }) => ({ ...tool, availability: bookings.length > 0 ? "BORROWED" : "AVAILABLE", activeBooking: bookings[0] ?? null }));
+  return res.json({ tools: mapped });
 });
 
 toolsRouter.get("/:id", async (req, res) => {

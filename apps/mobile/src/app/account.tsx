@@ -3,7 +3,7 @@ import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, Te
 import * as ImagePicker from "expo-image-picker";
 import { useAuth, API_BASE_URL } from "../lib/auth";
 
-type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean };
+type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
 
 export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
@@ -140,7 +140,7 @@ export default function AccountScreen() {
               <View key={t.id} style={styles.listRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.listTitle}>{t.title}</Text>
-                  <Text style={styles.muted}>{t.listingType} · {t.category} · {t.isActive ? "Active" : "Removed"}</Text>
+                  <Text style={styles.muted}>{t.listingType} · {t.category} · {t.isActive ? (t.availability === "BORROWED" ? "Borrowed" : "Available") : "Removed"}</Text>
                 </View>
                 {t.isActive ? <Pressable style={styles.smallDanger} onPress={() => void removeTool(t.id)} disabled={busy}><Text style={styles.smallDangerText}>Remove</Text></Pressable> : null}
               </View>

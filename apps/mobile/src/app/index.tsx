@@ -11,7 +11,19 @@ const API_BASE_URL =
   "http://localhost:4000";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
-type ToolItem = { id: string; title: string; category: string; listingType?: string; description: string; imageUrl?: string | null };
+type ToolItem = { id: string; title: string; category: string; listingType?: string; description: string; imageUrl?: string | null; createdAt?: string; availability?: "AVAILABLE" | "BORROWED" };
+
+function timeAgo(dateStr?: string) {
+  if (!dateStr) return "";
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${Math.max(1, mins)}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return `${Math.floor(days / 30)}mo ago`;
+}
 
 const LANG_LABELS: Record<Lang, string> = { taglish: "Taglish", bisaya: "Bisaya", tagalog: "Tagalog", english: "English" };
 
@@ -272,14 +284,18 @@ export default function HomeScreen() {
             {loadingTools ? <Text style={styles.muted}>...</Text> : tools.length === 0 ? <Text style={styles.muted}>{t.noTools}</Text> : tools.map((item) => (
               <View key={item.id} style={styles.toolRow}>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={styles.toolTitle}>{item.title}</Text>
-                  <Text style={styles.toolMeta}>{(item.listingType ?? "LEND") === "NEED" ? "Kailangan" : (item.listingType ?? "LEND") === "GIVE" ? "Libre / Give away" : "Pahiram"} · {item.category}</Text>
+                  <View style={styles.toolTopRow}>
+                    <Text style={styles.toolTitle}>{item.title}</Text>
+                    {item.availability === "BORROWED" ? <Text style={styles.badgeBorrowed}>Borrowed</Text> : item.listingType === "GIVE" ? <Text style={styles.badgeGive}>Free</Text> : <Text style={styles.badgeAvailable}>Available</Text>}
+                  </View>
+                  <Text style={styles.toolMeta}>{(item.listingType ?? "LEND") === "NEED" ? "Kailangan" : (item.listingType ?? "LEND") === "GIVE" ? "Libre / Give away" : "Pahiram"} · {item.category}{item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ""}</Text>
                   <Text style={styles.toolDesc} numberOfLines={2}>{item.description}</Text>
-                  {(item.listingType ?? "LEND") === "LEND" ? (
+                  {(item.listingType ?? "LEND") === "LEND" && item.availability !== "BORROWED" ? (
                     <Link href={{ pathname: "/borrow", params: { toolId: item.id } }} asChild>
                       <Pressable style={styles.borrowBtn}><Text style={styles.borrowBtnText}>Hiramin</Text></Pressable>
                     </Link>
                   ) : null}
+                  {item.availability === "BORROWED" ? <Text style={styles.muted}>Currently borrowed.</Text> : null}
                 </View>
               </View>
             ))}
@@ -361,7 +377,11 @@ const styles = StyleSheet.create({
   chipText: { color: "#5B3A1A", fontWeight: "700", fontSize: 13 },
   chipTextActive: { color: "#FFFDF7" },
   toolRow: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#F0E6D2" },
-  toolTitle: { fontSize: 15, fontWeight: "800", color: "#2D241C" },
+  toolTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  toolTitle: { fontSize: 15, fontWeight: "800", color: "#2D241C", flex: 1 },
+  badgeAvailable: { fontSize: 11, fontWeight: "800", color: "#1E5B3F", backgroundColor: "#EAF4EC", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  badgeBorrowed: { fontSize: 11, fontWeight: "800", color: "#8A4B1A", backgroundColor: "#FFF1D6", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  badgeGive: { fontSize: 11, fontWeight: "800", color: "#5B3A1A", backgroundColor: "#F7EEDC", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
   toolMeta: { fontSize: 12, color: "#1F6F4A", fontWeight: "700" },
   toolDesc: { fontSize: 13, color: "#5A4A3A", lineHeight: 19 },
   borrowBtn: { marginTop: 6, alignSelf: "flex-start", backgroundColor: "#F2B94B", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
