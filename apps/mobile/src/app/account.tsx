@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
-import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
+import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
+import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
 type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
 
 export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
+  const top = useScrollToTop();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -106,17 +109,17 @@ export default function AccountScreen() {
     const initials = auth.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
           <View style={styles.profileHero}>
             <View style={styles.profileTop}>
-              <Pressable onPress={() => void pickAvatar()} style={styles.avatarWrap}>
+              <HoverPressable onPress={() => void pickAvatar()} style={styles.avatarWrap}>
                 {auth.user.avatarUrl ? (
                   <Image source={{ uri: auth.user.avatarUrl.startsWith("http") ? auth.user.avatarUrl : `${API_BASE_URL}${auth.user.avatarUrl}` }} style={styles.avatar} />
                 ) : (
                   <View style={styles.avatarFallback}><Text style={styles.avatarInitials}>{initials || "?"}</Text></View>
                 )}
                 <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>{busy ? "..." : "Edit"}</Text></View>
-              </Pressable>
+              </HoverPressable>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.eyebrow}>Bayanihan profile</Text>
                 <Text style={styles.profileName}>{auth.user.name}</Text>
@@ -138,9 +141,9 @@ export default function AccountScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.sectionTitle}>Profile</Text>
-              <Pressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }}>
+              <HoverPressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }}>
                 <Text style={styles.linkText}>{editing ? "Cancel" : "Edit"}</Text>
-              </Pressable>
+              </HoverPressable>
             </View>
             {editing ? (
               <>
@@ -150,9 +153,9 @@ export default function AccountScreen() {
                 <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City (no exact address)" />
                 <Text style={styles.label}>Bio</Text>
                 <TextInput style={[styles.input, styles.multiline]} value={bio} onChangeText={setBio} placeholder="Short intro (optional)" multiline />
-                <Pressable style={styles.button} onPress={() => void saveProfile()} disabled={busy}>
+                <HoverPressable style={styles.button} onPress={() => void saveProfile()} disabled={busy}>
                   <Text style={styles.buttonText}>{busy ? "Saving..." : "Save profile"}</Text>
-                </Pressable>
+                </HoverPressable>
               </>
             ) : (
               <>
@@ -166,7 +169,7 @@ export default function AccountScreen() {
             <View style={styles.cardHeader}>
               <Text style={styles.sectionTitle}>My listings</Text>
               {myTools.some((x) => !x.isActive) ? (
-                <Pressable onPress={() => setShowHistory((v) => !v)}><Text style={styles.linkText}>{showHistory ? "Hide history" : "History"}</Text></Pressable>
+                <HoverPressable onPress={() => setShowHistory((v) => !v)}><Text style={styles.linkText}>{showHistory ? "Hide history" : "History"}</Text></HoverPressable>
               ) : null}
             </View>
             {myTools.filter((x) => x.isActive).length === 0 ? <Text style={styles.muted}>No active listings.</Text> : myTools.filter((x) => x.isActive).map((t) => (
@@ -175,7 +178,7 @@ export default function AccountScreen() {
                   <Text style={styles.listTitle}>{t.title}</Text>
                   <Text style={styles.muted}>{t.listingType} · {t.category} · {t.availability === "BORROWED" ? "Borrowed" : "Available"}</Text>
                 </View>
-                <Pressable style={styles.smallDanger} onPress={() => void removeTool(t.id)} disabled={busy}><Text style={styles.smallDangerText}>Remove</Text></Pressable>
+                <HoverPressable style={styles.smallDanger} onPress={() => void removeTool(t.id)} disabled={busy}><Text style={styles.smallDangerText}>Remove</Text></HoverPressable>
               </View>
             ))}
             {showHistory && myTools.some((x) => !x.isActive) ? (
@@ -209,9 +212,9 @@ export default function AccountScreen() {
                   <Text style={styles.muted}>Status: {b.status}{b.returnDueAt ? ` · Due ${new Date(b.returnDueAt).toLocaleDateString()}` : ""}</Text>
                   {b.intendedUse ? <Text style={styles.muted}>Use: {b.intendedUse}</Text> : null}
                   {b.agreementSnapshot ? (
-                    <Pressable onPress={() => setOpenTerms(openTerms === b.id ? null : b.id)}>
+                    <HoverPressable onPress={() => setOpenTerms(openTerms === b.id ? null : b.id)}>
                       <Text style={styles.linkText}>{openTerms === b.id ? "Hide terms" : "View terms (Kasunduan)"}</Text>
-                    </Pressable>
+                    </HoverPressable>
                   ) : null}
                   {openTerms === b.id && b.agreementSnapshot ? <Text style={styles.terms}>{b.agreementSnapshot}</Text> : null}
                 </View>
@@ -223,21 +226,22 @@ export default function AccountScreen() {
             <Text style={styles.sectionTitle}>Account</Text>
             <Text style={styles.muted}>Signed in with your full name and password.</Text>
             <View style={styles.actionRow}>
-              <Link href="/settings" asChild><Pressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></Pressable></Link>
+              <Link href="/settings" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></HoverPressable></Link>
               {auth.user.role === "ADMIN" ? (
-                <Link href="/admin-reports" asChild><Pressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></Pressable></Link>
+                <Link href="/admin-reports" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></HoverPressable></Link>
               ) : null}
-              <Pressable style={[styles.secondaryBtn, styles.logoutBtn]} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
+              <HoverPressable style={[styles.secondaryBtn, styles.logoutBtn]} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></HoverPressable>
             </View>
           </View>
         </ScrollView>
+        <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>Easy & safe</Text>
           <Text style={styles.title}>{mode === "register" ? "Create your account" : "Welcome back"}</Text>
@@ -246,12 +250,12 @@ export default function AccountScreen() {
 
         <View style={styles.card}>
           <View style={styles.row}>
-            <Pressable onPress={() => setMode("register")} style={[styles.chip, mode === "register" && styles.chipActive]}>
+            <HoverPressable onPress={() => setMode("register")} style={[styles.chip, mode === "register" && styles.chipActive]}>
               <Text style={[styles.chipText, mode === "register" && styles.chipTextActive]}>Create account</Text>
-            </Pressable>
-            <Pressable onPress={() => setMode("login")} style={[styles.chip, mode === "login" && styles.chipActive]}>
+            </HoverPressable>
+            <HoverPressable onPress={() => setMode("login")} style={[styles.chip, mode === "login" && styles.chipActive]}>
               <Text style={[styles.chipText, mode === "login" && styles.chipTextActive]}>Log in</Text>
-            </Pressable>
+            </HoverPressable>
           </View>
 
           <Text style={styles.label}>Alias / Nickname {mode === "register" ? "(required)" : ""}</Text>
@@ -269,9 +273,9 @@ export default function AccountScreen() {
           )}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => void submit()} disabled={busy}>
+          <HoverPressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => void submit()} disabled={busy}>
             <Text style={styles.buttonText}>{busy ? "Please wait..." : mode === "register" ? "Create account" : "Log in"}</Text>
-          </Pressable>
+          </HoverPressable>
         </View>
       </ScrollView>
     </SafeAreaView>

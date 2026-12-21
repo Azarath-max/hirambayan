@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Alert, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
 import { useAuth } from "../lib/auth";
+import { HoverPressable } from "../components/HoverPressable";
+import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 const LANG_KEY = "hirambayan_lang";
@@ -24,6 +26,7 @@ type ListingType = "LEND" | "NEED" | "GIVE";
 
 export default function ListItemScreen() {
   const { auth, authFetch } = useAuth();
+  const top = useScrollToTop();
   const [lang] = useState<Lang>(() => readLang());
   const [listingType, setListingType] = useState<ListingType>("LEND");
   const [title, setTitle] = useState("");
@@ -98,7 +101,7 @@ export default function ListItemScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>List / Hanap</Text>
           <Text style={styles.title}>Post an item</Text>
@@ -109,7 +112,7 @@ export default function ListItemScreen() {
           <View style={styles.card}>
             <Text style={styles.label}>Account needed</Text>
             <Text style={styles.hint}>Log in or create an account (full name required) to post.</Text>
-            <Link href="/account" asChild><Pressable style={styles.button}><Text style={styles.buttonText}>Go to Account</Text></Pressable></Link>
+            <Link href="/account" asChild><HoverPressable style={styles.button}><Text style={styles.buttonText}>Go to Account</Text></HoverPressable></Link>
           </View>
         ) : (
           <View style={styles.card}>
@@ -121,16 +124,16 @@ export default function ListItemScreen() {
                 { v: "NEED", label: lang === "english" ? "Need" : lang === "bisaya" ? "Gikinahanglan" : "Kailangan" },
                 { v: "GIVE", label: lang === "english" ? "Give away" : "Libre" },
               ] as const).map((opt) => (
-                <Pressable key={opt.v} onPress={() => setListingType(opt.v)} style={[styles.chip, listingType === opt.v && styles.chipActive]}>
+                <HoverPressable key={opt.v} onPress={() => setListingType(opt.v)} style={[styles.chip, listingType === opt.v && styles.chipActive]}>
                   <Text style={[styles.chipText, listingType === opt.v && styles.chipTextActive]}>{opt.label}</Text>
-                </Pressable>
+                </HoverPressable>
               ))}
             </View>
 
             <Text style={styles.label}>Photo (required)</Text>
             <View style={styles.row}>
-              <Pressable style={styles.smallBtn} onPress={() => void pickPhoto(true)}><Text style={styles.smallBtnText}>Take photo</Text></Pressable>
-              <Pressable style={styles.smallBtn} onPress={() => void pickPhoto(false)}><Text style={styles.smallBtnText}>Choose photo</Text></Pressable>
+              <HoverPressable style={styles.smallBtn} onPress={() => void pickPhoto(true)}><Text style={styles.smallBtnText}>Take photo</Text></HoverPressable>
+              <HoverPressable style={styles.smallBtn} onPress={() => void pickPhoto(false)}><Text style={styles.smallBtnText}>Choose photo</Text></HoverPressable>
             </View>
             {photoUri ? <Image source={{ uri: photoUri }} style={styles.photo} /> : <Text style={styles.hint}>No photo yet. A clear photo builds trust.</Text>}
 
@@ -140,9 +143,9 @@ export default function ListItemScreen() {
                 const label = CATEGORY_LABELS[lang][key] ?? key;
                 const icon = CATEGORY_ICONS[key] ?? "📦";
                 return (
-                <Pressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
+                <HoverPressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
                   <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{icon} {label}</Text>
-                </Pressable>
+                </HoverPressable>
               ); })}
             </View>
             <Text style={styles.hint}>Selected: {CATEGORY_LABELS[lang][category] ?? category} — {CATEGORY_HINTS[category] ?? ""}</Text>
@@ -154,13 +157,14 @@ export default function ListItemScreen() {
             <Text style={styles.label}>Condition</Text>
             <TextInput style={styles.input} value={condition} onChangeText={setCondition} placeholder="Good" />
 
-            <Pressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => void submit()} disabled={busy}>
+            <HoverPressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => void submit()} disabled={busy}>
               <Text style={styles.buttonText}>{busy ? "Saving..." : "Post item"}</Text>
-            </Pressable>
+            </HoverPressable>
             {result ? <Text style={styles.result}>{result}</Text> : null}
           </View>
         )}
       </ScrollView>
+      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
     </SafeAreaView>
   );
 }

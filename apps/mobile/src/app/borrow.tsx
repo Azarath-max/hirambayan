@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useLocalSearchParams } from "expo-router";
 import { API_BASE_URL, useAuth } from "../lib/auth";
+import { HoverPressable } from "../components/HoverPressable";
+import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { trustLabel, trustTier } from "../lib/trust";
 
 type BookingResponse = {
@@ -25,6 +27,7 @@ function addDays(dateStr: string, days: number): Date | null {
 
 export default function BorrowScreen() {
   const { auth, authFetch } = useAuth();
+  const top = useScrollToTop();
   const params = useLocalSearchParams<{ toolId?: string }>();
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -97,7 +100,7 @@ export default function BorrowScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>Hiram request</Text>
           <Text style={styles.title}>Borrow with clear usapan</Text>
@@ -108,7 +111,7 @@ export default function BorrowScreen() {
           <View style={styles.card}>
             <Text style={styles.label}>Account needed</Text>
             <Text style={styles.hint}>Log in or create an account (alias/nickname) to borrow.</Text>
-            <Link href="/account" asChild><Pressable style={styles.button}><Text style={styles.buttonText}>Go to Account</Text></Pressable></Link>
+            <Link href="/account" asChild><HoverPressable style={styles.button}><Text style={styles.buttonText}>Go to Account</Text></HoverPressable></Link>
           </View>
         ) : (
           <View style={styles.card}>
@@ -138,22 +141,23 @@ export default function BorrowScreen() {
               <Text style={styles.summaryHint}>Rule: late return = -5 trust score/day (max -50).</Text>
             </View>
 
-            <Pressable style={styles.agreeRow} onPress={() => setAgreed((v) => !v)}>
+            <HoverPressable style={styles.agreeRow} onPress={() => setAgreed((v) => !v)}>
               <View style={[styles.checkbox, agreed && styles.checkboxChecked]}><Text style={styles.checkboxMark}>{agreed ? "✓" : ""}</Text></View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.agreeTitle}>I agree to the HiramBayan Borrowing Agreement</Text>
                 <Text style={styles.agreeText}>I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded.</Text>
               </View>
-            </Pressable>
+            </HoverPressable>
 
-            <Pressable style={[styles.button, (submitting || !agreed) && styles.buttonDisabled]} onPress={() => void submit()} disabled={submitting}>
+            <HoverPressable style={[styles.button, (submitting || !agreed) && styles.buttonDisabled]} onPress={() => void submit()} disabled={submitting}>
               <Text style={styles.buttonText}>{submitting ? "Sending..." : "Submit hiram request"}</Text>
-            </Pressable>
+            </HoverPressable>
             {result ? <Text style={styles.result}>{result}</Text> : null}
           </View>
         )}
         <Text style={styles.footerHint}>API: {API_BASE_URL}</Text>
       </ScrollView>
+      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
     </SafeAreaView>
   );
 }

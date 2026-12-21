@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { HoverPressable } from "../components/HoverPressable";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 const LANGS: { key: Lang; label: string; sample: string }[] = [
@@ -31,10 +32,10 @@ export default function SettingsScreen() {
             {LANGS.map((l) => {
               const active = l.key === lang;
               return (
-                <Pressable key={l.key} onPress={() => choose(l.key)} style={[styles.option, active && styles.optionActive]}>
+                <HoverPressable key={l.key} onPress={() => choose(l.key)} style={[styles.option, active && styles.optionActive]}>
                   <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>{l.label}</Text>
                   <Text style={[styles.optionSample, active && styles.optionLabelActive]}>{l.sample}</Text>
-                </Pressable>
+                </HoverPressable>
               );
             })}
           </View>

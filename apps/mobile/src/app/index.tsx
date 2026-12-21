@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Linking, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
+import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
+import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -129,6 +131,7 @@ function KapeWelcome() {
 export default function HomeScreen() {
   const { auth } = useAuth();
   const router = useRouter();
+  const top = useScrollToTop();
   const [lang, setLang] = useState<Lang>("taglish");
   const [langReady, setLangReady] = useState(false);
   const [needsLang, setNeedsLang] = useState(false);
@@ -179,9 +182,9 @@ export default function HomeScreen() {
             <Text style={styles.muted}>You can change this anytime in Settings.</Text>
             <View style={{ gap: 10, marginTop: 8 }}>
               {(["taglish", "tagalog", "bisaya", "english"] as Lang[]).map((key) => (
-                <Pressable key={key} style={styles.langOption} onPress={() => chooseLang(key)}>
+                <HoverPressable key={key} style={styles.langOption} onPress={() => chooseLang(key)}>
                   <Text style={styles.langOptionText}>{LANG_LABELS[key]}</Text>
-                </Pressable>
+                </HoverPressable>
               ))}
             </View>
           </View>
@@ -193,7 +196,7 @@ export default function HomeScreen() {
   if (!showWeb) {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={styles.landingContainer}>
+        <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.landingContainer}>
           <View style={styles.landingHero}>
             <View style={styles.brandRow}>
               <Text style={styles.brandMark}>HiramBayan</Text>
@@ -209,18 +212,18 @@ export default function HomeScreen() {
               <Text style={styles.landingCardTitle}>Get the Android app</Text>
               <Text style={styles.landingCardBody}>Download HiramBayan for faster posting, borrowing, and updates on the go. Lend, need, or give away items.</Text>
               {APK_URL ? (
-                <Pressable style={styles.primaryAction} onPress={() => void Linking.openURL(APK_URL)}>
+                <HoverPressable style={styles.primaryAction} onPress={() => void Linking.openURL(APK_URL)}>
                   <Text style={styles.primaryActionText}>Download APK</Text>
                   <Text style={styles.primaryActionSub}>Free • Android</Text>
-                </Pressable>
+                </HoverPressable>
               ) : (
                 <View style={styles.downloadPending}>
                   <Text style={styles.downloadPendingText}>APK download will appear here once the build is ready.</Text>
                 </View>
               )}
-              <Pressable style={styles.secondaryAction} onPress={() => { try { (globalThis as any).localStorage?.setItem("hb_show_web","1"); } catch {} setShowWeb(true); router.push("/account"); }}>
+              <HoverPressable style={styles.secondaryAction} onPress={() => { try { (globalThis as any).localStorage?.setItem("hb_show_web","1"); } catch {} setShowWeb(true); router.push("/account"); }}>
                 <Text style={styles.secondaryActionText}>Continue on website</Text>
-              </Pressable>
+              </HoverPressable>
             </View>
 
             <View style={styles.valueRow}>
@@ -230,13 +233,14 @@ export default function HomeScreen() {
             </View>
           </View>
         </ScrollView>
+        <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
         <View style={styles.hero}>
           <View style={styles.bayanStrip}>
             <View style={[styles.bayanStripSeg, { backgroundColor: "#F3D27A" }]} />
@@ -255,10 +259,10 @@ export default function HomeScreen() {
           <Text style={styles.subtitle}>{t.subtitle}</Text>
           {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust <Text style={{ color: trustTier(auth.user.trustScore ?? 100).color, fontWeight: "900" }}>{trustLabel(auth.user.trustScore ?? 100)}</Text></Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
           <View style={styles.heroActions}>
-            <Link href="/list-item" asChild><Pressable style={styles.heroButton}><Text style={styles.heroButtonText}>{t.postCta}</Text></Pressable></Link>
+            <Link href="/list-item" asChild><HoverPressable style={styles.heroButton}><Text style={styles.heroButtonText}>{t.postCta}</Text></HoverPressable></Link>
             <View style={styles.heroRow}>
-              <Link href="/account" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Account</Text></Pressable></Link>
-              <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
+              <Link href="/account" asChild><HoverPressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Account</Text></HoverPressable></Link>
+              <Link href="/my-bookings" asChild><HoverPressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></HoverPressable></Link>
             </View>
           </View>
         </View>
@@ -269,16 +273,16 @@ export default function HomeScreen() {
           <Text style={styles.cardLabel}>{t.browse}</Text>
           <Text style={styles.muted}>{t.browseHint}</Text>
           <View style={styles.chipRow}>
-            <Pressable onPress={() => setCategory("all")} style={[styles.chip, category === "all" && styles.chipActive]}>
+            <HoverPressable onPress={() => setCategory("all")} style={[styles.chip, category === "all" && styles.chipActive]}>
               <Text style={[styles.chipText, category === "all" && styles.chipTextActive]}>{t.all}</Text>
-            </Pressable>
+            </HoverPressable>
             {CATEGORY_KEYS.map((key) => {
               const label = CATEGORY_LABELS[lang][key] ?? key;
               const icon = CATEGORY_ICONS[key] ?? "📦";
               return (
-              <Pressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
+              <HoverPressable key={key} onPress={() => setCategory(key)} style={[styles.chip, category === key && styles.chipActive]}>
                 <Text style={[styles.chipText, category === key && styles.chipTextActive]}>{icon} {label}</Text>
-              </Pressable>
+              </HoverPressable>
             ); })}
           </View>
           <View style={{ gap: 8, marginTop: 4 }}>
@@ -294,7 +298,7 @@ export default function HomeScreen() {
                   <Text style={styles.toolDesc} numberOfLines={2}>{item.description}</Text>
                   {(item.listingType ?? "LEND") === "LEND" && item.availability !== "BORROWED" ? (
                     <Link href={{ pathname: "/borrow", params: { toolId: item.id } }} asChild>
-                      <Pressable style={styles.borrowBtn}><Text style={styles.borrowBtnText}>{lang === "english" ? "Borrow" : lang === "bisaya" ? "Hulama" : "Hiramin"}</Text></Pressable>
+                      <HoverPressable style={styles.borrowBtn}><Text style={styles.borrowBtnText}>{lang === "english" ? "Borrow" : lang === "bisaya" ? "Hulama" : "Hiramin"}</Text></HoverPressable>
                     </Link>
                   ) : null}
                   {item.availability === "BORROWED" ? <Text style={styles.muted}>{lang === "english" ? "Currently borrowed." : lang === "bisaya" ? "Gihulam na karon." : "Nakahiram na ngayon."}</Text> : null}
@@ -310,12 +314,13 @@ export default function HomeScreen() {
         </View>
 
         {Platform.OS === "web" ? (
-          <Pressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
+          <HoverPressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
             <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
-          </Pressable>
+          </HoverPressable>
         ) : null}
         <Text style={styles.footerNote}>Made for community sharing, the bayanihan way.</Text>
       </ScrollView>
+      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
     </SafeAreaView>
   );
 }

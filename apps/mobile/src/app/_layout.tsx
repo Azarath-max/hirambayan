@@ -1,7 +1,8 @@
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { AuthProvider } from "../lib/auth";
+import { HoverPressable } from "../components/HoverPressable";
 import { colors } from "../theme";
 
 function BrandTitle() {
@@ -19,7 +20,7 @@ function BrandTitle() {
 function BackHome() {
   const router = useRouter();
   return (
-    <Pressable
+    <HoverPressable
       onPress={() => {
         if (router.canGoBack()) router.back();
         else router.replace("/");
@@ -27,7 +28,7 @@ function BackHome() {
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel="Go back home"
-      style={({ pressed }) => ({
+      style={({ pressed }: { pressed: boolean }) => ({
         width: 36,
         height: 36,
         borderRadius: 18,
@@ -39,7 +40,7 @@ function BackHome() {
       })}
     >
       <Text style={{ color: colors.primary, fontSize: 24, lineHeight: 28, marginTop: -2 }}>‹</Text>
-    </Pressable>
+    </HoverPressable>
   );
 }
 

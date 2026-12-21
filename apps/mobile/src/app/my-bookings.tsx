@@ -1,8 +1,10 @@
 import { useCallback, useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
+import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
+import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
@@ -22,6 +24,7 @@ type ReasonValue = (typeof REASONS)[number]["value"];
 
 export default function MyBookingsScreen() {
   const { auth, authFetch } = useAuth();
+  const top = useScrollToTop();
   const [mine, setMine] = useState<Booking[]>([]);
   const [incoming, setIncoming] = useState<Booking[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -73,7 +76,7 @@ export default function MyBookingsScreen() {
     return (
       <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}><Text style={styles.title}>My Bookings</Text><Text style={styles.muted}>Log in to see your hiram requests.</Text>
-          <Link href="/account" asChild><Pressable style={styles.btn}><Text style={styles.btnText}>Go to Account</Text></Pressable></Link>
+          <Link href="/account" asChild><HoverPressable style={styles.btn}><Text style={styles.btnText}>Go to Account</Text></HoverPressable></Link>
         </View>
       </ScrollView></SafeAreaView>
     );
@@ -82,7 +85,7 @@ export default function MyBookingsScreen() {
   const fmt = (d: string) => d.slice(0, 10);
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
         <View style={styles.hero}><Text style={styles.eyebrow}>Hiram status</Text><Text style={styles.heroTitle}>My Bookings</Text><Text style={styles.heroSub}>Track your requests and manage incoming hiram. Fast actions, clear status.</Text></View>
         {msg ? <Text style={styles.msg}>{msg}</Text> : null}
 
@@ -92,15 +95,15 @@ export default function MyBookingsScreen() {
             <Text style={styles.muted}>Use this if an item was returned broken, not returned, or misused.</Text>
             <View style={styles.actions}>
               {REASONS.map((r) => (
-                <Pressable key={r.value} onPress={() => setReason(r.value)} style={[styles.smallBtnAlt, reason === r.value && styles.smallBtnActive]}>
+                <HoverPressable key={r.value} onPress={() => setReason(r.value)} style={[styles.smallBtnAlt, reason === r.value && styles.smallBtnActive]}>
                   <Text style={[styles.smallBtnAltText, reason === r.value && styles.smallBtnTextActive]}>{r.label}</Text>
-                </Pressable>
+                </HoverPressable>
               ))}
             </View>
             <TextInput style={styles.input} value={details} onChangeText={setDetails} placeholder="Details (optional)" multiline />
             <View style={styles.actions}>
-              <Pressable style={styles.smallBtn} onPress={() => void submitReport()} disabled={busyId === reportFor}><Text style={styles.smallBtnText}>Submit report</Text></Pressable>
-              <Pressable style={styles.smallBtnAlt} onPress={() => { setReportFor(null); setDetails(""); }}><Text style={styles.smallBtnAltText}>Cancel</Text></Pressable>
+              <HoverPressable style={styles.smallBtn} onPress={() => void submitReport()} disabled={busyId === reportFor}><Text style={styles.smallBtnText}>Submit report</Text></HoverPressable>
+              <HoverPressable style={styles.smallBtnAlt} onPress={() => { setReportFor(null); setDetails(""); }}><Text style={styles.smallBtnAltText}>Cancel</Text></HoverPressable>
             </View>
           </View>
         ) : null}
@@ -115,8 +118,8 @@ export default function MyBookingsScreen() {
               {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully. Salamat sa maayos na pagbalik!"}</Text> : null}
               {b.trustPenalty ? <Text style={styles.penalty}>Trust penalty: -{b.trustPenalty}</Text> : null}
               <View style={styles.actions}>
-                {["PENDING", "APPROVED"].includes(b.status) && <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>Cancel</Text></Pressable>}
-                <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></Pressable>
+                {["PENDING", "APPROVED"].includes(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>Cancel</Text></HoverPressable>}
+                <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>
               </View>
             </View>
           ))}
@@ -134,16 +137,17 @@ export default function MyBookingsScreen() {
               {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
               <Text style={styles.muted}>Use: {b.intendedUse} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <View style={styles.actions}>
-                {b.status === "PENDING" && <Pressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>Approve</Text></Pressable>}
-                {b.status === "PENDING" && <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>Decline</Text></Pressable>}
-                {b.status === "APPROVED" && <Pressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Mark picked up</Text></Pressable>}
-                {["APPROVED", "PICKED_UP", "OVERDUE"].includes(b.status) && <Pressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returned")}><Text style={styles.smallBtnText}>Confirm return</Text></Pressable>}
-                <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></Pressable>
+                {b.status === "PENDING" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>Approve</Text></HoverPressable>}
+                {b.status === "PENDING" && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>Decline</Text></HoverPressable>}
+                {b.status === "APPROVED" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Mark picked up</Text></HoverPressable>}
+                {["APPROVED", "PICKED_UP", "OVERDUE"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returned")}><Text style={styles.smallBtnText}>Confirm return</Text></HoverPressable>}
+                <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>
               </View>
             </View>
           ))}
         </View>
       </ScrollView>
+      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
     </SafeAreaView>
   );
 }

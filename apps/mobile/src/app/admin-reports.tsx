@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
+import { HoverPressable } from "../components/HoverPressable";
 
 type Report = { id: string; reason: string; details?: string | null; status: string; createdAt: string; bookingId?: string | null; targetUserId?: string | null; reporter?: { name: string } | null; tool?: { title: string } | null };
 
@@ -50,9 +51,9 @@ export default function AdminReportsScreen() {
               <Text style={styles.muted}>{new Date(r.createdAt).toLocaleString()}</Text>
               <View style={styles.actions}>
                 {(["REVIEWED", "RESOLVED", "DISMISSED"] as const).map((s) => (
-                  <Pressable key={s} style={styles.btn} onPress={() => void setStatus(r.id, s)} disabled={busy}>
+                  <HoverPressable key={s} style={styles.btn} onPress={() => void setStatus(r.id, s)} disabled={busy}>
                     <Text style={styles.btnText}>{s}</Text>
-                  </Pressable>
+                  </HoverPressable>
                 ))}
               </View>
             </View>
