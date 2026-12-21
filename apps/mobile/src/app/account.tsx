@@ -223,7 +223,7 @@ export default function AccountScreen() {
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>Easy & safe</Text>
           <Text style={styles.title}>{mode === "register" ? "Create your account" : "Welcome back"}</Text>
-          <Text style={styles.subtitle}>Use an alias/nickname and a password. No real name or exact address needed.</Text>
+          <Text style={styles.subtitle}>Use an alias/nickname and a password.</Text>
         </View>
 
         <View style={styles.card}>
@@ -238,7 +238,7 @@ export default function AccountScreen() {
 
           <Text style={styles.label}>Alias / Nickname {mode === "register" ? "(required)" : ""}</Text>
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. KuyaBen, MaiMakati" autoCapitalize="none" />
-          {mode === "register" && <Text style={styles.hint}>Use an alias (not your full real name). Add only a broad area like city/barangay.</Text>}
+
 
           <Text style={styles.label}>Password (8+ characters)</Text>
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />

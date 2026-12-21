@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Link, useFocusEffect } from "expo-router";
+import { Link, useFocusEffect, useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
 
@@ -127,6 +127,7 @@ function KapeWelcome() {
 
 export default function HomeScreen() {
   const { auth } = useAuth();
+  const router = useRouter();
   const [lang, setLang] = useState<Lang>("taglish");
   const [langReady, setLangReady] = useState(false);
   const [needsLang, setNeedsLang] = useState(false);
@@ -213,7 +214,7 @@ export default function HomeScreen() {
                   <Text style={styles.downloadPendingText}>APK download will appear here once the build is ready.</Text>
                 </View>
               )}
-              <Pressable style={styles.secondaryAction} onPress={() => setShowWeb(true)}>
+              <Pressable style={styles.secondaryAction} onPress={() => { setShowWeb(true); router.push("/account"); }}>
                 <Text style={styles.secondaryActionText}>Continue on website</Text>
               </Pressable>
             </View>
