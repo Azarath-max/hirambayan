@@ -70,6 +70,9 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
   if (!tool || !tool.isActive) {
     return res.status(404).json({ error: { code: "NOT_FOUND", message: "Tool not found" } });
   }
+  if (tool.listingType === "GIVE") {
+    return res.status(400).json({ error: { code: "NOT_BORROWABLE", message: "This item is free to grab, not for borrowing" } });
+  }
   if (tool.ownerId === req.auth!.userId) {
     return res.status(400).json({ error: { code: "INVALID_REQUEST", message: "You cannot borrow your own tool" } });
   }

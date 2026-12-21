@@ -18,7 +18,7 @@ const CATEGORIES = [
   { key: "other", label: "Other", hint: "misc" },
 ] as const;
 
-type ListingType = "LEND" | "NEED";
+type ListingType = "LEND" | "NEED" | "GIVE";
 
 export default function ListItemScreen() {
   const { auth, authFetch } = useAuth();
@@ -82,7 +82,7 @@ export default function ListItemScreen() {
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>List / Hanap</Text>
           <Text style={styles.title}>Post an item</Text>
-          <Text style={styles.subtitle}>Lend or need something? Add a photo, pick a usage category, post. Quick lang.</Text>
+          <Text style={styles.subtitle}>Lend, need, or give away something for free. Add a photo, pick a category, post.</Text>
         </View>
 
         {!auth ? (
@@ -96,9 +96,13 @@ export default function ListItemScreen() {
             <Text style={styles.hint}>Posting as: {auth.user.name}</Text>
             <Text style={styles.label}>Post type</Text>
             <View style={styles.row}>
-              {(["LEND", "NEED"] as const).map((v) => (
-                <Pressable key={v} onPress={() => setListingType(v)} style={[styles.chip, listingType === v && styles.chipActive]}>
-                  <Text style={[styles.chipText, listingType === v && styles.chipTextActive]}>{v === "LEND" ? "Pahiram (Lend)" : "Kailangan (Need)"}</Text>
+              {([
+                { v: "LEND", label: "Pahiram (Lend)" },
+                { v: "NEED", label: "Kailangan (Need)" },
+                { v: "GIVE", label: "Libre (Give away)" },
+              ] as const).map((opt) => (
+                <Pressable key={opt.v} onPress={() => setListingType(opt.v)} style={[styles.chip, listingType === opt.v && styles.chipActive]}>
+                  <Text style={[styles.chipText, listingType === opt.v && styles.chipTextActive]}>{opt.label}</Text>
                 </Pressable>
               ))}
             </View>

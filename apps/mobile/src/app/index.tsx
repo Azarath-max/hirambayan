@@ -273,7 +273,7 @@ export default function HomeScreen() {
               <View key={item.id} style={styles.toolRow}>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={styles.toolTitle}>{item.title}</Text>
-                  <Text style={styles.toolMeta}>{(item.listingType ?? "LEND") === "NEED" ? "Kailangan" : "Pahiram"} · {item.category}</Text>
+                  <Text style={styles.toolMeta}>{(item.listingType ?? "LEND") === "NEED" ? "Kailangan" : (item.listingType ?? "LEND") === "GIVE" ? "Libre / Give away" : "Pahiram"} · {item.category}</Text>
                   <Text style={styles.toolDesc} numberOfLines={2}>{item.description}</Text>
                   {(item.listingType ?? "LEND") === "LEND" ? (
                     <Link href={{ pathname: "/borrow", params: { toolId: item.id } }} asChild>

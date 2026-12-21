@@ -12,7 +12,7 @@ const createToolSchema = z.object({
   category: z.string().min(1).max(60),
   condition: z.string().min(1).max(60),
   imageUrl: z.string().min(1).max(2_000_000).optional(), // URL or uploaded path/data reference
-  listingType: z.enum(["LEND", "NEED"]).optional().default("LEND"),
+  listingType: z.enum(["LEND", "NEED", "GIVE"]).optional().default("LEND"),
   depositCents: z.number().int().nonnegative().optional(),
   feeCents: z.number().int().nonnegative().optional(),
 });
@@ -36,8 +36,8 @@ toolsRouter.get("/", async (req, res) => {
       },
     });
   }
-  if (listingType && listingType !== "LEND" && listingType !== "NEED") {
-    return res.status(400).json({ error: { code: "INVALID_LISTING_TYPE", message: "listingType must be LEND or NEED" } });
+  if (listingType && !["LEND", "NEED", "GIVE"].includes(listingType)) {
+    return res.status(400).json({ error: { code: "INVALID_LISTING_TYPE", message: "listingType must be LEND, NEED, or GIVE" } });
   }
 
   const tools = await prisma.tool.findMany({
