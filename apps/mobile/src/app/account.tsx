@@ -130,7 +130,7 @@ export default function AccountScreen() {
                 <Text style={styles.statLabel}>Trust score</Text>
                 {trustTier(auth.user.trustScore ?? 100).label ? <Text style={[styles.tierBadge, { color: trustTier(auth.user.trustScore ?? 100).color, backgroundColor: trustTier(auth.user.trustScore ?? 100).bg }]}>{trustTier(auth.user.trustScore ?? 100).label}</Text> : null}
               </View>
-              <View style={styles.stat}><Text style={styles.statValue}>{(auth.user.role || "USER").toLowerCase()}</Text><Text style={styles.statLabel}>Role</Text></View>
+              <View style={styles.stat}><Text style={styles.statValue}>{auth.user.role === "ADMIN" ? "Admin" : "Kapitbahay"}</Text><Text style={styles.statLabel}>Badge</Text></View>
               <View style={styles.stat}><Text style={styles.statValue}>{myTools.filter((x)=>x.isActive).length}</Text><Text style={styles.statLabel}>Listings</Text></View>
             </View>
           </View>
