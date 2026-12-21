@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { Alert, Image, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
@@ -308,12 +308,14 @@ export default function AccountScreen() {
             <View style={styles.actionRow}>
               <Link href="/settings" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></HoverPressable></Link>
               {auth.user.role === "ADMIN" ? (
-                <View style={{ gap: 8 }}>
+                <>
                   <Link href="/admin-reports" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></HoverPressable></Link>
                   <Link href="/admin-users" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Manage users</Text></HoverPressable></Link>
-                </View>
+                </>
               ) : null}
-              <HoverPressable style={[styles.secondaryBtn, styles.logoutBtn]} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></HoverPressable>
+              <Pressable onPress={logout} style={(state: any) => [styles.secondaryBtn, styles.logoutBtn, { marginLeft: "auto" }, state?.hovered ? styles.logoutBtnHover : null, state?.pressed ? { opacity: 0.85 } : null]}>
+                {({ hovered }: any) => <Text style={[styles.secondaryBtnText, hovered ? styles.logoutBtnTextHover : null]}>Log out</Text>}
+              </Pressable>
             </View>
           </View>
         </ScrollView>
@@ -428,7 +430,9 @@ const styles = StyleSheet.create({
   buttonText: { color: "#2F2412", fontWeight: "800", fontSize: 15 },
   secondaryBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: "#FFF1D6", minWidth: 110, alignItems: "center" },
   secondaryBtnText: { color: "#6A4A1E", fontWeight: "800" },
-  logoutBtn: { backgroundColor: "#F7EEDC" },
+  logoutBtn: { backgroundColor: "#F7EEDC", borderWidth: 1, borderColor: "#E6D6B8" },
+  logoutBtnHover: { backgroundColor: "#D9534F", borderColor: "#D9534F" },
+  logoutBtnTextHover: { color: "#FFF9EF" },
   listRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#F0E6D2" },
   listTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
   smallDanger: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FBEAE7" },
