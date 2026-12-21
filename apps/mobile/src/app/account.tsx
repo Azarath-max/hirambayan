@@ -200,13 +200,13 @@ export default function AccountScreen() {
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Account</Text>
             <Text style={styles.muted}>Signed in with your full name and password.</Text>
-            <View style={styles.row}>
+            <View style={styles.actionRow}>
               <Link href="/settings" asChild><Pressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></Pressable></Link>
-              <Pressable style={styles.secondaryBtn} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
+              {auth.user.role === "ADMIN" ? (
+                <Link href="/admin-reports" asChild><Pressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></Pressable></Link>
+              ) : null}
+              <Pressable style={[styles.secondaryBtn, styles.logoutBtn]} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
             </View>
-            {auth.user.role === "ADMIN" ? (
-              <Link href="/admin-reports" asChild><Pressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></Pressable></Link>
-            ) : null}
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -280,6 +280,7 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { fontSize: 18, fontWeight: "800", color: "#2D241C" },
   row: { flexDirection: "row", gap: 8 },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 6 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#E6D6B8" },
   chipActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
   chipText: { color: "#5B3A1A", fontWeight: "700", fontSize: 13 },
@@ -294,8 +295,9 @@ const styles = StyleSheet.create({
   button: { backgroundColor: "#E7B24A", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 4 },
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: "#2F2412", fontWeight: "800", fontSize: 15 },
-  secondaryBtn: { marginTop: 4, alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: "#FFF1D6" },
+  secondaryBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: "#FFF1D6", minWidth: 110, alignItems: "center" },
   secondaryBtnText: { color: "#6A4A1E", fontWeight: "800" },
+  logoutBtn: { backgroundColor: "#F7EEDC" },
   listRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#F0E6D2" },
   listTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
   smallDanger: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FBEAE7" },

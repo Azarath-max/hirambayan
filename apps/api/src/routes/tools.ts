@@ -6,6 +6,21 @@ import { TOOL_CATEGORIES, isValidCategory, normalizeCategory } from "../categori
 
 export const toolsRouter = Router();
 
+const createHits = new Map<string, { count: number; resetAt: number; lastAt: number }>();
+function canCreateTool(userId: string): { ok: true } | { ok: false; message: string } {
+  const now = Date.now();
+  const entry = createHits.get(userId);
+  if (!entry || entry.resetAt < now) {
+    createHits.set(userId, { count: 1, resetAt: now + 60 * 60 * 1000, lastAt: now });
+    return { ok: true };
+  }
+  if (now - entry.lastAt < 30_000) return { ok: false, message: "Please wait a bit before posting another item." };
+  if (entry.count >= 10) return { ok: false, message: "Post limit reached. Try again later." };
+  entry.count += 1;
+  entry.lastAt = now;
+  return { ok: true };
+}
+
 const createToolSchema = z.object({
   title: z.string().min(1).max(120),
   description: z.string().min(1).max(2000),
@@ -96,6 +111,14 @@ toolsRouter.post("/", requireAuth, async (req, res) => {
   const parsed = createToolSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+
+  const limit = canCreateTool(req.auth!.userId);
+  if (!limit.ok) return res.status(429).json({ error: { code: "RATE_LIMITED", message: limit.message } });
+
+  const activeCount = await prisma.tool.count({ where: { ownerId: req.auth!.userId, isActive: true } });
+  if (activeCount >= 15) {
+    return res.status(400).json({ error: { code: "LISTING_LIMIT", message: "You have too many active listings. Remove an old one before posting a new item." } });
   }
 
   const category = normalizeCategory(parsed.data.category);
