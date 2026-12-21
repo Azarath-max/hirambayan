@@ -112,6 +112,7 @@ export default function MyBookingsScreen() {
               <Text style={styles.itemTitle}>{b.tool.title}</Text>
               <Text style={styles.meta}>{b.status} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <Text style={styles.muted}>Use: {b.intendedUse}</Text>
+              {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully. Salamat sa maayos na pagbalik!"}</Text> : null}
               {b.trustPenalty ? <Text style={styles.penalty}>Trust penalty: -{b.trustPenalty}</Text> : null}
               <View style={styles.actions}>
                 {["PENDING", "APPROVED"].includes(b.status) && <Pressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>Cancel</Text></Pressable>}
@@ -163,6 +164,7 @@ const styles = StyleSheet.create({
   muted: { fontSize: 13, color: "#6A5A45", lineHeight: 19 },
   penalty: { fontSize: 12, color: "#B33A2B", fontWeight: "700" },
   warnText: { fontSize: 12, color: "#A14A1A", fontWeight: "700", marginTop: 2 },
+  successText: { fontSize: 12, color: "#1E7A45", fontWeight: "700", marginTop: 2 },
   msg: { fontSize: 13, color: "#5B3A1A", paddingHorizontal: 4 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   btn: { backgroundColor: "#F2B94B", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 6 },
