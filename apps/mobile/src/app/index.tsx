@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import Constants from "expo-constants";
@@ -84,6 +84,39 @@ function readSavedLang(): Lang | null {
     if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v;
   } catch {}
   return null;
+}
+
+function KapeWelcome() {
+  const steam = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(steam, { toValue: 1, duration: 1800, useNativeDriver: true }),
+        Animated.timing(steam, { toValue: 0, duration: 0, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [steam]);
+
+  const rise = (delay: number) => ({
+    opacity: steam.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 0.7, 0.25, 0] }),
+    transform: [{ translateY: steam.interpolate({ inputRange: [0, 1], outputRange: [0, -14 - delay] }) }],
+  });
+
+  return (
+    <View style={styles.kapeWrap}>
+      <View style={styles.kapeSteamRow}>
+        <Animated.View style={[styles.kapeSteam, rise(0)]} />
+        <Animated.View style={[styles.kapeSteam, styles.kapeSteamMid, rise(4)]} />
+        <Animated.View style={[styles.kapeSteam, rise(2)]} />
+      </View>
+      <View style={styles.kapeCup}>
+        <View style={styles.kapeCupInner} />
+      </View>
+      <View style={styles.kapeSaucer} />
+    </View>
+  );
 }
 
 export default function HomeScreen() {
@@ -200,8 +233,13 @@ export default function HomeScreen() {
             <View style={[styles.bayanStripSeg, { backgroundColor: "#D97B4A" }]} />
             <View style={[styles.bayanStripSeg, { backgroundColor: "#4FAE7A" }]} />
           </View>
-          <Text style={styles.eyebrow}>{t.eyebrow}</Text>
-          <Text style={styles.title}>HiramBayan</Text>
+          <View style={styles.heroTopRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.eyebrow}>{t.eyebrow}</Text>
+              <Text style={styles.title}>HiramBayan</Text>
+            </View>
+            <KapeWelcome />
+          </View>
           <Text style={styles.tagline}>{t.tagline}</Text>
           <Text style={styles.subtitle}>{t.subtitle}</Text>
           {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust {auth.user.trustScore ?? 100}</Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
@@ -291,8 +329,16 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: "#1E5B3F", borderRadius: 24, padding: 24, gap: 10, borderWidth: 1, borderColor: "#2A6A4C" },
   bayanStrip: { flexDirection: "row", gap: 6, marginBottom: 4 },
   bayanStripSeg: { flex: 1, height: 6, borderRadius: 999 },
+  heroTopRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
   eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: "#F9D77E" },
   title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7" },
+  kapeWrap: { width: 54, alignItems: "center", paddingTop: 4 },
+  kapeSteamRow: { flexDirection: "row", gap: 4, height: 18, alignItems: "flex-end", marginBottom: 2 },
+  kapeSteam: { width: 4, height: 10, borderRadius: 4, backgroundColor: "#F3E7C8" },
+  kapeSteamMid: { height: 14 },
+  kapeCup: { width: 34, height: 24, backgroundColor: "#F6EBDD", borderBottomLeftRadius: 8, borderBottomRightRadius: 8, borderTopLeftRadius: 3, borderTopRightRadius: 3, justifyContent: "flex-end", overflow: "hidden" },
+  kapeCupInner: { height: 8, backgroundColor: "#8A5A3A", marginHorizontal: 4, marginBottom: 4, borderRadius: 3 },
+  kapeSaucer: { width: 44, height: 5, borderRadius: 4, backgroundColor: "#E7D7BE", marginTop: 2 },
   tagline: { fontSize: 18, lineHeight: 26, fontWeight: "700", color: "#FBE7B2" },
   subtitle: { fontSize: 15, lineHeight: 23, color: "#EAF4EC" },
   signedIn: { fontSize: 12, color: "#DCEFE3", marginTop: 2 },
