@@ -1,6 +1,6 @@
-import { Stack } from "expo-router";
+import { Link, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { AuthProvider } from "../lib/auth";
 
 function BrandTitle() {
@@ -12,6 +12,16 @@ function BrandTitle() {
       </View>
       <Text style={{ fontSize: 18, fontWeight: "900", color: "#1E5B3F", letterSpacing: 0.2 }}>HiramBayan</Text>
     </View>
+  );
+}
+
+function HomeLink() {
+  return (
+    <Link href="/" asChild>
+      <Pressable style={{ paddingVertical: 6, paddingRight: 10 }}>
+        <Text style={{ color: "#1E5B3F", fontWeight: "800" }}>Home</Text>
+      </Pressable>
+    </Link>
   );
 }
 
@@ -28,11 +38,11 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ headerTitle: () => <BrandTitle /> }} />
-        <Stack.Screen name="account" options={{ title: "Account" }} />
-        <Stack.Screen name="settings" options={{ title: "Settings" }} />
-        <Stack.Screen name="borrow" options={{ title: "Hiram Request" }} />
-        <Stack.Screen name="list-item" options={{ title: "Post Item" }} />
-        <Stack.Screen name="my-bookings" options={{ title: "My Bookings" }} />
+        <Stack.Screen name="account" options={{ title: "Account", headerLeft: () => <HomeLink /> }} />
+        <Stack.Screen name="settings" options={{ title: "Settings", headerLeft: () => <HomeLink /> }} />
+        <Stack.Screen name="borrow" options={{ title: "Hiram Request", headerLeft: () => <HomeLink /> }} />
+        <Stack.Screen name="list-item" options={{ title: "Post Item", headerLeft: () => <HomeLink /> }} />
+        <Stack.Screen name="my-bookings" options={{ title: "My Bookings", headerLeft: () => <HomeLink /> }} />
       </Stack>
     </AuthProvider>
   );

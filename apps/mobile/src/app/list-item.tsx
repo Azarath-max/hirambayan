@@ -56,6 +56,7 @@ export default function ListItemScreen() {
   async function submit() {
     setResult(null);
     if (!auth) return setResult("Please log in / create an account first.");
+    if (!photoDataUrl) return setResult("Photo is required. Please take or choose a photo.");
     if (title.trim().length < 2) return setResult("Title is required.");
     if (description.trim().length < 5) return setResult("Description is required.");
     setBusy(true);
@@ -107,7 +108,7 @@ export default function ListItemScreen() {
               ))}
             </View>
 
-            <Text style={styles.label}>Photo (take or choose)</Text>
+            <Text style={styles.label}>Photo (required)</Text>
             <View style={styles.row}>
               <Pressable style={styles.smallBtn} onPress={() => void pickPhoto(true)}><Text style={styles.smallBtnText}>Take photo</Text></Pressable>
               <Pressable style={styles.smallBtn} onPress={() => void pickPhoto(false)}><Text style={styles.smallBtnText}>Choose photo</Text></Pressable>

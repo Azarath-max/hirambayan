@@ -11,7 +11,7 @@ const createToolSchema = z.object({
   description: z.string().min(1).max(2000),
   category: z.string().min(1).max(60),
   condition: z.string().min(1).max(60),
-  imageUrl: z.string().min(1).max(2_000_000).optional(), // URL or uploaded path/data reference
+  imageUrl: z.string().min(1, "Photo is required").max(2_000_000),
   listingType: z.enum(["LEND", "NEED", "GIVE"]).optional().default("LEND"),
   depositCents: z.number().int().nonnegative().optional(),
   feeCents: z.number().int().nonnegative().optional(),
