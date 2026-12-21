@@ -201,13 +201,13 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.landingTitle}>Hiram ng gamit.{"\n"}Tulong sa kapitbahay.</Text>
             <Text style={styles.landingLead}>
-              Borrow, lend, or ask for tools in your community. Clear terms, real names, quick transactions.
+              Borrow, lend, give away, or ask for tools in your community. Alias-first accounts, clear terms, and trust scores.
             </Text>
 
             <View style={styles.landingCard}>
               <Text style={styles.landingCardKicker}>Best on mobile</Text>
               <Text style={styles.landingCardTitle}>Get the Android app</Text>
-              <Text style={styles.landingCardBody}>Download HiramBayan for faster posting, borrowing, and updates on the go.</Text>
+              <Text style={styles.landingCardBody}>Download HiramBayan for faster posting, borrowing, and updates on the go. Lend, need, or give away items.</Text>
               {APK_URL ? (
                 <Pressable style={styles.primaryAction} onPress={() => void Linking.openURL(APK_URL)}>
                   <Text style={styles.primaryActionText}>Download APK</Text>
@@ -225,8 +225,8 @@ export default function HomeScreen() {
 
             <View style={styles.valueRow}>
               <View style={styles.valueItem}><Text style={styles.valueTitle}>Post</Text><Text style={styles.valueText}>Photo + category</Text></View>
-              <View style={styles.valueItem}><Text style={styles.valueTitle}>Borrow</Text><Text style={styles.valueText}>Clear due date</Text></View>
-              <View style={styles.valueItem}><Text style={styles.valueTitle}>Trust</Text><Text style={styles.valueText}>Real names + score</Text></View>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>Borrow</Text><Text style={styles.valueText}>Clear due date + area</Text></View>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>Trust</Text><Text style={styles.valueText}>Alias + trust score</Text></View>
             </View>
           </View>
         </ScrollView>
