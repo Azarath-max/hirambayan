@@ -9,11 +9,11 @@ export function TrustScoreText({ score, style, showLabel = true }: { score: numb
 
   useEffect(() => {
     if (!isGold && !isRisk) return;
-    // Gold: quick twinkle for a sparkly/glitter feel. Risk: slower red warning glow.
+    // Gold: gentle twinkle for a sparkly/glitter feel. Risk: slower red warning glow.
     const anim = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: isGold ? 280 : 600, useNativeDriver: false }),
-        Animated.timing(pulse, { toValue: 0, duration: isGold ? 420 : 600, useNativeDriver: false }),
+        Animated.timing(pulse, { toValue: 1, duration: isGold ? 900 : 700, useNativeDriver: false }),
+        Animated.timing(pulse, { toValue: 0, duration: isGold ? 1100 : 700, useNativeDriver: false }),
       ])
     );
     anim.start();
