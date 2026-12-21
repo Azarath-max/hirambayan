@@ -92,6 +92,23 @@ reportsRouter.patch("/:id/status", requireAuth, async (req, res) => {
   const status = typeof req.body?.status === "string" ? req.body.status : "";
   const allowed = ["OPEN", "REVIEWED", "DISMISSED", "RESOLVED"];
   if (!allowed.includes(status)) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid status" } });
-  const report = await prisma.report.update({ where: { id }, data: { status } });
-  return res.json({ report });
+
+  const existing = await prisma.report.findUnique({ where: { id } });
+  if (!existing) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Report not found" } });
+
+  const result = await prisma.$transaction(async (tx) => {
+    const report = await tx.report.update({ where: { id }, data: { status } });
+
+    // When proven right (RESOLVED), deduct trust once from the reported target.
+    if (status === "RESOLVED" && existing.status !== "RESOLVED" && existing.targetUserId) {
+      const serious = ["NO_RETURN", "DAMAGED_ITEM", "ITEM_RETURNED_BROKEN", "MISUSE"];
+      const penalty = serious.includes(existing.reason) ? 15 : 10;
+      await tx.user.update({ where: { id: existing.targetUserId }, data: { trustScore: { decrement: penalty } } });
+      return { report, trustPenalty: penalty };
+    }
+
+    return { report, trustPenalty: 0 };
+  });
+
+  return res.json(result);
 });

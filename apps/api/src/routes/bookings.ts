@@ -247,6 +247,15 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
         where: { id: booking.borrowerId },
         data: { trustScore: { decrement: trustPenalty } },
       });
+    } else {
+      // On-time return with no damage/missing report context: recover trust a bit (cap at 100).
+      const borrowerBefore = await tx.user.findUnique({ where: { id: booking.borrowerId }, select: { trustScore: true } });
+      if (borrowerBefore && borrowerBefore.trustScore < 100) {
+        await tx.user.update({
+          where: { id: booking.borrowerId },
+          data: { trustScore: Math.min(100, borrowerBefore.trustScore + 10) },
+        });
+      }
     }
 
     const borrower = await tx.user.findUnique({

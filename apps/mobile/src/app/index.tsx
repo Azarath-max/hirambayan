@@ -3,6 +3,7 @@ import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, Style
 import { Link, useFocusEffect } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
+import { PixelPeopleBanner, PixelPeopleCorner } from "../components/PixelPeople";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -222,6 +223,9 @@ export default function HomeScreen() {
               <View style={styles.valueItem}><Text style={styles.valueTitle}>Borrow</Text><Text style={styles.valueText}>Clear due date</Text></View>
               <View style={styles.valueItem}><Text style={styles.valueTitle}>Trust</Text><Text style={styles.valueText}>Real names + score</Text></View>
             </View>
+            <View style={{ alignItems: "flex-end", marginTop: 2 }}>
+              <PixelPeopleCorner opacity={0.35} size={2} />
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -254,6 +258,9 @@ export default function HomeScreen() {
               <Link href="/account" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Account</Text></Pressable></Link>
               <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
             </View>
+          </View>
+          <View style={{ marginTop: 8, alignItems: "flex-end" }}>
+            <PixelPeopleBanner opacity={0.45} size={2} />
           </View>
         </View>
 
