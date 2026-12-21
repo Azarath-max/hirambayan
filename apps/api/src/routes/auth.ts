@@ -30,13 +30,11 @@ const registerSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(5, "Please enter your full name")
-    .max(100)
-    .refine((v) => v.split(/\s+/).filter(Boolean).length >= 2, {
-      message: "Please enter your full name (first and last name) for safety.",
-    }),
+    .min(3, "Please enter an alias/nickname")
+    .max(40)
+    .regex(/^[a-zA-Z0-9 _.-]+$/, "Use letters, numbers, spaces, dot, underscore, or dash only."),
   password: z.string().min(8, "Password must be at least 8 characters.").max(100),
-  area: z.string().max(100).optional(),
+  area: z.string().max(60).optional(),
 });
 
 authRouter.post("/register", async (req, res) => {
@@ -48,7 +46,7 @@ authRouter.post("/register", async (req, res) => {
   const normalizedName = name.trim();
   const existing = await prisma.user.findUnique({ where: { name: normalizedName } });
   if (existing) {
-    return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This name is already registered. Use your full name or log in." } });
+    return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This alias is already taken. Try another or log in." } });
   }
   const passwordHash = await bcrypt.hash(password, 12);
   const user = await prisma.user.create({
@@ -95,7 +93,8 @@ authRouter.get("/me", requireAuth, async (req, res) => {
 });
 
 const updateMeSchema = z.object({
-  area: z.string().max(100).optional(),
+  name: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9 _.-]+$/, "Use letters, numbers, spaces, dot, underscore, or dash only.").optional(),
+  area: z.string().max(60).optional(),
   bio: z.string().max(300).optional(),
   avatarUrl: z.string().max(2_000_000).optional().nullable(),
 });
@@ -103,9 +102,15 @@ const updateMeSchema = z.object({
 authRouter.patch("/me", requireAuth, async (req, res) => {
   const parsed = updateMeSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  if (parsed.data.name) {
+    const taken = await prisma.user.findUnique({ where: { name: parsed.data.name.trim() } });
+    if (taken && taken.id !== req.auth!.userId) {
+      return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This alias is already taken." } });
+    }
+  }
   const user = await prisma.user.update({
     where: { id: req.auth!.userId },
-    data: parsed.data,
+    data: { ...parsed.data, ...(parsed.data.name ? { name: parsed.data.name.trim() } : {}) },
     select: { id: true, name: true, email: true, area: true, bio: true, avatarUrl: true, role: true, trustScore: true, createdAt: true },
   });
   return res.json({ user });

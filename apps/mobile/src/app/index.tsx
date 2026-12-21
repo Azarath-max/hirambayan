@@ -10,7 +10,7 @@ const API_BASE_URL =
   "http://localhost:4000";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
-type ToolItem = { id: string; title: string; category: string; listingType?: string; description: string; imageUrl?: string | null; createdAt?: string; availability?: "AVAILABLE" | "BORROWED" };
+type ToolItem = { id: string; title: string; category: string; listingType?: string; description: string; imageUrl?: string | null; createdAt?: string; availability?: "AVAILABLE" | "BORROWED"; owner?: { name?: string; area?: string | null } };
 
 function timeAgo(dateStr?: string) {
   if (!dateStr) return "";
@@ -285,6 +285,7 @@ export default function HomeScreen() {
                     {item.availability === "BORROWED" ? <Text style={styles.badgeBorrowed}>Borrowed</Text> : item.listingType === "GIVE" ? <Text style={styles.badgeGive}>Free</Text> : <Text style={styles.badgeAvailable}>Available</Text>}
                   </View>
                   <Text style={styles.toolMeta}>{(item.listingType ?? "LEND") === "NEED" ? "Kailangan" : (item.listingType ?? "LEND") === "GIVE" ? "Libre / Give away" : "Pahiram"} · {item.category}{item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ""}</Text>
+                  <Text style={styles.muted}>{item.owner?.name ?? "Neighbor"}{item.owner?.area ? ` · ${item.owner.area}` : ""}{auth?.user?.area && item.owner?.area && auth.user.area.trim().toLowerCase() === item.owner.area.trim().toLowerCase() ? " · Same area" : ""}</Text>
                   <Text style={styles.toolDesc} numberOfLines={2}>{item.description}</Text>
                   {(item.listingType ?? "LEND") === "LEND" && item.availability !== "BORROWED" ? (
                     <Link href={{ pathname: "/borrow", params: { toolId: item.id } }} asChild>

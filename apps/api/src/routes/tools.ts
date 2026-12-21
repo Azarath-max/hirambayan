@@ -40,6 +40,7 @@ toolsRouter.get("/", async (req, res) => {
   const rawCategory = typeof req.query.category === "string" ? req.query.category : undefined;
   const category = rawCategory ? normalizeCategory(rawCategory) : undefined;
   const q = typeof req.query.q === "string" ? req.query.q : undefined;
+  const area = typeof req.query.area === "string" ? req.query.area.trim() : undefined;
   const listingType = typeof req.query.listingType === "string" ? req.query.listingType.toUpperCase() : undefined;
 
   if (category && !isValidCategory(category)) {
@@ -61,6 +62,7 @@ toolsRouter.get("/", async (req, res) => {
       ...(category ? { category } : {}),
       ...(listingType ? { listingType } : {}),
       ...(q ? { title: { contains: q } } : {}),
+      ...(area ? { owner: { area: { contains: area } } } : {}),
     },
     include: {
       owner: { select: { id: true, name: true, area: true } },

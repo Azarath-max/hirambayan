@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useLocalSearchParams } from "expo-router";
 import { API_BASE_URL, useAuth } from "../lib/auth";
@@ -34,6 +34,19 @@ export default function BorrowScreen() {
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [toolInfo, setToolInfo] = useState<{ title?: string; owner?: { name?: string; area?: string | null } } | null>(null);
+
+  useEffect(() => {
+    const id = toolId.trim();
+    if (!id) { setToolInfo(null); return; }
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/tools/${encodeURIComponent(id)}`);
+        const data = (await res.json()) as { tool?: { title?: string; owner?: { name?: string; area?: string | null } } };
+        setToolInfo(res.ok ? (data.tool ?? null) : null);
+      } catch { setToolInfo(null); }
+    })();
+  }, [toolId]);
 
   const daysNum = Number.parseInt(borrowDays, 10);
   const returnDue = useMemo(() => {
@@ -93,12 +106,22 @@ export default function BorrowScreen() {
         {!auth ? (
           <View style={styles.card}>
             <Text style={styles.label}>Account needed</Text>
-            <Text style={styles.hint}>Log in or create an account (full name required) to borrow.</Text>
+            <Text style={styles.hint}>Log in or create an account (alias/nickname) to borrow.</Text>
             <Link href="/account" asChild><Pressable style={styles.button}><Text style={styles.buttonText}>Go to Account</Text></Pressable></Link>
           </View>
         ) : (
           <View style={styles.card}>
             <Text style={styles.hint}>Borrowing as: {auth.user.name} (Trust: {auth.user.trustScore ?? 100})</Text>
+            {toolInfo ? (
+              <View style={styles.noteBox}>
+                <Text style={styles.noteTitle}>{toolInfo.title ?? "Item"}</Text>
+                <Text style={styles.noteText}>Owner: {toolInfo.owner?.name ?? "Neighbor"}{toolInfo.owner?.area ? ` · ${toolInfo.owner.area}` : " · area not set"}</Text>
+                {auth?.user?.area && toolInfo.owner?.area && auth.user.area.trim().toLowerCase() !== toolInfo.owner.area.trim().toLowerCase() ? (
+                  <Text style={styles.warnText}>Different area from yours. Agree on a safe public meetup/return plan before borrowing.</Text>
+                ) : null}
+                {!toolInfo.owner?.area ? <Text style={styles.warnText}>Owner area not set. Confirm meetup/return details before borrowing.</Text> : null}
+              </View>
+            ) : null}
             <Text style={styles.label}>Tool ID</Text>
             <TextInput style={styles.input} value={toolId} onChangeText={setToolId} placeholder="Paste tool ID" autoCapitalize="none" />
             <Text style={styles.label}>Start date (YYYY-MM-DD)</Text>
@@ -160,5 +183,9 @@ const styles = StyleSheet.create({
   buttonText: { color: "#3D2A10", fontWeight: "800", fontSize: 15 },
   result: { fontSize: 13, lineHeight: 19, color: "#2D241C" },
   hint: { fontSize: 12, color: "#7A6A5A", lineHeight: 18 },
+  noteBox: { backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#ECDDC2", borderRadius: 12, padding: 12, gap: 4 },
+  noteTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
+  noteText: { fontSize: 12, color: "#5A4A3A" },
+  warnText: { fontSize: 12, color: "#A14A1A", lineHeight: 18, fontWeight: "700" },
   footerHint: { fontSize: 11, color: "#8A7A6A", textAlign: "center" },
 });

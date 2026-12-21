@@ -14,6 +14,7 @@ export default function AccountScreen() {
   const [password, setPassword] = useState("");
   const [area, setArea] = useState("");
   const [bio, setBio] = useState("");
+  const [editName, setEditName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -90,8 +91,9 @@ export default function AccountScreen() {
     if (!auth) return;
     setBusy(true);
     try {
-      const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ area: area.trim() || undefined, bio: bio.trim() || undefined }) });
-      if (!res.ok) throw new Error("Could not save profile.");
+      const res = await authFetch("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName.trim() || undefined, area: area.trim() || undefined, bio: bio.trim() || undefined }) });
+      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok) throw new Error(data.error?.message ?? "Could not save profile.");
       await refreshMe();
       setEditing(false);
     } catch (e) {
@@ -124,14 +126,16 @@ export default function AccountScreen() {
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.sectionTitle}>Profile</Text>
-              <Pressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); }}>
+              <Pressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }}>
                 <Text style={styles.linkText}>{editing ? "Cancel" : "Edit"}</Text>
               </Pressable>
             </View>
             {editing ? (
               <>
-                <Text style={styles.label}>Area / City</Text>
-                <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City" />
+                <Text style={styles.label}>Alias / Nickname</Text>
+                <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="e.g. Gabby" autoCapitalize="none" />
+                <Text style={styles.label}>Area / City (broad only)</Text>
+                <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City (no exact address)" />
                 <Text style={styles.label}>Bio</Text>
                 <TextInput style={[styles.input, styles.multiline]} value={bio} onChangeText={setBio} placeholder="Short intro (optional)" multiline />
                 <Pressable style={styles.button} onPress={() => void saveProfile()} disabled={busy}>
@@ -219,7 +223,7 @@ export default function AccountScreen() {
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>Easy & safe</Text>
           <Text style={styles.title}>{mode === "register" ? "Create your account" : "Welcome back"}</Text>
-          <Text style={styles.subtitle}>Just your full name and a password. Quick sign up, no hassle.</Text>
+          <Text style={styles.subtitle}>Use an alias/nickname and a password. No real name or exact address needed.</Text>
         </View>
 
         <View style={styles.card}>
@@ -232,17 +236,17 @@ export default function AccountScreen() {
             </Pressable>
           </View>
 
-          <Text style={styles.label}>Full name {mode === "register" ? "(required)" : ""}</Text>
-          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Juan Dela Cruz" autoCapitalize="words" />
-          {mode === "register" && <Text style={styles.hint}>For safety, use your real full name.</Text>}
+          <Text style={styles.label}>Alias / Nickname {mode === "register" ? "(required)" : ""}</Text>
+          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. KuyaBen, MaiMakati" autoCapitalize="none" />
+          {mode === "register" && <Text style={styles.hint}>Use an alias (not your full real name). Add only a broad area like city/barangay.</Text>}
 
           <Text style={styles.label}>Password (8+ characters)</Text>
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />
 
           {mode === "register" && (
             <>
-              <Text style={styles.label}>Area / City (optional)</Text>
-              <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City / Cebu" />
+              <Text style={styles.label}>Area / City (optional, broad only)</Text>
+              <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City / Cebu (no exact address)" />
             </>
           )}
 
