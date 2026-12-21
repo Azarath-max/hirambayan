@@ -13,6 +13,7 @@ const createBookingSchema = z.object({
   note: z.string().max(500).optional(),
   agreementAccepted: z.literal(true),
   agreementVersion: z.string().min(1).max(20).default("v1"),
+  language: z.enum(["taglish", "tagalog", "bisaya", "english"]).optional(),
 });
 
 function addDays(date: Date, days: number): Date {
@@ -21,6 +22,7 @@ function addDays(date: Date, days: number): Date {
   return next;
 }
 
+type AgreementLang = "taglish" | "tagalog" | "bisaya" | "english";
 function buildAgreementSnapshot(input: {
   borrowerName: string;
   ownerName: string;
@@ -30,28 +32,65 @@ function buildAgreementSnapshot(input: {
   returnDueAt: Date;
   intendedUse: string;
   agreementVersion: string;
+  language?: AgreementLang;
 }): string {
   const start = input.startDate.toISOString().slice(0, 10);
   const due = input.returnDueAt.toISOString().slice(0, 10);
+  const lang = input.language ?? "taglish";
+  const labels = {
+    taglish: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
+    tagalog: { accepted: "Petsa ng pagpayag", borrower: "Nanghiram", owner: "May-ari/Nagpahiram", item: "Gamit", use: "Layunin ng paggamit", period: "Tagal ng hiram", days: "araw", start: "Petsa ng simula", due: "Takdang petsa ng pagsasauli", terms: "Mga Tuntunin" },
+    bisaya: { accepted: "Petsa sa pag-uyon", borrower: "Nanghulam", owner: "Tag-iya/Nagpahulam", item: "Gamit", use: "Tuyo sa paggamit", period: "Gidugayon sa hulam", days: "ka adlaw", start: "Petsa sa pagsugod", due: "Takdang petsa sa pagbalik", terms: "Mga Termino" },
+    english: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
+  }[lang];
+  const terms = {
+    taglish: [
+      "1. Gagamitin lang ng borrower ang item para sa nakasaad na dahilan at iingatan ito nang maayos.",
+      "2. Ibabalik ng borrower ang item sa o bago ang return due date, nasa parehong kondisyon (normal wear ok).",
+      "3. Responsable ang borrower sa pagkawala, sira, o misuse habang nasa kanya ang item.",
+      "4. Ang late return o paglabag sa rules ay maaaring magbawas ng trust score at magdulot ng account restrictions sa HiramBayan.",
+      "5. Kinukumpirma ng parehong panig na tama ang detalye at susunod sa maayos na usapan sa pickup/return.",
+      "6. Kapag hindi naibalik o overdue ang item, maaaring maharap ang user sa legal na usapin.",
+    ],
+    tagalog: [
+      "1. Gagamitin lamang ng nanghiram ang gamit para sa nakasaad na layunin at iingatan itong mabuti.",
+      "2. Ibabalik ng nanghiram ang gamit sa o bago ang takdang petsa ng pagsasauli, nasa parehong kondisyon (normal na gamit ay ok).",
+      "3. Responsable ang nanghiram sa pagkawala, sira, o maling paggamit habang nasa kanya ang gamit.",
+      "4. Ang late na pagsasauli o paglabag sa mga tuntunin ay maaaring magbawas ng trust score at magdulot ng limitasyon sa account sa HiramBayan.",
+      "5. Kinukumpirma ng parehong panig na tama ang mga detalye at makikipag-ugnayan nang maayos para sa pickup/pagsasauli.",
+      "6. Kapag hindi naibalik o overdue ang gamit, maaaring maharap ang user sa mga legal na usapin.",
+    ],
+    bisaya: [
+      "1. Gamition lang sa nanghulam ang gamit para sa giingon nga tuyo ug atimanon kini og tarong.",
+      "2. Ibalik sa nanghulam ang gamit sa o sa dili pa ang takdang petsa sa pagbalik, pareho gihapon ang kahimtang (normal nga gamit ok).",
+      "3. Responsable ang nanghulam sa pagkawala, kadaot, o sayop nga paggamit samtang naa kaniya ang gamit.",
+      "4. Ang ulahi nga pagbalik o paglapas sa mga lagda mahimong makapakunhod sa trust score ug makadala og limitasyon sa account sa HiramBayan.",
+      "5. Gikumpirma sa duha ka bahin nga sakto ang mga detalye ug makig-istorya og tarong bahin sa pickup/pagbalik.",
+      "6. Kon dili mabalik o overdue ang gamit, mahimong atubangon sa user ang legal nga mga butang.",
+    ],
+    english: [
+      "1. Borrower will use the item only for the stated intended use and will take reasonable care of it.",
+      "2. Borrower will return the item on or before the return due date in the same condition, normal wear excepted.",
+      "3. Borrower is responsible for loss, damage, or misuse caused during the borrowing period.",
+      "4. Late return or rule violation may result in trust-score deductions and account restrictions on HiramBayan.",
+      "5. Both parties confirm the details above are accurate and agree to communicate in good faith about pickup/return.",
+      "6. If the item is not returned or is overdue, the user may be subjected to legal matters.",
+    ],
+  }[lang];
   return [
     `HIRAMBAYAN BORROWING AGREEMENT (${input.agreementVersion})`,
-    `Date accepted: ${new Date().toISOString()}`,
+    `${labels.accepted}: ${new Date().toISOString()}`,
     "",
-    `Borrower: ${input.borrowerName}`,
-    `Owner/Lender: ${input.ownerName}`,
-    `Item: ${input.toolTitle}`,
-    `Intended use: ${input.intendedUse}`,
-    `Borrow period: ${input.borrowDays} day(s)`,
-    `Start date: ${start}`,
-    `Return due date: ${due}`,
+    `${labels.borrower}: ${input.borrowerName}`,
+    `${labels.owner}: ${input.ownerName}`,
+    `${labels.item}: ${input.toolTitle}`,
+    `${labels.use}: ${input.intendedUse}`,
+    `${labels.period}: ${input.borrowDays} ${labels.days}`,
+    `${labels.start}: ${start}`,
+    `${labels.due}: ${due}`,
     "",
-    "Terms:",
-    "1. Borrower will use the item only for the stated intended use and will take reasonable care of it.",
-    "2. Borrower will return the item on or before the return due date in the same condition, normal wear excepted.",
-    "3. Borrower is responsible for loss, damage, or misuse caused during the borrowing period.",
-    "4. Late return or rule violation may result in trust-score deductions and account restrictions on HiramBayan.",
-    "5. Both parties confirm the details above are accurate and agree to communicate in good faith about pickup/return.",
-    "6. If the item is not returned or is overdue, the user may be subjected to legal matters.",
+    `${labels.terms}:`,
+    ...terms,
   ].join("\n");
 }
 
@@ -61,7 +100,7 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   }
 
-  const { toolId, startDate, borrowDays, intendedUse, note, agreementAccepted, agreementVersion } = parsed.data;
+  const { toolId, startDate, borrowDays, intendedUse, note, agreementAccepted, agreementVersion, language } = parsed.data;
   const start = new Date(startDate);
   if (Number.isNaN(start.getTime())) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid startDate" } });
@@ -93,6 +132,7 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     returnDueAt,
     intendedUse,
     agreementVersion,
+    language,
   });
 
   // Block overlapping approved/picked up bookings for the same tool.
