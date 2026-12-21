@@ -5,6 +5,7 @@ import { API_BASE_URL, useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { trustLabel, trustTier } from "../lib/trust";
+import { TrustScoreText } from "../components/TrustScoreText";
 
 type BookingResponse = {
   booking?: { id: string; status: string; returnDueAt: string; borrowDays: number; intendedUse: string };
@@ -115,7 +116,7 @@ export default function BorrowScreen() {
           </View>
         ) : (
           <View style={styles.card}>
-            <Text style={styles.hint}>Borrowing as: {auth.user.name} (Trust: <Text style={{ color: trustTier(auth.user.trustScore ?? 100).color, fontWeight: "800" }}>{trustLabel(auth.user.trustScore ?? 100)}</Text>)</Text>
+            <Text style={styles.hint}>Borrowing as: {auth.user.name} (Trust: <TrustScoreText score={auth.user.trustScore ?? 100} />)</Text>
             {toolInfo ? (
               <View style={styles.noteBox}>
                 <Text style={styles.noteTitle}>{toolInfo.title ?? "Item"}</Text>

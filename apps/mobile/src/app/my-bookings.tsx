@@ -4,6 +4,7 @@ import { Link, useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
+import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 type Booking = {
@@ -131,7 +132,7 @@ export default function MyBookingsScreen() {
             <View key={b.id} style={styles.row}>
               <Text style={styles.itemTitle}>{b.tool.title}</Text>
               <Text style={styles.meta}>
-                {b.status} • borrower: {b.borrower?.name ?? "?"} (Trust <Text style={{ color: trustTier(b.borrower?.trustScore ?? 100).color, fontWeight: "900" }}>{trustLabel(b.borrower?.trustScore ?? 100)}</Text>)
+                {b.status} • borrower: {b.borrower?.name ?? "?"} (Trust <TrustScoreText score={b.borrower?.trustScore ?? 100} />)
               </Text>
               {typeof b.borrower?.provenReports === "number" && b.borrower.provenReports > 0 ? <Text style={styles.warnText}>Proven reports: {b.borrower.provenReports} (resolved)</Text> : null}
               {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}

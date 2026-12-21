@@ -5,6 +5,7 @@ import { Link } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
+import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
@@ -129,7 +130,7 @@ export default function AccountScreen() {
             </View>
             <View style={styles.statRow}>
               <View style={styles.stat}>
-                <Text style={[styles.statValue, { color: trustTier(auth.user.trustScore ?? 100).color }]}>{auth.user.trustScore ?? 100}</Text>
+                <TrustScoreText score={auth.user.trustScore ?? 100} showLabel={false} style={styles.statValue} />
                 <Text style={styles.statLabel}>Trust score</Text>
                 {trustTier(auth.user.trustScore ?? 100).label ? <Text style={[styles.tierBadge, { color: trustTier(auth.user.trustScore ?? 100).color, backgroundColor: trustTier(auth.user.trustScore ?? 100).bg }]}>{trustTier(auth.user.trustScore ?? 100).label}</Text> : null}
               </View>
@@ -205,7 +206,7 @@ export default function AccountScreen() {
                   <Text style={styles.muted}>
                     Borrower: {b.borrower?.name ?? "Unknown"}
                     {b.borrower?.trustScore != null ? " · Trust " : ""}
-                    {b.borrower?.trustScore != null ? <Text style={{ color: trustTier(b.borrower.trustScore).color, fontWeight: "800" }}>{trustLabel(b.borrower.trustScore)}</Text> : null}
+                    {b.borrower?.trustScore != null ? <TrustScoreText score={b.borrower.trustScore} /> : null}
                   </Text>
                   {typeof b.borrower?.provenReports === "number" && b.borrower.provenReports > 0 ? <Text style={styles.warnText}>Proven reports: {b.borrower.provenReports} (resolved)</Text> : null}
                   {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}

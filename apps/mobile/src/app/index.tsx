@@ -5,6 +5,7 @@ import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
+import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 const API_BASE_URL =
@@ -257,7 +258,7 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.tagline}>{t.tagline}</Text>
           <Text style={styles.subtitle}>{t.subtitle}</Text>
-          {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust <Text style={{ color: trustTier(auth.user.trustScore ?? 100).color, fontWeight: "900" }}>{trustLabel(auth.user.trustScore ?? 100)}</Text></Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
+          {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust <TrustScoreText score={auth.user.trustScore ?? 100} /></Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
           <View style={styles.heroActions}>
             <Link href="/list-item" asChild><HoverPressable style={styles.heroButton}><Text style={styles.heroButtonText}>{t.postCta}</Text></HoverPressable></Link>
             <View style={styles.heroRow}>
