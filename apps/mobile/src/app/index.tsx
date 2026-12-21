@@ -3,7 +3,7 @@ import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, Style
 import { Link, useFocusEffect } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
-import { PixelPeopleBanner, PixelPeopleCorner } from "../components/PixelPeople";
+import { BayanihanScene, BayanihanCorners } from "../components/PixelPeople";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -198,6 +198,7 @@ export default function HomeScreen() {
             <Text style={styles.landingLead}>
               Borrow, lend, or ask for tools in your community. Clear terms, real names, quick transactions.
             </Text>
+            <BayanihanScene height={40} opacity={0.4} />
 
             <View style={styles.landingCard}>
               <Text style={styles.landingCardKicker}>Best on mobile</Text>
@@ -223,9 +224,7 @@ export default function HomeScreen() {
               <View style={styles.valueItem}><Text style={styles.valueTitle}>Borrow</Text><Text style={styles.valueText}>Clear due date</Text></View>
               <View style={styles.valueItem}><Text style={styles.valueTitle}>Trust</Text><Text style={styles.valueText}>Real names + score</Text></View>
             </View>
-            <View style={{ alignItems: "flex-end", marginTop: 2 }}>
-              <PixelPeopleCorner opacity={0.35} size={2} />
-            </View>
+            <BayanihanCorners opacity={0.35} />
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -259,9 +258,7 @@ export default function HomeScreen() {
               <Link href="/my-bookings" asChild><Pressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></Pressable></Link>
             </View>
           </View>
-          <View style={{ marginTop: 8, alignItems: "flex-end" }}>
-            <PixelPeopleBanner opacity={0.45} size={2} />
-          </View>
+          <BayanihanScene height={44} opacity={0.5} />
         </View>
 
 
@@ -308,6 +305,7 @@ export default function HomeScreen() {
           <Text style={styles.body}>{t.agreementText}</Text>
         </View>
 
+        <BayanihanCorners opacity={0.22} />
         {Platform.OS === "web" ? (
           <Pressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
             <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
