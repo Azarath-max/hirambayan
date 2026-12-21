@@ -31,11 +31,11 @@ export function TrustScoreText({ score, style, showLabel = true }: { score: numb
   const textShadowColor = isGold ? "rgba(255, 215, 106, 0.95)" : isRisk ? "rgba(255, 60, 60, 0.9)" : "transparent";
 
   if (!isGold && !isRisk) {
-    return <Text style={[{ color: tier.color, fontWeight: "800" }, style]}>{text}</Text>;
+    return <Text style={[{ fontWeight: "800" }, style, { color: tier.color }]}>{text}</Text>;
   }
 
   return (
-    <Animated.Text style={[{ color: color as any, fontWeight: "900", textShadowColor, textShadowRadius: textShadowRadius as any, textShadowOffset: { width: 0, height: 0 } }, style]}>
+    <Animated.Text style={[{ fontWeight: "900" }, style, { color: color as any, textShadowColor, textShadowRadius: textShadowRadius as any, textShadowOffset: { width: 0, height: 0 } }]}>
       {text}
     </Animated.Text>
   );
