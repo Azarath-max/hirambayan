@@ -54,6 +54,15 @@ toolsRouter.get("/", async (req, res) => {
   return res.json({ tools, ...(category ? { category } : {}), ...(listingType ? { listingType } : {}) });
 });
 
+
+toolsRouter.get("/mine", requireAuth, async (req, res) => {
+  const tools = await prisma.tool.findMany({
+    where: { ownerId: req.auth!.userId },
+    orderBy: { createdAt: "desc" },
+  });
+  return res.json({ tools });
+});
+
 toolsRouter.get("/:id", async (req, res) => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const tool = await prisma.tool.findUnique({
@@ -90,4 +99,14 @@ toolsRouter.post("/", requireAuth, async (req, res) => {
     data: { ...parsed.data, category, ownerId: req.auth!.userId },
   });
   return res.status(201).json({ tool });
+});
+
+
+toolsRouter.delete("/:id", requireAuth, async (req, res) => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const tool = await prisma.tool.findUnique({ where: { id } });
+  if (!tool) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Tool not found" } });
+  if (tool.ownerId !== req.auth!.userId) return res.status(403).json({ error: { code: "FORBIDDEN", message: "Not allowed" } });
+  await prisma.tool.update({ where: { id }, data: { isActive: false } });
+  return res.json({ ok: true });
 });

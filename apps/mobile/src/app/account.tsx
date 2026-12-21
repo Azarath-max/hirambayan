@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useAuth, API_BASE_URL } from "../lib/auth";
+
+type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean };
 
 export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
@@ -13,6 +15,25 @@ export default function AccountScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [myTools, setMyTools] = useState<MyTool[]>([]);
+
+  async function loadMine() {
+    if (!auth) return;
+    const res = await authFetch("/tools/mine");
+    const data = (await res.json()) as { tools?: MyTool[] };
+    setMyTools(data.tools ?? []);
+  }
+
+  useEffect(() => { void loadMine(); }, [auth?.user?.id]);
+
+  async function removeTool(id: string) {
+    setBusy(true);
+    try {
+      const res = await authFetch(`/tools/${id}`, { method: "DELETE" });
+      if (res.ok) await loadMine();
+      else Alert.alert("Remove listing", "Could not remove listing.");
+    } finally { setBusy(false); }
+  }
 
   async function submit() {
     setError(null);
@@ -114,6 +135,19 @@ export default function AccountScreen() {
           </View>
 
           <View style={styles.card}>
+            <Text style={styles.sectionTitle}>My listings</Text>
+            {myTools.length === 0 ? <Text style={styles.muted}>No listings yet.</Text> : myTools.map((t) => (
+              <View key={t.id} style={styles.listRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.listTitle}>{t.title}</Text>
+                  <Text style={styles.muted}>{t.listingType} · {t.category} · {t.isActive ? "Active" : "Removed"}</Text>
+                </View>
+                {t.isActive ? <Pressable style={styles.smallDanger} onPress={() => void removeTool(t.id)} disabled={busy}><Text style={styles.smallDangerText}>Remove</Text></Pressable> : null}
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.card}>
             <Text style={styles.sectionTitle}>Account</Text>
             <Text style={styles.muted}>Signed in with your full name and password.</Text>
             <Pressable style={styles.secondaryBtn} onPress={logout}><Text style={styles.secondaryBtnText}>Log out</Text></Pressable>
@@ -206,4 +240,8 @@ const styles = StyleSheet.create({
   buttonText: { color: "#2F2412", fontWeight: "800", fontSize: 15 },
   secondaryBtn: { marginTop: 4, alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: "#FFF1D6" },
   secondaryBtnText: { color: "#6A4A1E", fontWeight: "800" },
+  listRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#F0E6D2" },
+  listTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
+  smallDanger: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: "#FBEAE7" },
+  smallDangerText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
 });
