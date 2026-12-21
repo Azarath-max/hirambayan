@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
@@ -16,8 +16,7 @@ function readLang(): Lang {
 }
 
 export default function SettingsScreen() {
-  const [lang, setLang] = useState<Lang>("taglish");
-  useEffect(() => { setLang(readLang()); }, []);
+  const [lang, setLang] = useState<Lang>(() => readLang());
   function choose(next: Lang) {
     setLang(next);
     try { (globalThis as any).localStorage?.setItem(KEY, next); } catch {}
@@ -46,13 +45,13 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFF8EE" },
+  safe: { flex: 1, backgroundColor: "#F6F1E8" },
   container: { padding: 20, gap: 16, paddingBottom: 40 },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 8, borderWidth: 1, borderColor: "#ECDDC2" },
   title: { fontSize: 20, fontWeight: "800", color: "#2D241C" },
   muted: { fontSize: 13, color: "#6A5A45", lineHeight: 19 },
   option: { padding: 14, borderRadius: 14, borderWidth: 1, borderColor: "#E6D6B8", backgroundColor: "#FFFCF7", gap: 4 },
-  optionActive: { backgroundColor: "#1F6F4A", borderColor: "#1F6F4A" },
+  optionActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
   optionLabel: { fontSize: 15, fontWeight: "800", color: "#2D241C" },
   optionSample: { fontSize: 12, color: "#6A5A45" },
   optionLabelActive: { color: "#FFFDF7" },

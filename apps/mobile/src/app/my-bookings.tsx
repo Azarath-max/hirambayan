@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
 
@@ -143,9 +143,9 @@ export default function MyBookingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFF8EE" },
+  safe: { flex: 1, backgroundColor: "#F6F1E8" },
   container: { padding: 20, gap: 16, paddingBottom: 40 },
-  hero: { backgroundColor: "#1F6F4A", borderRadius: 20, padding: 20, gap: 8 },
+  hero: { backgroundColor: "#1E5B3F", borderRadius: 22, padding: 22, gap: 8, borderWidth: 1, borderColor: "#2A6A4C" },
   eyebrow: { color: "#F9D77E", fontWeight: "800", fontSize: 12, textTransform: "uppercase" },
   heroTitle: { color: "#FFFDF7", fontSize: 30, fontWeight: "900" },
   heroSub: { color: "#EAF4EC", fontSize: 14, lineHeight: 21 },
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: "800", color: "#2D241C" },
   row: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#F0E6D2", gap: 4 },
   itemTitle: { fontSize: 15, fontWeight: "800", color: "#2D241C" },
-  meta: { fontSize: 12, color: "#1F6F4A", fontWeight: "700" },
+  meta: { fontSize: 12, color: "#1E5B3F", fontWeight: "700" },
   muted: { fontSize: 13, color: "#6A5A45", lineHeight: 19 },
   penalty: { fontSize: 12, color: "#B33A2B", fontWeight: "700" },
   msg: { fontSize: 13, color: "#5B3A1A", paddingHorizontal: 4 },
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   smallBtnText: { color: "#3D2A10", fontWeight: "800", fontSize: 12 },
   smallBtnAlt: { backgroundColor: "#FFF1D6", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8" },
   smallBtnAltText: { color: "#6A4A1E", fontWeight: "800", fontSize: 12 },
-  smallBtnActive: { backgroundColor: "#1F6F4A", borderColor: "#1F6F4A" },
+  smallBtnActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
   smallBtnTextActive: { color: "#FFFDF7" },
   input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C", minHeight: 60, textAlignVertical: "top" },
 });

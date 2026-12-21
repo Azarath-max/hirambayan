@@ -1,21 +1,22 @@
-import { Link, Stack, useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Pressable, Text, View } from "react-native";
 import { AuthProvider } from "../lib/auth";
+import { colors } from "../theme";
 
 function BrandTitle() {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: "#1E5B3F", alignItems: "center", justifyContent: "center" }}>
-        <View style={{ width: 10, height: 10, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: "#E7B24A", marginBottom: 2 }} />
-        <View style={{ width: 14, height: 8, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: "#FFF9EF" }} />
+      <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 10, height: 10, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: colors.accent, marginBottom: 2 }} />
+        <View style={{ width: 14, height: 8, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.surfaceWarm }} />
       </View>
-      <Text style={{ fontSize: 18, fontWeight: "900", color: "#1E5B3F", letterSpacing: 0.2 }}>HiramBayan</Text>
+      <Text style={{ fontSize: 19, fontWeight: "900", color: colors.primary, letterSpacing: 0.2 }}>HiramBayan</Text>
     </View>
   );
 }
 
-function HomeLink() {
+function BackHome() {
   const router = useRouter();
   return (
     <Pressable
@@ -23,9 +24,11 @@ function HomeLink() {
         if (router.canGoBack()) router.back();
         else router.replace("/");
       }}
-      style={{ paddingVertical: 6, paddingRight: 10, paddingLeft: 2 }}
+      hitSlop={8}
+      style={{ flexDirection: "row", alignItems: "center", paddingVertical: 8, paddingRight: 12 }}
     >
-      <Text style={{ color: "#1E5B3F", fontWeight: "800", fontSize: 14 }}>← Back</Text>
+      <Text style={{ color: colors.primary, fontSize: 22, lineHeight: 24, marginRight: 2 }}>‹</Text>
+      <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 15 }}>Home</Text>
     </Pressable>
   );
 }
@@ -36,18 +39,19 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: "#F6F1E8" },
+          headerStyle: { backgroundColor: colors.canvas },
           headerShadowVisible: false,
-          headerTintColor: "#1E5B3F",
-          contentStyle: { backgroundColor: "#F6F1E8" },
+          headerTintColor: colors.primary,
+          headerTitleStyle: { color: colors.ink, fontWeight: "800", fontSize: 17 },
+          contentStyle: { backgroundColor: colors.canvas },
         }}
       >
         <Stack.Screen name="index" options={{ headerTitle: () => <BrandTitle /> }} />
-        <Stack.Screen name="account" options={{ title: "Account", headerLeft: () => <HomeLink /> }} />
-        <Stack.Screen name="settings" options={{ title: "Settings", headerLeft: () => <HomeLink /> }} />
-        <Stack.Screen name="borrow" options={{ title: "Hiram Request", headerLeft: () => <HomeLink /> }} />
-        <Stack.Screen name="list-item" options={{ title: "Post Item", headerLeft: () => <HomeLink /> }} />
-        <Stack.Screen name="my-bookings" options={{ title: "My Bookings", headerLeft: () => <HomeLink /> }} />
+        <Stack.Screen name="account" options={{ title: "Account", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="settings" options={{ title: "Settings", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="borrow" options={{ title: "Hiram Request", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="list-item" options={{ title: "Post Item", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="my-bookings" options={{ title: "My Bookings", headerLeft: () => <BackHome /> }} />
       </Stack>
     </AuthProvider>
   );

@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Animated, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
 
@@ -99,7 +98,7 @@ function readSavedLang(): Lang | null {
 }
 
 function KapeWelcome() {
-  const steam = useRef(new Animated.Value(0)).current;
+  const [steam] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -365,15 +364,15 @@ const styles = StyleSheet.create({
   heroButton: { alignSelf: "flex-start", backgroundColor: "#F2B94B", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
   heroButtonText: { color: "#3D2A10", fontWeight: "800" },
   heroButtonAlt: { alignSelf: "flex-start", backgroundColor: "#EAF4EC", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
-  heroButtonAltText: { color: "#1F6F4A", fontWeight: "800" },
+  heroButtonAltText: { color: "#1E5B3F", fontWeight: "800" },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
   cardLabel: { fontSize: 12, fontWeight: "800", textTransform: "uppercase", color: "#7A5A3A" },
   cardValue: { fontSize: 16, fontWeight: "700", color: "#2D241C" },
   muted: { fontSize: 12, color: "#7A6A5A", lineHeight: 18 },
   body: { fontSize: 14, color: "#5A4A3A", lineHeight: 21 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: "#FFF8EE", borderWidth: 1, borderColor: "#E6D6B8" },
-  chipActive: { backgroundColor: "#1F6F4A", borderColor: "#1F6F4A" },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#E6D6B8" },
+  chipActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
   chipText: { color: "#5B3A1A", fontWeight: "700", fontSize: 13 },
   chipTextActive: { color: "#FFFDF7" },
   toolRow: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#F0E6D2" },
@@ -382,7 +381,7 @@ const styles = StyleSheet.create({
   badgeAvailable: { fontSize: 11, fontWeight: "800", color: "#1E5B3F", backgroundColor: "#EAF4EC", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
   badgeBorrowed: { fontSize: 11, fontWeight: "800", color: "#8A4B1A", backgroundColor: "#FFF1D6", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
   badgeGive: { fontSize: 11, fontWeight: "800", color: "#5B3A1A", backgroundColor: "#F7EEDC", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
-  toolMeta: { fontSize: 12, color: "#1F6F4A", fontWeight: "700" },
+  toolMeta: { fontSize: 12, color: "#1E5B3F", fontWeight: "700" },
   toolDesc: { fontSize: 13, color: "#5A4A3A", lineHeight: 19 },
   borrowBtn: { marginTop: 6, alignSelf: "flex-start", backgroundColor: "#F2B94B", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   borrowBtnText: { color: "#3D2A10", fontWeight: "800", fontSize: 12 },

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Link } from "expo-router";
-import { API_BASE_URL, useAuth } from "../lib/auth";
+import { useAuth } from "../lib/auth";
 
 const CATEGORIES = [
   { key: "plumbing", label: "Plumbing", hint: "plunger, pipe wrench" },
@@ -144,17 +144,17 @@ export default function ListItemScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFF8EE" },
+  safe: { flex: 1, backgroundColor: "#F6F1E8" },
   container: { padding: 20, gap: 16, paddingBottom: 40 },
-  hero: { backgroundColor: "#1F6F4A", borderRadius: 20, padding: 20, gap: 8 },
+  hero: { backgroundColor: "#1E5B3F", borderRadius: 22, padding: 22, gap: 8, borderWidth: 1, borderColor: "#2A6A4C" },
   eyebrow: { color: "#F9D77E", fontWeight: "800", fontSize: 12, textTransform: "uppercase" },
   title: { color: "#FFFDF7", fontSize: 30, fontWeight: "900" },
   subtitle: { color: "#EAF4EC", fontSize: 14, lineHeight: 21 },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
   label: { fontSize: 13, fontWeight: "700", color: "#5B3A1A", marginTop: 4 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 999, backgroundColor: "#FFF8EE", borderWidth: 1, borderColor: "#E6D6B8" },
-  chipActive: { backgroundColor: "#1F6F4A", borderColor: "#1F6F4A" },
+  chip: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 999, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#E6D6B8" },
+  chipActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
   chipText: { color: "#5B3A1A", fontWeight: "700", fontSize: 12 },
   chipTextActive: { color: "#FFFDF7" },
   input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C" },

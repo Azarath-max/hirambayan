@@ -118,7 +118,7 @@ export default function BorrowScreen() {
               <View style={[styles.checkbox, agreed && styles.checkboxChecked]}><Text style={styles.checkboxMark}>{agreed ? "✓" : ""}</Text></View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.agreeTitle}>I agree to the HiramBayan Borrowing Agreement</Text>
-                <Text style={styles.agreeText}>I'll use it for the stated purpose, care for it, and return it on/before due date. Late return or misuse may deduct trust score and be recorded.</Text>
+                <Text style={styles.agreeText}>I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded.</Text>
               </View>
             </Pressable>
 
@@ -135,9 +135,9 @@ export default function BorrowScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#FFF8EE" },
+  safe: { flex: 1, backgroundColor: "#F6F1E8" },
   container: { padding: 20, gap: 16, paddingBottom: 40 },
-  hero: { backgroundColor: "#1F6F4A", borderRadius: 20, padding: 20, gap: 8 },
+  hero: { backgroundColor: "#1E5B3F", borderRadius: 22, padding: 22, gap: 8, borderWidth: 1, borderColor: "#2A6A4C" },
   eyebrow: { color: "#F9D77E", fontWeight: "800", fontSize: 12, textTransform: "uppercase" },
   title: { color: "#FFFDF7", fontSize: 30, fontWeight: "900", lineHeight: 36 },
   subtitle: { color: "#EAF4EC", fontSize: 14, lineHeight: 21 },
@@ -150,8 +150,8 @@ const styles = StyleSheet.create({
   summaryValue: { fontSize: 18, fontWeight: "800", color: "#2D241C" },
   summaryHint: { fontSize: 12, lineHeight: 18, color: "#6A5A45" },
   agreeRow: { flexDirection: "row", gap: 10, alignItems: "flex-start", paddingVertical: 6 },
-  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: "#1F6F4A", alignItems: "center", justifyContent: "center", backgroundColor: "#FFFDF7" },
-  checkboxChecked: { backgroundColor: "#1F6F4A" },
+  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: "#1E5B3F", alignItems: "center", justifyContent: "center", backgroundColor: "#FFFDF7" },
+  checkboxChecked: { backgroundColor: "#1E5B3F" },
   checkboxMark: { color: "#FFFDF7", fontWeight: "900" },
   agreeTitle: { fontSize: 13, fontWeight: "800", color: "#2D241C" },
   agreeText: { fontSize: 12, lineHeight: 18, color: "#5A4A3A" },
