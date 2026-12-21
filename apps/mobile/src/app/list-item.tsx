@@ -117,9 +117,9 @@ export default function ListItemScreen() {
             <Text style={styles.label}>Post type</Text>
             <View style={styles.row}>
               {([
-                { v: "LEND", label: "Pahiram (Lend)" },
-                { v: "NEED", label: "Kailangan (Need)" },
-                { v: "GIVE", label: "Libre (Give away)" },
+                { v: "LEND", label: lang === "english" ? "Lend" : lang === "bisaya" ? "Pahulam" : "Pahiram" },
+                { v: "NEED", label: lang === "english" ? "Need" : lang === "bisaya" ? "Gikinahanglan" : "Kailangan" },
+                { v: "GIVE", label: lang === "english" ? "Give away" : "Libre" },
               ] as const).map((opt) => (
                 <Pressable key={opt.v} onPress={() => setListingType(opt.v)} style={[styles.chip, listingType === opt.v && styles.chipActive]}>
                   <Text style={[styles.chipText, listingType === opt.v && styles.chipTextActive]}>{opt.label}</Text>

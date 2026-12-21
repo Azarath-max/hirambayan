@@ -284,15 +284,15 @@ export default function HomeScreen() {
                     <Text style={styles.toolTitle}>{item.title}</Text>
                     {item.availability === "BORROWED" ? <Text style={styles.badgeBorrowed}>Borrowed</Text> : item.listingType === "GIVE" ? <Text style={styles.badgeGive}>Free</Text> : <Text style={styles.badgeAvailable}>Available</Text>}
                   </View>
-                  <Text style={styles.toolMeta}>{(item.listingType ?? "LEND") === "NEED" ? "Kailangan" : (item.listingType ?? "LEND") === "GIVE" ? "Libre / Give away" : "Pahiram"} · {item.category}{item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ""}</Text>
+                  <Text style={styles.toolMeta}>{(() => { const lt = item.listingType ?? "LEND"; const labels = { taglish: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, tagalog: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, bisaya: {LEND:"Pahulam", NEED:"Gikinahanglan", GIVE:"Libre"}, english: {LEND:"Lend", NEED:"Need", GIVE:"Give away"} } as const; return (labels[lang] as any)[lt] || lt; })()} · {CATEGORY_LABELS[lang][item.category] ?? item.category}{item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ""}</Text>
                   <Text style={styles.muted}>{item.owner?.name ?? "Neighbor"}{item.owner?.area ? ` · ${item.owner.area}` : ""}{auth?.user?.area && item.owner?.area && auth.user.area.trim().toLowerCase() === item.owner.area.trim().toLowerCase() ? " · Same area" : ""}</Text>
                   <Text style={styles.toolDesc} numberOfLines={2}>{item.description}</Text>
                   {(item.listingType ?? "LEND") === "LEND" && item.availability !== "BORROWED" ? (
                     <Link href={{ pathname: "/borrow", params: { toolId: item.id } }} asChild>
-                      <Pressable style={styles.borrowBtn}><Text style={styles.borrowBtnText}>Hiramin</Text></Pressable>
+                      <Pressable style={styles.borrowBtn}><Text style={styles.borrowBtnText}>{lang === "english" ? "Borrow" : lang === "bisaya" ? "Hulama" : "Hiramin"}</Text></Pressable>
                     </Link>
                   ) : null}
-                  {item.availability === "BORROWED" ? <Text style={styles.muted}>Currently borrowed.</Text> : null}
+                  {item.availability === "BORROWED" ? <Text style={styles.muted}>{lang === "english" ? "Currently borrowed." : lang === "bisaya" ? "Gihulam na karon." : "Nakahiram na ngayon."}</Text> : null}
                 </View>
               </View>
             ))}
