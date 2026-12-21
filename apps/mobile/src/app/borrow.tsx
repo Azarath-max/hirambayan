@@ -146,7 +146,7 @@ export default function BorrowScreen() {
               <View style={[styles.checkbox, agreed && styles.checkboxChecked]}><Text style={styles.checkboxMark}>{agreed ? "✓" : ""}</Text></View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.agreeTitle}>I agree to the HiramBayan Borrowing Agreement</Text>
-                <Text style={styles.agreeText}>I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded.</Text>
+                <Text style={styles.agreeText}>I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded. If the item is not returned or is overdue, the user may be subjected to legal matters.</Text>
               </View>
             </HoverPressable>
 

@@ -51,6 +51,7 @@ function buildAgreementSnapshot(input: {
     "3. Borrower is responsible for loss, damage, or misuse caused during the borrowing period.",
     "4. Late return or rule violation may result in trust-score deductions and account restrictions on HiramBayan.",
     "5. Both parties confirm the details above are accurate and agree to communicate in good faith about pickup/return.",
+    "6. If the item is not returned or is overdue, the user may be subjected to legal matters.",
   ].join("\n");
 }
 

@@ -9,6 +9,51 @@ import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { getPref, setPref } from "../lib/prefs";
 
+type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+const LANG_KEY = "hirambayan_lang";
+
+const COPY: Record<Lang, any> = {
+  taglish: {
+    eyebrow: "Bayanihan profile", edit: "Edit", close: "Close", addArea: "Add your area",
+    personalize: "Personalize your card", cardColor: "Card color", profileDetails: "Profile details",
+    save: "Save changes", myListings: "My listings", noActive: "No active listings.", hideHistory: "Hide history",
+    whoBorrowed: "Who borrowed my items", easySafe: "Easy & safe", createTitle: "Create your account",
+    useAlias: "Use an alias/nickname and a password.", createAccount: "Create account", login: "Log in",
+    aliasReq: "Alias / Nickname (required)", pass: "Password (8+ characters)", areaOpt: "Area / City (optional, broad only)",
+    wait: "Please wait...", permNeeded: "Permission needed", permMsg: "Please allow photo access.", acctCreated: "Account created", welcome: "Welcome to HiramBayan!",
+  },
+  tagalog: {
+    eyebrow: "Profile ng Bayanihan", edit: "I-edit", close: "Isara", addArea: "Ilagay ang iyong lugar",
+    personalize: "I-personalize ang card mo", cardColor: "Kulay ng card", profileDetails: "Detalye ng profile",
+    save: "I-save ang mga pagbabago", myListings: "Mga listahan ko", noActive: "Walang aktibong listahan.", hideHistory: "Itago ang history",
+    whoBorrowed: "Sino ang humiram ng gamit ko", easySafe: "Madali at ligtas", createTitle: "Gumawa ng account",
+    useAlias: "Gumamit ng alias/palayaw at password.", createAccount: "Gumawa ng account", login: "Mag-log in",
+    aliasReq: "Alias / Palayaw (kailangan)", pass: "Password (8+ karakter)", areaOpt: "Lugar / Lungsod (opsyonal, malawak lang)",
+    wait: "Sandali lang...", permNeeded: "Kailangan ng pahintulot", permMsg: "Payagan ang access sa larawan.", acctCreated: "Nagawa ang account", welcome: "Maligayang pagdating sa HiramBayan!",
+  },
+  bisaya: {
+    eyebrow: "Profile sa Bayanihan", edit: "Usba", close: "Sirado", addArea: "Ibutang ang imong lugar",
+    personalize: "I-personalize ang imong card", cardColor: "Kulay sa card", profileDetails: "Detalye sa profile",
+    save: "I-save ang mga kausaban", myListings: "Akong mga listahan", noActive: "Walay aktibong listahan.", hideHistory: "Tagoa ang history",
+    whoBorrowed: "Kinsa ang nihulam sa akong gamit", easySafe: "Sayon ug luwas", createTitle: "Paghimo og account",
+    useAlias: "Gamita ang alias/angga ug password.", createAccount: "Paghimo og account", login: "Log in",
+    aliasReq: "Alias / Angga (kinahanglan)", pass: "Password (8+ karakter)", areaOpt: "Lugar / Syudad (opsyonal, lapad lang)",
+    wait: "Huwat lang...", permNeeded: "Kinahanglan og permiso", permMsg: "Tugoti ang access sa litrato.", acctCreated: "Nahimo ang account", welcome: "Maayong pag-abot sa HiramBayan!",
+  },
+  english: {
+    eyebrow: "Bayanihan profile", edit: "Edit", close: "Close", addArea: "Add your area",
+    personalize: "Personalize your card", cardColor: "Card color", profileDetails: "Profile details",
+    save: "Save changes", myListings: "My listings", noActive: "No active listings.", hideHistory: "Hide history",
+    whoBorrowed: "Who borrowed my items", easySafe: "Easy & safe", createTitle: "Create your account",
+    useAlias: "Use an alias/nickname and a password.", createAccount: "Create account", login: "Log in",
+    aliasReq: "Alias / Nickname (required)", pass: "Password (8+ characters)", areaOpt: "Area / City (optional, broad only)",
+    wait: "Please wait...", permNeeded: "Permission needed", permMsg: "Please allow photo access.", acctCreated: "Account created", welcome: "Welcome to HiramBayan!",
+  },
+};
+function readSavedLang(): Lang {
+  try { const v = (globalThis as any).localStorage?.getItem(LANG_KEY); if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v; } catch {}
+  return "taglish";
+}
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
 type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
 
@@ -30,6 +75,8 @@ async function writePrefs(userId: string, prefs: { cardColor?: string }) {
 
 export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
+  const [lang, setLang] = useState<Lang>(() => readSavedLang());
+  const t = COPY[lang];
   const top = useScrollToTop();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [name, setName] = useState("");
@@ -141,7 +188,7 @@ export default function AccountScreen() {
         <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
           <View style={[styles.profileHero, { backgroundColor: theme.color, borderColor: theme.border }]}>
             <View style={styles.heroHeader}>
-              <Text style={styles.eyebrow}>Bayanihan profile</Text>
+              <Text style={styles.eyebrow}>{t.eyebrow}</Text>
               <HoverPressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }} style={styles.editTopBtn}>
                 <Text style={styles.editTopBtnText}>{editing ? "Close" : "Edit"}</Text>
               </HoverPressable>
@@ -174,8 +221,8 @@ export default function AccountScreen() {
 
             {editing ? (
               <View style={styles.editPanel}>
-                <Text style={styles.editSectionTitle}>Personalize your card</Text>
-                <Text style={styles.editLabel}>Card color</Text>
+                <Text style={styles.editSectionTitle}>{t.personalize}</Text>
+                <Text style={styles.editLabel}>{t.cardColor}</Text>
                 <View style={styles.colorRow}>
                   {CARD_COLORS.map((c) => (
                     <HoverPressable key={c.key} onPress={() => setCardColor(c.key)} style={[styles.colorSwatch, { backgroundColor: c.color }, cardColor === c.key && styles.colorSwatchActive]}>
@@ -184,7 +231,7 @@ export default function AccountScreen() {
                   ))}
                 </View>
 
-                <Text style={styles.editSectionTitle}>Profile details</Text>
+                <Text style={styles.editSectionTitle}>{t.profileDetails}</Text>
                 <Text style={styles.editLabel}>Alias / Nickname</Text>
                 <TextInput style={styles.inputOnDark} value={editName} onChangeText={setEditName} placeholder="e.g. Gabby" placeholderTextColor="#B9CFC2" autoCapitalize="none" />
                 <Text style={styles.editLabel}>Area / City (broad only)</Text>
@@ -200,12 +247,12 @@ export default function AccountScreen() {
 
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Text style={styles.sectionTitle}>My listings</Text>
+              <Text style={styles.sectionTitle}>{t.myListings}</Text>
               {myTools.some((x) => !x.isActive) ? (
                 <HoverPressable onPress={() => setShowHistory((v) => !v)}><Text style={styles.linkText}>{showHistory ? "Hide history" : "History"}</Text></HoverPressable>
               ) : null}
             </View>
-            {myTools.filter((x) => x.isActive).length === 0 ? <Text style={styles.muted}>No active listings.</Text> : myTools.filter((x) => x.isActive).map((t) => (
+            {myTools.filter((x) => x.isActive).length === 0 ? <Text style={styles.muted}>{t.noActive}</Text> : myTools.filter((x) => x.isActive).map((t) => (
               <View key={t.id} style={styles.listRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.listTitle}>{t.title}</Text>
@@ -229,7 +276,7 @@ export default function AccountScreen() {
             ) : null}
           </View>
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Who borrowed my items</Text>
+            <Text style={styles.sectionTitle}>{t.whoBorrowed}</Text>
             <Text style={styles.muted}>Only you can see this.</Text>
             {incoming.length === 0 ? <Text style={styles.muted}>No borrow requests yet.</Text> : incoming.map((b) => (
               <View key={b.id} style={styles.listRow}>
@@ -276,18 +323,18 @@ export default function AccountScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>Easy & safe</Text>
+          <Text style={styles.eyebrow}>{t.easySafe}</Text>
           <Text style={styles.title}>{mode === "register" ? "Create your account" : "Welcome back"}</Text>
-          <Text style={styles.subtitle}>Use an alias/nickname and a password.</Text>
+          <Text style={styles.subtitle}>{t.useAlias}</Text>
         </View>
 
         <View style={styles.card}>
           <View style={styles.row}>
             <HoverPressable onPress={() => setMode("register")} style={[styles.chip, mode === "register" && styles.chipActive]}>
-              <Text style={[styles.chipText, mode === "register" && styles.chipTextActive]}>Create account</Text>
+              <Text style={[styles.chipText, mode === "register" && styles.chipTextActive]}>{t.createAccount}</Text>
             </HoverPressable>
             <HoverPressable onPress={() => setMode("login")} style={[styles.chip, mode === "login" && styles.chipActive]}>
-              <Text style={[styles.chipText, mode === "login" && styles.chipTextActive]}>Log in</Text>
+              <Text style={[styles.chipText, mode === "login" && styles.chipTextActive]}>{t.login}</Text>
             </HoverPressable>
           </View>
 
@@ -295,12 +342,12 @@ export default function AccountScreen() {
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. KuyaBen, MaiMakati" autoCapitalize="none" />
 
 
-          <Text style={styles.label}>Password (8+ characters)</Text>
+          <Text style={styles.label}>{t.pass}</Text>
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />
 
           {mode === "register" && (
             <>
-              <Text style={styles.label}>Area / City (optional, broad only)</Text>
+              <Text style={styles.label}>{t.areaOpt}</Text>
               <TextInput style={styles.input} value={area} onChangeText={setArea} placeholder="e.g. Quezon City / Cebu (no exact address)" />
             </>
           )}
