@@ -15,8 +15,8 @@ export const env = {
   JWT_SECRET: required("JWT_SECRET"),
   CORS_ORIGIN: corsOriginRaw === "*" ? "*" : corsOriginRaw.split(",").map((s) => s.trim()).filter(Boolean),
   NODE_ENV: process.env.NODE_ENV ?? "development",
-  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME ?? "",
-  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY ?? "",
-  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET ?? "",
-  CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER ?? "hirambayan",
+  CLOUDINARY_CLOUD_NAME: (process.env.CLOUDINARY_CLOUD_NAME ?? "").trim(),
+  CLOUDINARY_API_KEY: (process.env.CLOUDINARY_API_KEY ?? "").trim(),
+  CLOUDINARY_API_SECRET: (process.env.CLOUDINARY_API_SECRET ?? "").trim(),
+  CLOUDINARY_FOLDER: (process.env.CLOUDINARY_FOLDER ?? "hirambayan").trim(),
 };
