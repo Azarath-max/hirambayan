@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { Link } from "expo-router";
+import { Link, useFocusEffect } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { trustLabel, trustTier } from "../lib/trust";
@@ -15,7 +15,7 @@ const LANG_KEY = "hirambayan_lang";
 
 const COPY: Record<Lang, any> = {
   taglish: {
-    eyebrow: "Bayanihan profile", edit: "Edit", close: "Close", addArea: "Add your area",
+    eyebrow: "Bayanihan profile", edit: "Edit", close: "Close", settings: "Settings", logout: "Log out", addArea: "Add your area",
     personalize: "Personalize your card", cardColor: "Card color", profileDetails: "Profile details",
     save: "Save changes", myListings: "My listings", noActive: "No active listings.", hideHistory: "Hide history",
     whoBorrowed: "Who borrowed my items", easySafe: "Easy & safe", createTitle: "Create your account",
@@ -24,7 +24,7 @@ const COPY: Record<Lang, any> = {
     wait: "Please wait...", permNeeded: "Permission needed", permMsg: "Please allow photo access.", acctCreated: "Account created", welcome: "Welcome to HiramBayan!",
   },
   tagalog: {
-    eyebrow: "Profile ng Bayanihan", edit: "I-edit", close: "Isara", addArea: "Ilagay ang iyong lugar",
+    eyebrow: "Profile ng Bayanihan", edit: "I-edit", close: "Isara", settings: "Mga setting", logout: "Mag-log out", addArea: "Ilagay ang iyong lugar",
     personalize: "I-personalize ang card mo", cardColor: "Kulay ng card", profileDetails: "Detalye ng profile",
     save: "I-save ang mga pagbabago", myListings: "Mga listahan ko", noActive: "Walang aktibong listahan.", hideHistory: "Itago ang history",
     whoBorrowed: "Sino ang humiram ng gamit ko", easySafe: "Madali at ligtas", createTitle: "Gumawa ng account",
@@ -33,7 +33,7 @@ const COPY: Record<Lang, any> = {
     wait: "Sandali lang...", permNeeded: "Kailangan ng pahintulot", permMsg: "Payagan ang access sa larawan.", acctCreated: "Nagawa ang account", welcome: "Maligayang pagdating sa HiramBayan!",
   },
   bisaya: {
-    eyebrow: "Profile sa Bayanihan", edit: "Usba", close: "Sirado", addArea: "Ibutang ang imong lugar",
+    eyebrow: "Profile sa Bayanihan", edit: "Usba", close: "Sirado", settings: "Mga setting", logout: "Log out", addArea: "Ibutang ang imong lugar",
     personalize: "I-personalize ang imong card", cardColor: "Kulay sa card", profileDetails: "Detalye sa profile",
     save: "I-save ang mga kausaban", myListings: "Akong mga listahan", noActive: "Walay aktibong listahan.", hideHistory: "Tagoa ang history",
     whoBorrowed: "Kinsa ang nihulam sa akong gamit", easySafe: "Sayon ug luwas", createTitle: "Paghimo og account",
@@ -42,7 +42,7 @@ const COPY: Record<Lang, any> = {
     wait: "Huwat lang...", permNeeded: "Kinahanglan og permiso", permMsg: "Tugoti ang access sa litrato.", acctCreated: "Nahimo ang account", welcome: "Maayong pag-abot sa HiramBayan!",
   },
   english: {
-    eyebrow: "Bayanihan profile", edit: "Edit", close: "Close", addArea: "Add your area",
+    eyebrow: "Bayanihan profile", edit: "Edit", close: "Close", settings: "Settings", logout: "Log out", addArea: "Add your area",
     personalize: "Personalize your card", cardColor: "Card color", profileDetails: "Profile details",
     save: "Save changes", myListings: "My listings", noActive: "No active listings.", hideHistory: "Hide history",
     whoBorrowed: "Who borrowed my items", easySafe: "Easy & safe", createTitle: "Create your account",
@@ -71,6 +71,10 @@ export default function AccountScreen() {
   const { auth, login, register, logout, refreshMe, authFetch } = useAuth();
   const [lang, setLang] = useState<Lang>(() => readSavedLang());
   const t = COPY[lang];
+
+  useFocusEffect(useCallback(() => {
+    setLang(readSavedLang());
+  }, []));
   const top = useScrollToTop();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [name, setName] = useState("");
@@ -224,7 +228,7 @@ export default function AccountScreen() {
             <View style={styles.heroHeader}>
               <Text style={styles.eyebrow}>{t.eyebrow}</Text>
               <HoverPressable onPress={() => { setEditing((v) => !v); setArea(auth.user.area || ""); setBio(auth.user.bio || ""); setEditName(auth.user.name || ""); }} style={styles.editTopBtn}>
-                <Text style={styles.editTopBtnText}>{editing ? "Close" : "Edit"}</Text>
+                <Text style={styles.editTopBtnText}>{editing ? t.close : t.edit}</Text>
               </HoverPressable>
             </View>
             <View style={styles.profileTop}>
@@ -363,7 +367,7 @@ export default function AccountScreen() {
             <Text style={styles.sectionTitle}>Account</Text>
             <Text style={styles.muted}>Signed in with your alias and password.</Text>
             <View style={styles.actionRow}>
-              <Link href="/settings" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Settings</Text></HoverPressable></Link>
+              <Link href="/settings" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>{t.settings}</Text></HoverPressable></Link>
               {auth.user.role === "ADMIN" ? (
                 <>
                   <Link href="/admin-reports" asChild><HoverPressable style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Review reports</Text></HoverPressable></Link>
@@ -371,7 +375,7 @@ export default function AccountScreen() {
                 </>
               ) : null}
               <Pressable onPress={logout} style={(state: any) => [styles.secondaryBtn, styles.logoutBtn, { marginLeft: "auto" }, state?.hovered ? styles.logoutBtnHover : null, state?.pressed ? { opacity: 0.85 } : null]}>
-                {({ hovered }: any) => <Text style={[styles.secondaryBtnText, hovered ? styles.logoutBtnTextHover : null]}>Log out</Text>}
+                {({ hovered }: any) => <Text style={[styles.secondaryBtnText, hovered ? styles.logoutBtnTextHover : null]}>{t.logout}</Text>}
               </Pressable>
             </View>
           </View>
