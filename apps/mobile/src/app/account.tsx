@@ -93,6 +93,7 @@ export default function AccountScreen() {
   const [showDelete, setShowDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [showRecover, setShowRecover] = useState(false);
+  const [recoverName, setRecoverName] = useState("");
   const [recoverCode, setRecoverCode] = useState("");
   const [recoverNewPassword, setRecoverNewPassword] = useState("");
   const [recoverMsg, setRecoverMsg] = useState<string | null>(null);
@@ -129,13 +130,14 @@ export default function AccountScreen() {
       const res = await fetch(`${API_BASE_URL}/auth/recover`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), recoveryCode: recoverCode.trim(), newPassword: recoverNewPassword }),
+        body: JSON.stringify({ name: recoverName.trim(), recoveryCode: recoverCode.trim(), newPassword: recoverNewPassword }),
       });
       const data = (await res.json().catch(() => ({}))) as { recoveryCode?: string; error?: { message?: string } };
       if (!res.ok) throw new Error(data.error?.message ?? "Recovery failed.");
       setRecoverMsg(data.recoveryCode ? `Password updated. New recovery code (save it): ${data.recoveryCode}` : "Password updated.");
       setShowRecover(false);
       setPassword("");
+      setRecoverName("");
       setRecoverCode("");
       setRecoverNewPassword("");
     } catch (e) {
@@ -471,12 +473,13 @@ export default function AccountScreen() {
                 <Text style={styles.recoverTitle}>Forgot password?</Text>
                 <Text style={styles.recoverSub}>Use your recovery code to set a new password.</Text>
               </View>
-              <HoverPressable style={styles.recoverBtn} onPress={() => setShowRecover((v) => !v)}>
+              <HoverPressable style={styles.recoverBtn} onPress={() => { if (!showRecover && !recoverName) setRecoverName(name); setShowRecover((v) => !v); }}>
                 <Text style={styles.recoverBtnText}>{showRecover ? "Hide recovery form" : "Use recovery code"}</Text>
               </HoverPressable>
               {showRecover ? (
                 <View style={styles.recoverForm}>
                   <Text style={styles.muted}>Enter your alias, recovery code, and a new password.</Text>
+                  <TextInput style={styles.input} value={recoverName} onChangeText={setRecoverName} placeholder="Alias / Nickname" autoCapitalize="none" />
                   <TextInput style={styles.input} value={recoverCode} onChangeText={setRecoverCode} placeholder="Recovery code" autoCapitalize="characters" />
                   <TextInput style={styles.input} value={recoverNewPassword} onChangeText={setRecoverNewPassword} placeholder="New password (8+ characters)" secureTextEntry />
                   <HoverPressable style={styles.button} onPress={() => void recoverAccount()} disabled={busy}><Text style={styles.buttonText}>{busy ? "Please wait..." : "Reset password"}</Text></HoverPressable>
