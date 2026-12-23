@@ -88,6 +88,14 @@ export default function AccountScreen() {
   const [cardColor, setCardColor] = useState(CARD_COLORS[0].key);
   const [customFrom, setCustomFrom] = useState("#1E5B3F");
   const [customTo, setCustomTo] = useState("#C78A2A");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [showRecover, setShowRecover] = useState(false);
+  const [recoverCode, setRecoverCode] = useState("");
+  const [recoverNewPassword, setRecoverNewPassword] = useState("");
+  const [recoverMsg, setRecoverMsg] = useState<string | null>(null);
 
   async function loadMine() {
     if (!auth) return;
@@ -114,6 +122,49 @@ export default function AccountScreen() {
     })();
   }, [auth?.user?.id]);
 
+  async function recoverAccount() {
+    setRecoverMsg(null);
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/recover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), recoveryCode: recoverCode.trim(), newPassword: recoverNewPassword }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { recoveryCode?: string; error?: { message?: string } };
+      if (!res.ok) throw new Error(data.error?.message ?? "Recovery failed.");
+      setRecoverMsg(data.recoveryCode ? `Password updated. New recovery code (save it): ${data.recoveryCode}` : "Password updated.");
+      setShowRecover(false);
+      setPassword("");
+      setRecoverCode("");
+      setRecoverNewPassword("");
+    } catch (e) {
+      setRecoverMsg(e instanceof Error ? e.message : "Recovery failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteAccount() {
+    if (!auth) return;
+    if (!deletePassword) { Alert.alert("Password required", "Enter your password to delete your account."); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await authFetch("/auth/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: deletePassword }) });
+      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok) throw new Error(data.error?.message ?? "Could not delete account.");
+      setShowDelete(false);
+      setDeletePassword("");
+      logout();
+      Alert.alert("Account deleted", "Your account was anonymized and you were signed out.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeTool(id: string) {
     setBusy(true);
     try {
@@ -128,8 +179,13 @@ export default function AccountScreen() {
     setBusy(true);
     try {
       if (mode === "register") {
-        await register({ name, password, area: area.trim() || undefined });
-        Alert.alert("Account created", "Welcome to HiramBayan!");
+        if (!termsAccepted) {
+          setError("Please accept the Terms and Privacy Policy to continue.");
+          return;
+        }
+        const code = await register({ name, password, area: area.trim() || undefined, termsAccepted: true });
+        if (code) setRecoveryCode(code);
+        Alert.alert("Account created", code ? `Welcome to HiramBayan! Save your recovery code: ${code}` : "Welcome to HiramBayan!");
       } else {
         await login(name, password);
       }
@@ -338,6 +394,17 @@ export default function AccountScreen() {
                 {({ hovered }: any) => <Text style={[styles.secondaryBtnText, hovered ? styles.logoutBtnTextHover : null]}>Log out</Text>}
               </Pressable>
             </View>
+            <View style={{ marginTop: 12, gap: 8 }}>
+              <HoverPressable style={styles.dangerBtn} onPress={() => setShowDelete((v) => !v)}><Text style={styles.dangerBtnText}>{showDelete ? "Cancel delete" : "Delete account"}</Text></HoverPressable>
+              {showDelete ? (
+                <View style={styles.deleteBox}>
+                  <Text style={styles.deleteTitle}>Confirm account deletion</Text>
+                  <Text style={styles.muted}>This will anonymize your account and sign you out. Enter your password to confirm.</Text>
+                  <TextInput style={styles.input} value={deletePassword} onChangeText={setDeletePassword} placeholder="Password" secureTextEntry />
+                  <HoverPressable style={styles.dangerBtnSolid} onPress={() => void deleteAccount()} disabled={busy}><Text style={styles.dangerBtnSolidText}>{busy ? "Please wait..." : "Delete my account"}</Text></HoverPressable>
+                </View>
+              ) : null}
+            </View>
           </View>
         </ScrollView>
         <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
@@ -378,10 +445,41 @@ export default function AccountScreen() {
             </>
           )}
 
+          {mode === "register" ? (
+            <HoverPressable style={styles.termsRow} onPress={() => setTermsAccepted((v) => !v)}>
+              <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}><Text style={styles.checkboxMark}>{termsAccepted ? "✓" : ""}</Text></View>
+              <Text style={styles.termsText}>I agree to the <Link href="/terms" asChild><Text style={styles.termsLink}>Terms</Text></Link> and <Link href="/privacy" asChild><Text style={styles.termsLink}>Privacy Policy</Text></Link>. I understand HiramBayan is a community tool-sharing platform and I am responsible for my own transactions.</Text>
+            </HoverPressable>
+          ) : null}
+
+          {recoveryCode ? (
+            <View style={styles.recoveryBox}>
+              <Text style={styles.recoveryTitle}>Save your recovery code</Text>
+              <Text style={styles.recoveryCode}>{recoveryCode}</Text>
+              <Text style={styles.recoveryHint}>Keep this private. You’ll need it if you forget your password.</Text>
+            </View>
+          ) : null}
+
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <HoverPressable style={[styles.button, busy && styles.buttonDisabled]} onPress={() => void submit()} disabled={busy}>
             <Text style={styles.buttonText}>{busy ? "Please wait..." : mode === "register" ? "Create account" : "Log in"}</Text>
           </HoverPressable>
+
+          {mode === "login" ? (
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <HoverPressable onPress={() => setShowRecover((v) => !v)}><Text style={styles.termsLink}>{showRecover ? "Hide recovery" : "Forgot password? Use recovery code"}</Text></HoverPressable>
+              {showRecover ? (
+                <View style={styles.deleteBox}>
+                  <Text style={styles.deleteTitle}>Reset password</Text>
+                  <Text style={styles.muted}>Enter your alias, recovery code, and a new password.</Text>
+                  <TextInput style={styles.input} value={recoverCode} onChangeText={setRecoverCode} placeholder="Recovery code" autoCapitalize="characters" />
+                  <TextInput style={styles.input} value={recoverNewPassword} onChangeText={setRecoverNewPassword} placeholder="New password (8+ characters)" secureTextEntry />
+                  <HoverPressable style={styles.button} onPress={() => void recoverAccount()} disabled={busy}><Text style={styles.buttonText}>{busy ? "Please wait..." : "Reset password"}</Text></HoverPressable>
+                </View>
+              ) : null}
+              {recoverMsg ? <Text style={styles.muted}>{recoverMsg}</Text> : null}
+            </View>
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -450,6 +548,22 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 72, textAlignVertical: "top" },
   hint: { fontSize: 12, color: "#7A6A5A" },
   error: { color: "#B33A2B", fontSize: 13 },
+  termsRow: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginTop: 8 },
+  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: "#1E5B3F", alignItems: "center", justifyContent: "center", backgroundColor: "#FFFDF7" },
+  checkboxChecked: { backgroundColor: "#1E5B3F" },
+  checkboxMark: { color: "#FFFDF7", fontWeight: "900", fontSize: 12 },
+  termsText: { flex: 1, fontSize: 12, color: "#5A4A3A", lineHeight: 18 },
+  termsLink: { color: "#1E5B3F", fontWeight: "800", textDecorationLine: "underline" },
+  recoveryBox: { backgroundColor: "#FFF1D6", borderRadius: 12, padding: 12, gap: 6, borderWidth: 1, borderColor: "#F0D9A8" },
+  recoveryTitle: { fontSize: 13, fontWeight: "800", color: "#6A4A1E" },
+  recoveryCode: { fontSize: 20, fontWeight: "900", color: "#2D241C", letterSpacing: 2 },
+  recoveryHint: { fontSize: 12, color: "#6A5A45", lineHeight: 18 },
+  dangerBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7C9C9", backgroundColor: "#FFF7F7", alignSelf: "flex-start" },
+  dangerBtnText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
+  dangerBtnSolid: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#D9534F", alignItems: "center" },
+  dangerBtnSolidText: { color: "#FFF9EF", fontWeight: "800" },
+  deleteBox: { backgroundColor: "#FFF7F7", borderWidth: 1, borderColor: "#F0D4D4", borderRadius: 12, padding: 12, gap: 8 },
+  deleteTitle: { fontSize: 14, fontWeight: "800", color: "#8B2E2E" },
   muted: { fontSize: 14, color: "#5A4A3A", lineHeight: 20 },
   linkText: { color: "#1E5B3F", fontWeight: "800" },
   button: { backgroundColor: "#E7B24A", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 4 },

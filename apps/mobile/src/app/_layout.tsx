@@ -65,6 +65,8 @@ export default function RootLayout() {
         <Stack.Screen name="my-bookings" options={{ title: "My Bookings", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="admin-reports" options={{ title: "Reports (Admin)", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="admin-users" options={{ title: "Users (Admin)", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="terms" options={{ title: "Terms of Use", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="privacy" options={{ title: "Privacy Policy", headerLeft: () => <BackHome /> }} />
       </Stack>
     </AuthProvider>
   );

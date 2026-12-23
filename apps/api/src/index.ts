@@ -16,10 +16,20 @@ const app = express();
 
 app.use(cors({ origin: env.CORS_ORIGIN }));
 app.use(express.json({ limit: "8mb" }));
+app.use((req, res, next) => {
+  const id = (req.headers["x-request-id"] as string) || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  res.setHeader("x-request-id", id);
+  const start = Date.now();
+  res.on("finish", () => {
+    const ms = Date.now() - start;
+    console.log(JSON.stringify({ level: "info", msg: "request", id, method: req.method, path: req.path, status: res.statusCode, ms }));
+  });
+  next();
+});
 app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "hirambayan-api" });
+  res.json({ ok: true, service: "hirambayan-api", env: env.NODE_ENV, time: new Date().toISOString() });
 });
 
 app.use("/auth", authRouter);

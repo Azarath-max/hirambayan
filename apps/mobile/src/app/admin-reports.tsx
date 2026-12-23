@@ -4,7 +4,7 @@ import { useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 
-type Report = { id: string; reason: string; details?: string | null; status: string; createdAt: string; bookingId?: string | null; targetUserId?: string | null; reporter?: { name: string } | null; tool?: { title: string } | null };
+type Report = { id: string; reason: string; details?: string | null; evidenceUrl?: string | null; adminNote?: string | null; status: string; createdAt: string; bookingId?: string | null; targetUserId?: string | null; reporter?: { name: string } | null; tool?: { title: string } | null };
 
 export default function AdminReportsScreen() {
   const { auth, authFetch } = useAuth();
@@ -48,6 +48,8 @@ export default function AdminReportsScreen() {
               <Text style={styles.itemTitle}>{r.reason} · {r.status}</Text>
               <Text style={styles.muted}>Tool: {r.tool?.title ?? "—"} · Reporter: {r.reporter?.name ?? "—"}</Text>
               {r.details ? <Text style={styles.body}>{r.details}</Text> : null}
+              {r.evidenceUrl ? <Text style={styles.muted}>Evidence: {r.evidenceUrl}</Text> : null}
+              {r.adminNote ? <Text style={styles.muted}>Admin note: {r.adminNote}</Text> : null}
               <Text style={styles.muted}>{new Date(r.createdAt).toLocaleString()}</Text>
               <View style={styles.actions}>
                 {(["REVIEWED", "RESOLVED", "DISMISSED"] as const).map((s) => (

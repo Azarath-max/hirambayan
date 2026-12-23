@@ -2,8 +2,11 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { simpleRateLimit } from "../middleware/rateLimit.js";
 
 export const reportsRouter = Router();
+
+reportsRouter.use(simpleRateLimit({ windowMs: 10 * 60 * 1000, max: 40, keyPrefix: "reports" }));
 
 const ALLOWED_REASONS = [
   "ITEM_RETURNED_BROKEN",
@@ -17,6 +20,7 @@ const createReportSchema = z.object({
   bookingId: z.string().min(1),
   reason: z.enum(ALLOWED_REASONS),
   details: z.string().max(1000).optional(),
+  evidenceUrl: z.string().max(2_000_000).optional().nullable(),
 });
 
 reportsRouter.post("/", requireAuth, async (req, res) => {
@@ -61,6 +65,7 @@ reportsRouter.post("/", requireAuth, async (req, res) => {
       reporterId: req.auth!.userId,
       reason,
       details: details?.trim() || undefined,
+      evidenceUrl: parsed.data.evidenceUrl || undefined,
     },
   });
   return res.status(201).json({ report });
@@ -90,6 +95,7 @@ reportsRouter.patch("/:id/status", requireAuth, async (req, res) => {
   if (me?.role !== "ADMIN") return res.status(403).json({ error: { code: "FORBIDDEN", message: "Admin only" } });
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const status = typeof req.body?.status === "string" ? req.body.status : "";
+  const adminNote = typeof req.body?.adminNote === "string" ? req.body.adminNote.slice(0, 1000) : undefined;
   const allowed = ["OPEN", "REVIEWED", "DISMISSED", "RESOLVED"];
   if (!allowed.includes(status)) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid status" } });
 
@@ -97,7 +103,7 @@ reportsRouter.patch("/:id/status", requireAuth, async (req, res) => {
   if (!existing) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Report not found" } });
 
   const result = await prisma.$transaction(async (tx) => {
-    const report = await tx.report.update({ where: { id }, data: { status } });
+    const report = await tx.report.update({ where: { id }, data: { status, adminNote, resolvedAt: status === "RESOLVED" || status === "DISMISSED" ? new Date() : undefined } });
 
     // When proven right (RESOLVED), deduct trust once from the reported target.
     if (status === "RESOLVED" && existing.status !== "RESOLVED" && existing.targetUserId) {

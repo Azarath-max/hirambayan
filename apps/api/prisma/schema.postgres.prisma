@@ -8,17 +8,22 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String?   @unique
-  name         String    @unique
-  passwordHash String
-  area         String?
-  bio          String?
-  avatarUrl    String?
-  role         String    @default("USER") // USER | ADMIN
-  trustScore   Int       @default(100) // deducted when booking rules are violated
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  email            String?   @unique
+  name             String    @unique
+  passwordHash     String
+  area             String?
+  bio              String?
+  avatarUrl        String?
+  role             String    @default("USER") // USER | ADMIN
+  trustScore       Int       @default(100) // deducted when booking rules are violated
+  termsAcceptedAt  DateTime?
+  termsVersion     String?
+  recoveryCodeHash String?
+  expoPushToken    String?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   tools            Tool[]    @relation("ToolOwner")
   bookings         Booking[] @relation("BookingBorrower")
@@ -125,8 +130,11 @@ model Report {
   targetUserId String?
   reason       String
   details      String?
+  evidenceUrl  String?
+  adminNote    String?
   status       String   @default("OPEN") // OPEN | REVIEWED | DISMISSED | RESOLVED
   createdAt    DateTime @default(now())
+  resolvedAt   DateTime?
 
   reporter User  @relation("ReportReporter", fields: [reporterId], references: [id])
   tool     Tool? @relation(fields: [toolId], references: [id])

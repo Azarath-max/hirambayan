@@ -24,7 +24,7 @@ type AuthContextValue = {
   auth: AuthState;
   ready: boolean;
   login: (name: string, password: string) => Promise<void>;
-  register: (input: { name: string; password: string; area?: string }) => Promise<void>;
+  register: (input: { name: string; password: string; area?: string; termsAccepted?: boolean }) => Promise<string | undefined>;
   logout: () => void;
   refreshMe: () => Promise<void>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
@@ -95,15 +95,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAndStore({ token: data.token, user: data.user });
   }
 
-  async function register(input: { name: string; password: string; area?: string }) {
+  async function register(input: { name: string; password: string; area?: string; termsAccepted?: boolean }) {
     const res = await safeFetch(`${API_BASE_URL}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
     if (!res.ok) throw new Error(await readError(res));
-    const data = (await res.json()) as { token: string; user: AuthUser };
+    const data = (await res.json()) as { token: string; user: AuthUser; recoveryCode?: string };
     setAndStore({ token: data.token, user: data.user });
+    return data.recoveryCode;
   }
 
   function logout() { setAndStore(null); }
