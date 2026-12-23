@@ -466,11 +466,16 @@ export default function AccountScreen() {
           </HoverPressable>
 
           {mode === "login" ? (
-            <View style={{ gap: 8, marginTop: 8 }}>
-              <HoverPressable onPress={() => setShowRecover((v) => !v)}><Text style={styles.termsLink}>{showRecover ? "Hide recovery" : "Forgot password? Use recovery code"}</Text></HoverPressable>
+            <View style={styles.recoverFrame}>
+              <View style={{ gap: 2 }}>
+                <Text style={styles.recoverTitle}>Forgot password?</Text>
+                <Text style={styles.recoverSub}>Use your recovery code to set a new password.</Text>
+              </View>
+              <HoverPressable style={styles.recoverBtn} onPress={() => setShowRecover((v) => !v)}>
+                <Text style={styles.recoverBtnText}>{showRecover ? "Hide recovery form" : "Use recovery code"}</Text>
+              </HoverPressable>
               {showRecover ? (
-                <View style={styles.deleteBox}>
-                  <Text style={styles.deleteTitle}>Reset password</Text>
+                <View style={styles.recoverForm}>
                   <Text style={styles.muted}>Enter your alias, recovery code, and a new password.</Text>
                   <TextInput style={styles.input} value={recoverCode} onChangeText={setRecoverCode} placeholder="Recovery code" autoCapitalize="characters" />
                   <TextInput style={styles.input} value={recoverNewPassword} onChangeText={setRecoverNewPassword} placeholder="New password (8+ characters)" secureTextEntry />
@@ -558,6 +563,12 @@ const styles = StyleSheet.create({
   recoveryTitle: { fontSize: 13, fontWeight: "800", color: "#6A4A1E" },
   recoveryCode: { fontSize: 20, fontWeight: "900", color: "#2D241C", letterSpacing: 2 },
   recoveryHint: { fontSize: 12, color: "#6A5A45", lineHeight: 18 },
+  recoverFrame: { backgroundColor: "#FFFCF7", borderRadius: 12, borderWidth: 1, borderColor: "#E6D6B8", padding: 12, gap: 10, marginTop: 6 },
+  recoverTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
+  recoverSub: { fontSize: 12, color: "#6A5A45", lineHeight: 18 },
+  recoverBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#1E5B3F", backgroundColor: "#F3F8F4", alignItems: "center" },
+  recoverBtnText: { color: "#1E5B3F", fontWeight: "800", fontSize: 13 },
+  recoverForm: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#EFE2CC" },
   dangerBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7C9C9", backgroundColor: "#FFF7F7", alignSelf: "flex-start" },
   dangerBtnText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
   dangerBtnSolid: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#D9534F", alignItems: "center" },
