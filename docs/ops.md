@@ -10,27 +10,53 @@
 ## Image storage
 - Production uploads use Cloudinary when the `CLOUDINARY_*` env vars are set.
 - Local dev falls back to `apps/api/uploads/` (ephemeral/not for production).
+- Uploads validate decoded file magic bytes against the declared MIME type (JPEG/PNG/WebP/HEIC).
 - Old local URLs (`/uploads/...` or `http://localhost...`) should be re-uploaded after migration.
 
-## Database / backups
+## Database / migrations
+- Migrations live in `apps/api/prisma/migrations/` and are applied with:
+  `node scripts/deploy-migrations.mjs` (Render start command runs this before `npm run start`).
+- Fresh database: runs the baseline migration then later migrations.
+- Existing database previously created with `prisma db push` (no `_prisma_migrations` table): the script detects the existing schema, checks for aliases that differ only by letter case (aborts with a list if found so they can be renamed), marks `20261224000000_init` as applied once, then deploys later migrations.
+- Do not use `prisma db push` against production anymore.
 - Neon: keep automated backups / PITR enabled (plan-dependent). Before risky schema changes, create a restore point/branch.
-- Restore drill: restore Neon branch/snapshot, point `DATABASE_URL` to it, run `prisma db push --schema=prisma/schema.postgres.prisma` only if needed, verify login/listings/bookings.
-- Schema deploy (prod): `npx prisma db push --schema=prisma/schema.postgres.prisma`
+- Restore drill: restore Neon branch/snapshot, point `DATABASE_URL` to it, run `node scripts/deploy-migrations.mjs` if needed, verify login/listings/bookings.
+- Schema change workflow: edit `prisma/schema.prisma`, create a matching SQL migration folder, update `schema.postgres.prisma`, then run `npx prisma generate` and deploy.
 
 ## Monitoring / logs
-- API emits JSON request logs with `x-request-id`.
-- `/health` returns service/env/time for uptime checks.
+- API emits JSON request logs with `x-request-id`; `helmet` security headers are enabled.
+- `/health` checks the database (`SELECT 1`); returns `200` when healthy, `503` when the DB is unreachable. Render uses it as the health check path.
+- Graceful shutdown handles `SIGTERM`/`SIGINT` and disconnects Prisma.
 - Recommended: add Sentry DSN (API + Expo) and an uptime monitor against `/health`.
 
-## Abuse/rate limiting
-- Basic in-memory rate limits exist for auth/uploads/reports (per instance). For stronger protection use Upstash Redis or edge/WAF limits.
-- Add CAPTCHA only if spam appears.
+## Rate limiting / abuse
+- Fixed-window limits are stored in the `RateLimit` table so they are shared across API instances; expired rows are purged on a schedule.
+- If the DB is unavailable, the limiter falls back to per-instance in-memory buckets rather than failing open.
+- `trust proxy` is set to `1` for Render so client IPs are correct.
+- Add edge/WAF limits or CAPTCHA if abusive traffic appears.
+
+## Trust / anti-alt-account rules
+- New accounts start at trust score `60`; `LOW_TRUST_THRESHOLD = 70`.
+- Low-trust borrowers (`trustScore < 70`) may have only one active booking (`PENDING`, `APPROVED`, `PICKED_UP`, `OVERDUE`).
+- Trust scores are clamped to `0..100` on every change.
+- On-time return bonus (`+10`) is capped: once per borrower/owner pair and at most once per 7 days. `Booking.trustDelta` stores the applied delta.
+- Registration sends a random installation `deviceId` from the mobile app; the API stores only its SHA-256 hash in `User.deviceHash`.
+- Accounts sharing the same `deviceHash` cannot borrow from or review each other (`SAME_DEVICE`).
+- Admin user list shows linked-account counts (other active accounts on the same device) and deleted status.
+- Privacy Policy discloses the hashed device/installation identifier.
+- Password recovery codes are 16 uppercase hex chars; recovery rotates the code and bumps `tokenVersion`, revoking existing sessions.
 
 ## Push notifications
-- `POST /auth/push-token` stores an Expo push token per user.
-- `apps/api/src/push.ts` contains Expo push send helper. Wire it to booking/report status transitions as needed.
+- `POST /auth/push-token` stores an Expo push token per user; API push helper sends on booking/report status changes.
+- Mobile token registration (`expo-notifications` / `expo-device`) is not wired yet; requires adding those packages and a new native build.
+- `EXPO_ACCESS_TOKEN` can be set on the API if Expo push security is enabled.
 
 ## Safety / account
 - Registration requires Terms/Privacy acceptance and returns a one-time recovery code.
 - `/auth/recover` resets password with alias + recovery code and rotates the recovery code.
-- `/auth/me` DELETE anonymizes the account (password confirmation required).
+- `DELETE /auth/me` (password confirmation required) hides active listings, clears profile/device/recovery/push data, tombstones the alias, and increments `tokenVersion` so all sessions are revoked.
+- Deleted accounts are rejected by login and by auth middleware.
+
+## Admin / reports audit
+- Report status changes write a `ReportEvent` row (admin, from/to status, note, timestamp) for auditability.
+- Report evidence URLs must be `http(s)` or `/uploads/...` paths.

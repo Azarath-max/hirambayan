@@ -21,7 +21,7 @@ const COPY: Record<Lang, Copy> = {
     title: "Privacy Policy",
     updated: "Last updated: 2026-12-24",
     sections: [
-      { h: "What we collect", p: "Account alias, password hash, optional area/city, optional bio/avatar, listings, booking requests, agreements, reviews, and reports you submit." },
+      { h: "What we collect", p: "Account alias, password hash, optional area/city, optional bio/avatar, listings, booking requests, agreements, reviews, and reports you submit, plus a hashed device/installation identifier used for safety and anti-abuse checks." },
       { h: "How we use it", p: "To operate the app: show listings, connect borrowers/owners, record agreements, calculate trust score, and handle reports/safety issues." },
       { h: "What is visible to others", p: "Your alias, area (if provided), profile details you add, trust score, and listings are visible to other users. Do not post sensitive personal information." },
       { h: "Images", p: "Images you upload are stored by the configured storage provider and served by URL. Avoid uploading images containing sensitive personal data." },
@@ -35,7 +35,7 @@ const COPY: Record<Lang, Copy> = {
     title: "Privacy Policy",
     updated: "Last updated: 2026-12-24",
     sections: [
-      { h: "What we collect", p: "Account alias, password hash, optional na area/city, optional na bio/avatar, listings, booking requests, agreements, reviews, at mga reports na isinusubmit mo." },
+      { h: "What we collect", p: "Account alias, password hash, optional na area/city, optional na bio/avatar, listings, booking requests, agreements, reviews, at mga reports na isinusubmit mo, kasama ang hashed device/installation ID para sa safety at anti-abuse checks." },
       { h: "How we use it", p: "Para mapatakbo ang app: ipakita ang listings, i-connect ang borrowers/owners, i-record ang agreements, i-calculate ang trust score, at i-handle ang reports/safety issues." },
       { h: "What is visible to others", p: "Visible sa ibang users ang alias mo, area (kung binigay), profile details na in-add mo, trust score, at listings. Huwag mag-post ng sensitive personal info." },
       { h: "Images", p: "Ang mga images na ina-upload mo ay naka-store sa configured storage provider at served by URL. Iwasan ang pag-upload ng images na may sensitive personal data." },
@@ -49,7 +49,7 @@ const COPY: Record<Lang, Copy> = {
     title: "Patakaran sa Privacy",
     updated: "Huling na-update: 2026-12-24",
     sections: [
-      { h: "Ano ang kinokolekta namin", p: "Account alias, password hash, opsyonal na area/lungsod, opsyonal na bio/avatar, mga listing, booking requests, mga kasunduan, reviews, at mga report na isinusumite mo." },
+      { h: "Ano ang kinokolekta namin", p: "Account alias, password hash, opsyonal na area/lungsod, opsyonal na bio/avatar, mga listing, booking requests, mga kasunduan, reviews, at mga report na isinusumite mo, kasama ang naka-hash na device/installation ID para sa kaligtasan at anti-abuse na pagsusuri." },
       { h: "Paano namin ito ginagamit", p: "Upang patakbuhin ang app: ipakita ang mga listing, ikonekta ang mga borrower/owner, itala ang mga kasunduan, kalkulahin ang trust score, at pangasiwaan ang mga report/safety issue." },
       { h: "Ano ang nakikita ng iba", p: "Ang iyong alias, area (kung ibinigay), mga detalye ng profile na idinagdag mo, trust score, at mga listing ay nakikita ng ibang user. Huwag mag-post ng sensitibong personal na impormasyon." },
       { h: "Mga larawan", p: "Ang mga larawang ia-upload mo ay iniimbak ng naka-configure na storage provider at ipinapakita sa pamamagitan ng URL. Iwasang mag-upload ng larawang may sensitibong personal na data." },
@@ -63,7 +63,7 @@ const COPY: Record<Lang, Copy> = {
     title: "Polisiya sa Privacy",
     updated: "Kataposang update: 2026-12-24",
     sections: [
-      { h: "Unsa ang among kolektahon", p: "Account alias, password hash, opsyonal nga area/siyudad, opsyonal nga bio/avatar, mga listing, booking requests, mga kasabutan, reviews, ug mga report nga imong isumite." },
+      { h: "Unsa ang among kolektahon", p: "Account alias, password hash, opsyonal nga area/siyudad, opsyonal nga bio/avatar, mga listing, booking requests, mga kasabutan, reviews, ug mga report nga imong isumite, lakip ang naka-hash nga device/installation ID alang sa kaluwasan ug anti-abuse nga pagsusi." },
       { h: "Giunsa namo kini paggamit", p: "Aron mapadagan ang app: ipakita ang mga listing, ikonektar ang mga borrower/owner, irekord ang mga kasabutan, kuwentahon ang trust score, ug dumalahon ang mga report/safety isyu." },
       { h: "Unsa ang makita sa uban", p: "Ang imong alias, area (kung gihatag), mga detalye sa profile nga imong gidugang, trust score, ug mga listing makita sa ubang user. Ayaw pag-post og sensitibo nga personal nga impormasyon." },
       { h: "Mga hulagway", p: "Ang mga hulagway nga imong i-upload gisudlan sa naka-configure nga storage provider ug gipakita pinaagi sa URL. Likayi ang pag-upload og hulagway nga adunay sensitibo nga personal nga datos." },

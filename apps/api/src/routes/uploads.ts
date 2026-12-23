@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/auth.js";
 import { env } from "../env.js";
 import { simpleRateLimit } from "../middleware/rateLimit.js";
+import { detectImageMime } from "../files.js";
 
 export const uploadsRouter = Router();
 
@@ -75,6 +76,12 @@ uploadsRouter.post("/", requireAuth, async (req, res) => {
   // ~5 MB decoded cap
   if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
     return res.status(400).json({ error: { code: "IMAGE_TOO_LARGE", message: "Image must be 5MB or smaller" } });
+  }
+
+  const expectedMime = mime === "image/jpg" ? "image/jpeg" : mime;
+  const detectedMime = detectImageMime(buffer);
+  if (!detectedMime || detectedMime !== expectedMime) {
+    return res.status(400).json({ error: { code: "INVALID_IMAGE_CONTENT", message: "File content does not match a supported image type." } });
   }
 
   if (cloudinaryConfigured()) {

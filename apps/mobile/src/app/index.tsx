@@ -203,6 +203,7 @@ export default function HomeScreen() {
         <View style={styles.langPromptWrap}>
           <View style={styles.langPrompt}>
             <Text style={styles.brandMarkDark}>HiramBayan</Text>
+            <Text style={styles.brandTaglineDark}>Hiraman ng Bayan</Text>
             <Text style={styles.langPromptTitle}>Choose your language</Text>
             <Text style={styles.muted}>You can change this anytime in Settings.</Text>
             <View style={{ gap: 10, marginTop: 8 }}>
@@ -277,6 +278,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.eyebrow}>{t.eyebrow}</Text>
               <Text style={styles.title}>HiramBayan</Text>
+              <Text style={styles.brandTagline}>Hiraman ng Bayan</Text>
             </View>
             <KapeWelcome />
           </View>
@@ -381,6 +383,8 @@ const styles = StyleSheet.create({
   bayanStripSeg: { flex: 1, height: 6, borderRadius: 999 },
   heroTopRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
   eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase", color: "#F9D77E" },
+  brandTagline: { color: "#F3D27A", fontSize: 14, fontWeight: "800", letterSpacing: 0.4 },
+  brandTaglineDark: { color: "#1E5B3F", fontSize: 13, fontWeight: "800", letterSpacing: 0.4 },
   title: { fontSize: 40, lineHeight: 44, fontWeight: "900", color: "#FFFDF7", flexShrink: 1 },
   kapeWrap: { width: 54, alignItems: "center", paddingTop: 4, flexShrink: 0 },
   kapeSteamRow: { flexDirection: "row", gap: 4, height: 18, alignItems: "flex-end", marginBottom: 2 },

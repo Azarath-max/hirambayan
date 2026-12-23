@@ -1,5 +1,7 @@
+import "express-async-errors";
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import path from "path";
 import fs from "fs";
 import { env } from "./env.js";
@@ -11,9 +13,19 @@ import { uploadsRouter } from "./routes/uploads.js";
 import { reviewsRouter } from "./routes/reviews.js";
 import { reportsRouter } from "./routes/reports.js";
 import { adminRouter } from "./routes/admin.js";
+import { purgeExpiredRateLimits } from "./middleware/rateLimit.js";
 
 const app = express();
 
+// Single reverse proxy (Render) in front of the app; needed for real client IPs in rate limits.
+app.set("trust proxy", 1);
+app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
+if (env.CORS_ORIGIN === "*" && env.NODE_ENV === "production") {
+  console.warn("CORS_ORIGIN is '*' in production. Set it to your exact web origins.");
+}
+if (env.NODE_ENV === "production" && !(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET)) {
+  console.warn("Cloudinary env vars are not fully configured; production uploads will fail with 503.");
+}
 app.use(cors({ origin: env.CORS_ORIGIN }));
 app.use(express.json({ limit: "8mb" }));
 app.use((req, res, next) => {
@@ -28,8 +40,13 @@ app.use((req, res, next) => {
 });
 app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 
-app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "hirambayan-api", env: env.NODE_ENV, time: new Date().toISOString() });
+app.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ ok: true, service: "hirambayan-api", env: env.NODE_ENV, db: "ok", time: new Date().toISOString() });
+  } catch {
+    res.status(503).json({ ok: false, service: "hirambayan-api", env: env.NODE_ENV, db: "unreachable", time: new Date().toISOString() });
+  }
 });
 
 app.use("/auth", authRouter);
@@ -55,14 +72,32 @@ if (fs.existsSync(webDist)) {
 // Central error fallback (keeps responses consistent for unexpected errors)
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
+  if (res.headersSent) return;
   res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Unexpected server error" } });
 });
 
+let server: ReturnType<typeof app.listen> | null = null;
+
 async function main() {
   await prisma.$connect();
-  app.listen(env.PORT, () => {
+  server = app.listen(env.PORT, () => {
     console.log(`API listening on http://localhost:${env.PORT}`);
   });
+  const cleanup = setInterval(() => {
+    void purgeExpiredRateLimits();
+  }, 10 * 60 * 1000);
+  cleanup.unref();
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}, shutting down...`);
+    clearInterval(cleanup);
+    server?.close(() => {
+      prisma.$disconnect().finally(() => process.exit(0));
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 main().catch((err) => {

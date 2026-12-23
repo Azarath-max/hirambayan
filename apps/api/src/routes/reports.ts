@@ -3,6 +3,9 @@ import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { simpleRateLimit } from "../middleware/rateLimit.js";
+import { isAllowedMediaUrl } from "../files.js";
+import { clampTrust } from "../trust.js";
+import { pushToUser } from "../push.js";
 
 export const reportsRouter = Router();
 
@@ -20,7 +23,13 @@ const createReportSchema = z.object({
   bookingId: z.string().min(1),
   reason: z.enum(ALLOWED_REASONS),
   details: z.string().max(1000).optional(),
-  evidenceUrl: z.string().max(2_000_000).optional().nullable(),
+  evidenceUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .refine((v) => v === "" || isAllowedMediaUrl(v), "Evidence must be an uploaded image URL")
+    .optional()
+    .nullable(),
 });
 
 reportsRouter.post("/", requireAuth, async (req, res) => {
@@ -83,6 +92,7 @@ reportsRouter.get("/", requireAuth, async (req, res) => {
     include: {
       reporter: { select: { id: true, name: true } },
       tool: { select: { id: true, title: true, ownerId: true } },
+      events: { orderBy: { createdAt: "desc" }, take: 20 },
     },
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -103,18 +113,39 @@ reportsRouter.patch("/:id/status", requireAuth, async (req, res) => {
   if (!existing) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Report not found" } });
 
   const result = await prisma.$transaction(async (tx) => {
-    const report = await tx.report.update({ where: { id }, data: { status, adminNote, resolvedAt: status === "RESOLVED" || status === "DISMISSED" ? new Date() : undefined } });
+    const report = await tx.report.update({
+      where: { id },
+      data: {
+        status,
+        adminNote,
+        resolvedAt: status === "RESOLVED" || status === "DISMISSED" ? new Date() : null,
+      },
+    });
+
+    await tx.reportEvent.create({
+      data: {
+        reportId: id,
+        adminId: req.auth!.userId,
+        fromStatus: existing.status,
+        toStatus: status,
+        note: adminNote ?? null,
+      },
+    });
 
     // When proven right (RESOLVED), deduct trust once from the reported target.
     if (status === "RESOLVED" && existing.status !== "RESOLVED" && existing.targetUserId) {
       const serious = ["NO_RETURN", "DAMAGED_ITEM", "ITEM_RETURNED_BROKEN", "MISUSE"];
       const penalty = serious.includes(existing.reason) ? 15 : 10;
-      await tx.user.update({ where: { id: existing.targetUserId }, data: { trustScore: { decrement: penalty } } });
+      const target = await tx.user.findUnique({ where: { id: existing.targetUserId }, select: { trustScore: true } });
+      if (target) {
+        await tx.user.update({ where: { id: existing.targetUserId }, data: { trustScore: clampTrust(target.trustScore, -penalty) } });
+      }
       return { report, trustPenalty: penalty };
     }
 
     return { report, trustPenalty: 0 };
   });
 
+  void pushToUser(existing.reporterId, "Report update", `Your report is now marked ${status}.`, { reportId: id }).catch(() => {});
   return res.json(result);
 });

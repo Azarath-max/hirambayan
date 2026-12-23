@@ -4,7 +4,8 @@ services:
     runtime: node
     rootDir: apps/api
     buildCommand: npm ci --include=dev && npx prisma generate --schema=prisma/schema.postgres.prisma && npm run build
-    startCommand: npx prisma db push --schema=prisma/schema.postgres.prisma && npm run start
+    startCommand: node scripts/deploy-migrations.mjs && npm run start
+    healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -14,3 +15,11 @@ services:
         sync: false
       - key: NODE_ENV
         value: production
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: hirambayan

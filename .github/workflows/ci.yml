@@ -11,15 +11,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: API install + typecheck + test
+      - name: API install + typecheck + test + build
         working-directory: apps/api
         run: |
           npm ci
           npx prisma generate
           npx tsc -p tsconfig.json --noEmit
           npm run test
-      - name: Mobile install + typecheck
+          npm run build
+      - name: Mobile install + typecheck + web build
         working-directory: apps/mobile
         run: |
           npm ci
           npx tsc --noEmit
+          npm run build:web

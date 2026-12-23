@@ -30,6 +30,14 @@ reviewsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: { code: "INVALID_TARGET", message: "Invalid review target" } });
   }
 
+  const [author, target] = await Promise.all([
+    prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { deviceHash: true } }),
+    prisma.user.findUnique({ where: { id: targetUserId }, select: { deviceHash: true } }),
+  ]);
+  if (author?.deviceHash && target?.deviceHash && author.deviceHash === target.deviceHash) {
+    return res.status(403).json({ error: { code: "SAME_DEVICE", message: "Reviews between accounts on the same device are not allowed." } });
+  }
+
   const review = await prisma.review.create({
     data: { bookingId, toolId: booking.toolId, targetUserId, authorId: req.auth!.userId, rating, comment },
   });

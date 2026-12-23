@@ -13,11 +13,14 @@ type AdminUser = {
   createdAt: string;
   avatarUrl?: string | null;
   _count?: { tools: number; bookings: number };
+  linkedAccounts?: number;
+  deletedAt?: string | null;
 };
 
 export default function AdminUsersScreen() {
   const { auth, authFetch } = useAuth();
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [total, setTotal] = useState(0);
   const [q, setQ] = useState("");
   const [appliedQ, setAppliedQ] = useState("");
   const [sort, setSort] = useState<"created_desc" | "created_asc">("created_desc");
@@ -33,13 +36,14 @@ export default function AdminUsersScreen() {
       if (query.trim()) params.set("q", query.trim());
       params.set("sort", sortOrder);
       const res = await authFetch(`/admin/users?${params.toString()}`);
-      const data = (await res.json()) as { users?: AdminUser[]; error?: { message?: string } };
+      const data = (await res.json()) as { users?: AdminUser[]; total?: number; error?: { message?: string } };
       if (!res.ok) {
         setError(data.error?.message ?? "Could not load users (admin only).");
         setUsers([]);
         return;
       }
       setUsers(data.users ?? []);
+      setTotal(data.total ?? data.users?.length ?? 0);
     } catch {
       setError("Network error. Check API and try again.");
     } finally {
@@ -83,7 +87,7 @@ export default function AdminUsersScreen() {
             </HoverPressable>
           </View>
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Text style={styles.muted}>{users.length} user{users.length === 1 ? "" : "s"}</Text>
+          <Text style={styles.muted}>Showing {users.length} of {total} user{total === 1 ? "" : "s"}</Text>
         </View>
 
         <View style={styles.card}>

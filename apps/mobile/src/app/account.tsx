@@ -396,17 +396,20 @@ export default function AccountScreen() {
                 {({ hovered }: any) => <Text style={[styles.secondaryBtnText, hovered ? styles.logoutBtnTextHover : null]}>Log out</Text>}
               </Pressable>
             </View>
-            <View style={{ marginTop: 12, gap: 8 }}>
-              <HoverPressable style={styles.dangerBtn} onPress={() => setShowDelete((v) => !v)}><Text style={styles.dangerBtnText}>{showDelete ? "Cancel delete" : "Delete account"}</Text></HoverPressable>
-              {showDelete ? (
-                <View style={styles.deleteBox}>
-                  <Text style={styles.deleteTitle}>Confirm account deletion</Text>
-                  <Text style={styles.muted}>This will anonymize your account and sign you out. Enter your password to confirm.</Text>
-                  <TextInput style={styles.input} value={deletePassword} onChangeText={setDeletePassword} placeholder="Password" secureTextEntry />
-                  <HoverPressable style={styles.dangerBtnSolid} onPress={() => void deleteAccount()} disabled={busy}><Text style={styles.dangerBtnSolidText}>{busy ? "Please wait..." : "Delete my account"}</Text></HoverPressable>
-                </View>
-              ) : null}
-            </View>
+          </View>
+
+          <View style={styles.dangerZone}>
+            <Text style={styles.dangerZoneTitle}>Danger zone</Text>
+            <Text style={styles.dangerZoneSub}>Deleting your account is permanent. It anonymizes your profile, hides your active listings, and signs you out.</Text>
+            <HoverPressable style={styles.dangerBtn} onPress={() => setShowDelete((v) => !v)}><Text style={styles.dangerBtnText}>{showDelete ? "Cancel delete" : "Delete account"}</Text></HoverPressable>
+            {showDelete ? (
+              <View style={styles.deleteBox}>
+                <Text style={styles.deleteTitle}>Confirm account deletion</Text>
+                <Text style={styles.muted}>Enter your password to confirm.</Text>
+                <TextInput style={styles.input} value={deletePassword} onChangeText={setDeletePassword} placeholder="Password" secureTextEntry />
+                <HoverPressable style={styles.dangerBtnSolid} onPress={() => void deleteAccount()} disabled={busy}><Text style={styles.dangerBtnSolidText}>{busy ? "Please wait..." : "Delete my account"}</Text></HoverPressable>
+              </View>
+            ) : null}
           </View>
         </ScrollView>
         <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
@@ -572,6 +575,9 @@ const styles = StyleSheet.create({
   recoverBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#1E5B3F", backgroundColor: "#F3F8F4", alignItems: "center" },
   recoverBtnText: { color: "#1E5B3F", fontWeight: "800", fontSize: 13 },
   recoverForm: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#EFE2CC" },
+  dangerZone: { backgroundColor: "#FFFCF7", borderRadius: 16, borderWidth: 1, borderColor: "#F0D4D4", padding: 14, gap: 8 },
+  dangerZoneTitle: { fontSize: 13, fontWeight: "800", color: "#8B2E2E", textTransform: "uppercase", letterSpacing: 0.6 },
+  dangerZoneSub: { fontSize: 12, color: "#6A5A45", lineHeight: 18 },
   dangerBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7C9C9", backgroundColor: "#FFF7F7", alignSelf: "flex-start" },
   dangerBtnText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
   dangerBtnSolid: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#D9534F", alignItems: "center" },

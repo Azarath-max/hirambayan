@@ -2,6 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { clampTrust, LOW_TRUST_THRESHOLD } from "../trust.js";
+import { pushToUser } from "../push.js";
+import { env } from "../env.js";
 
 export const bookingsRouter = Router();
 
@@ -106,7 +109,7 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid startDate" } });
   }
 
-  const tool = await prisma.tool.findUnique({ where: { id: toolId }, include: { owner: { select: { name: true } } } });
+  const tool = await prisma.tool.findUnique({ where: { id: toolId }, include: { owner: { select: { id: true, name: true, deviceHash: true } } } });
   if (!tool || !tool.isActive) {
     return res.status(404).json({ error: { code: "NOT_FOUND", message: "Tool not found" } });
   }
@@ -117,13 +120,17 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: { code: "INVALID_REQUEST", message: "You cannot borrow your own tool" } });
   }
 
-  const borrower = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { name: true, trustScore: true } });
+  const borrower = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { name: true, trustScore: true, deviceHash: true } });
   if (!borrower) {
     return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "User not found" } });
   }
 
+  // Accounts used on the same device cannot borrow from each other (blocks trust/review farming between alt accounts).
+  if (borrower.deviceHash && tool.owner.deviceHash && borrower.deviceHash === tool.owner.deviceHash) {
+    return res.status(403).json({ error: { code: "SAME_DEVICE", message: "You cannot borrow an item listed by an account on the same device." } });
+  }
+
   // Low-trust borrowers may only have one active borrow at a time.
-  const LOW_TRUST_THRESHOLD = 70;
   const ACTIVE_BOOKING_STATUSES = ["PENDING", "APPROVED", "PICKED_UP", "OVERDUE"];
   if (borrower.trustScore < LOW_TRUST_THRESHOLD) {
     const activeCount = await prisma.booking.count({
@@ -152,37 +159,45 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     language,
   });
 
-  // Block overlapping approved/picked up bookings for the same tool.
-  const conflict = await prisma.booking.findFirst({
-    where: {
-      toolId,
-      status: { in: ["APPROVED", "PICKED_UP"] },
-      startDate: { lt: returnDueAt },
-      returnDueAt: { gt: start },
-    },
-    select: { id: true },
+  // Serialize bookings per tool (Postgres advisory lock) so concurrent requests cannot double-book.
+  const isPostgres = env.DATABASE_URL.startsWith("postgres");
+  const booking = await prisma.$transaction(async (tx) => {
+    if (isPostgres) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${toolId}))`;
+    }
+    const conflict = await tx.booking.findFirst({
+      where: {
+        toolId,
+        status: { in: ["APPROVED", "PICKED_UP"] },
+        startDate: { lt: returnDueAt },
+        returnDueAt: { gt: start },
+      },
+      select: { id: true },
+    });
+    if (conflict) return null;
+    return tx.booking.create({
+      data: {
+        toolId,
+        borrowerId: req.auth!.userId,
+        startDate: start,
+        returnDueAt,
+        borrowDays,
+        intendedUse,
+        note,
+        agreementAccepted,
+        agreementAcceptedAt: new Date(),
+        agreementVersion,
+        agreementSnapshot,
+      },
+      include: { tool: { select: { id: true, title: true, ownerId: true } } },
+    });
   });
-  if (conflict) {
+
+  if (!booking) {
     return res.status(409).json({ error: { code: "BOOKING_CONFLICT", message: "Tool is not available for the selected dates" } });
   }
 
-  const booking = await prisma.booking.create({
-    data: {
-      toolId,
-      borrowerId: req.auth!.userId,
-      startDate: start,
-      returnDueAt,
-      borrowDays,
-      intendedUse,
-      note,
-      agreementAccepted,
-      agreementAcceptedAt: new Date(),
-      agreementVersion,
-      agreementSnapshot,
-    },
-    include: { tool: { select: { id: true, title: true, ownerId: true } } },
-  });
-
+  void pushToUser(tool.owner.id, "New borrow request", `${borrower.name} requested to borrow ${tool.title}.`, { bookingId: booking.id }).catch(() => {});
   return res.status(201).json({ booking, agreement: { version: agreementVersion, accepted: true, snapshot: agreementSnapshot } });
 });
 
@@ -239,8 +254,40 @@ bookingsRouter.patch("/:id/status", requireAuth, async (req, res) => {
     return res.status(403).json({ error: { code: "FORBIDDEN", message: "Status change not allowed" } });
   }
 
-  const updated = await prisma.booking.update({ where: { id: bookingId }, data: { status: next } });
-  return res.json({ booking: updated });
+  const isPostgres = env.DATABASE_URL.startsWith("postgres");
+  const result = await prisma.$transaction(async (tx) => {
+    if (isPostgres) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${booking.toolId}))`;
+    }
+    if (next === "APPROVED") {
+      const conflict = await tx.booking.findFirst({
+        where: {
+          toolId: booking.toolId,
+          id: { not: bookingId },
+          status: { in: ["APPROVED", "PICKED_UP"] },
+          startDate: { lt: booking.returnDueAt },
+          returnDueAt: { gt: booking.startDate },
+        },
+        select: { id: true },
+      });
+      if (conflict) return null;
+    }
+    return tx.booking.update({ where: { id: bookingId }, data: { status: next } });
+  });
+  if (!result) {
+    return res.status(409).json({ error: { code: "BOOKING_CONFLICT", message: "Another booking for this tool already overlaps these dates." } });
+  }
+
+  const toolTitle = booking.tool.title;
+  if (next === "APPROVED") {
+    void pushToUser(booking.borrowerId, "Borrow request approved", `Your request for ${toolTitle} was approved.`, { bookingId }).catch(() => {});
+  } else if (next === "DECLINED") {
+    void pushToUser(booking.borrowerId, "Borrow request declined", `Your request for ${toolTitle} was declined.`, { bookingId }).catch(() => {});
+  } else if (next === "CANCELLED") {
+    const notify = booking.borrowerId === req.auth!.userId ? booking.tool.ownerId : booking.borrowerId;
+    void pushToUser(notify, "Booking cancelled", `A booking for ${toolTitle} was cancelled.`, { bookingId }).catch(() => {});
+  }
+  return res.json({ booking: result });
 });
 
 bookingsRouter.get("/:id/agreement", requireAuth, async (req, res) => {
@@ -284,7 +331,7 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
   if (booking.tool.ownerId !== req.auth!.userId) {
     return res.status(403).json({ error: { code: "FORBIDDEN", message: "Only the tool owner can confirm return" } });
   }
-  if (!["APPROVED", "PICKED_UP", "OVERDUE"].includes(booking.status)) {
+  if (!["PICKED_UP", "OVERDUE"].includes(booking.status)) {
     return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Booking cannot be marked returned in its current status" } });
   }
 
@@ -297,6 +344,37 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
   const trustPenalty = isLate ? Math.min(50, Math.max(5, lateDays * 5)) : 0;
 
   const result = await prisma.$transaction(async (tx) => {
+    const borrowerBefore = await tx.user.findUnique({ where: { id: booking.borrowerId }, select: { trustScore: true } });
+    const beforeScore = borrowerBefore?.trustScore ?? 100;
+    let trustDelta = 0;
+
+    if (trustPenalty > 0) {
+      const nextScore = clampTrust(beforeScore, -trustPenalty);
+      trustDelta = nextScore - beforeScore;
+      await tx.user.update({ where: { id: booking.borrowerId }, data: { trustScore: nextScore } });
+    } else if (beforeScore < 100) {
+      // On-time return bonus is capped: once per borrower/owner pair and at most once per 7 days.
+      const priorPairBonus = await tx.booking.count({
+        where: {
+          id: { not: booking.id },
+          borrowerId: booking.borrowerId,
+          tool: { ownerId: booking.tool.ownerId },
+          status: "RETURNED",
+          trustDelta: { gt: 0 },
+        },
+      });
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const recentBonus = await tx.booking.aggregate({
+        where: { borrowerId: booking.borrowerId, trustDelta: { gt: 0 }, returnedAt: { gte: weekAgo } },
+        _sum: { trustDelta: true },
+      });
+      if (priorPairBonus === 0 && (recentBonus._sum.trustDelta ?? 0) < 10) {
+        const nextScore = clampTrust(beforeScore, 10);
+        trustDelta = nextScore - beforeScore;
+        await tx.user.update({ where: { id: booking.borrowerId }, data: { trustScore: nextScore } });
+      }
+    }
+
     const updatedBooking = await tx.booking.update({
       where: { id: booking.id },
       data: {
@@ -304,24 +382,9 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
         returnedAt,
         violationType: isLate ? "LATE_RETURN" : null,
         trustPenalty,
+        trustDelta,
       },
     });
-
-    if (trustPenalty > 0) {
-      await tx.user.update({
-        where: { id: booking.borrowerId },
-        data: { trustScore: { decrement: trustPenalty } },
-      });
-    } else {
-      // On-time return with no damage/missing report context: recover trust a bit (cap at 100).
-      const borrowerBefore = await tx.user.findUnique({ where: { id: booking.borrowerId }, select: { trustScore: true } });
-      if (borrowerBefore && borrowerBefore.trustScore < 100) {
-        await tx.user.update({
-          where: { id: booking.borrowerId },
-          data: { trustScore: Math.min(100, borrowerBefore.trustScore + 10) },
-        });
-      }
-    }
 
     const borrower = await tx.user.findUnique({
       where: { id: booking.borrowerId },

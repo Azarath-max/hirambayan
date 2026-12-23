@@ -1,11 +1,28 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Constants from "expo-constants";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ||
   "http://localhost:4000";
 const STORAGE_KEY = "hirambayan_auth";
+const DEVICE_KEY = "hirambayan_device_id";
+
+async function getDeviceId(): Promise<string> {
+  try {
+    const existing = await AsyncStorage.getItem(DEVICE_KEY);
+    if (existing) return existing;
+  } catch {}
+  let id = "";
+  try {
+    const c = (globalThis as any).crypto;
+    if (c?.randomUUID) id = c.randomUUID();
+  } catch {}
+  if (!id) id = `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+  try { await AsyncStorage.setItem(DEVICE_KEY, id); } catch {}
+  return id;
+}
 
 export type AuthUser = {
   id: string;
@@ -96,10 +113,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function register(input: { name: string; password: string; area?: string; termsAccepted?: boolean }) {
+    const deviceId = await getDeviceId();
     const res = await safeFetch(`${API_BASE_URL}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, deviceId }),
     });
     if (!res.ok) throw new Error(await readError(res));
     const data = (await res.json()) as { token: string; user: AuthUser; recoveryCode?: string };
@@ -118,6 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function refreshMe() {
     if (!auth?.token) return;
     const res = await authFetch("/auth/me");
+    if (res.status === 401) { setAndStore(null); return; }
     if (!res.ok) return;
     const data = (await res.json()) as { user: AuthUser };
     setAndStore({ token: auth.token, user: data.user });

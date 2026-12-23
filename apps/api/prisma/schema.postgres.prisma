@@ -11,16 +11,19 @@ model User {
   id               String    @id @default(cuid())
   email            String?   @unique
   name             String    @unique
+  nameLower        String    @unique
   passwordHash     String
   area             String?
   bio              String?
   avatarUrl        String?
   role             String    @default("USER") // USER | ADMIN
-  trustScore       Int       @default(100) // deducted when booking rules are violated
+  trustScore       Int       @default(60) // new accounts start below gold; raised by completed returns
   termsAcceptedAt  DateTime?
   termsVersion     String?
   recoveryCodeHash String?
   expoPushToken    String?
+  deviceHash       String?
+  tokenVersion     Int       @default(0)
   deletedAt        DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -32,6 +35,8 @@ model User {
   reviewsWritten   Review[]  @relation("ReviewAuthor")
   reviewsReceived  Review[]  @relation("ReviewTarget")
   reportsMade      Report[]  @relation("ReportReporter")
+
+  @@index([deviceHash])
 }
 
 model Tool {
@@ -72,6 +77,7 @@ model Booking {
   returnedAt             DateTime?
   violationType          String?   // e.g. LATE_RETURN | DAMAGE | MISUSE | NO_SHOW
   trustPenalty           Int       @default(0) // trust-score points deducted for violations
+  trustDelta             Int       @default(0) // signed trust change applied on return (negative penalty / positive bonus)
   agreementVersion       String    @default("v1")
   agreementAccepted      Boolean   @default(false)
   agreementAcceptedAt    DateTime?
@@ -138,8 +144,29 @@ model Report {
 
   reporter User  @relation("ReportReporter", fields: [reporterId], references: [id])
   tool     Tool? @relation(fields: [toolId], references: [id])
+  events   ReportEvent[]
 
   @@index([status])
   @@index([bookingId])
   @@index([targetUserId])
+}
+
+model ReportEvent {
+  id         String   @id @default(cuid())
+  reportId   String
+  adminId    String
+  fromStatus String?
+  toStatus   String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
 }
