@@ -72,8 +72,8 @@ export default function SettingsScreen() {
             <>
               <View style={styles.divider} />
               <Text style={styles.muted}>Deleting your account is permanent. It anonymizes your profile, hides your active listings, and signs you out.</Text>
-              <HoverPressable style={styles.dangerBtn} onPress={() => { setError(null); setShowDelete((v) => !v); }}>
-                <Text style={styles.dangerBtnText}>{showDelete ? "Cancel" : "Delete account"}</Text>
+              <HoverPressable style={[styles.dangerBtn, showDelete && styles.cancelBtn]} onPress={() => { setError(null); setShowDelete((v) => !v); }}>
+                <Text style={[styles.dangerBtnText, showDelete && styles.cancelBtnText]}>{showDelete ? "Cancel" : "Delete account"}</Text>
               </HoverPressable>
               {showDelete ? (
                 <View style={styles.deleteBox}>
@@ -106,8 +106,10 @@ const styles = StyleSheet.create({
   optionSample: { fontSize: 12, color: "#6A5A45" },
   optionLabelActive: { color: "#FFFDF7" },
   divider: { height: 1, backgroundColor: "#EFE2CC", marginVertical: 10 },
-  dangerBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7C9C9", backgroundColor: "#FFF7F7", alignSelf: "flex-start" },
-  dangerBtnText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
+  dangerBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#D9534F", backgroundColor: "#D9534F", alignSelf: "flex-start" },
+  dangerBtnText: { color: "#FFF9EF", fontWeight: "800", fontSize: 13 },
+  cancelBtn: { borderColor: "#E6D6B8", backgroundColor: "#FFFCF7" },
+  cancelBtnText: { color: "#6A5A45" },
   dangerBtnSolid: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#D9534F", alignItems: "center" },
   dangerBtnSolidText: { color: "#FFF9EF", fontWeight: "800" },
   deleteBox: { backgroundColor: "#FFF7F7", borderWidth: 1, borderColor: "#F0D4D4", borderRadius: 12, padding: 12, gap: 8 },
