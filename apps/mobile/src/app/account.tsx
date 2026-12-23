@@ -90,8 +90,6 @@ export default function AccountScreen() {
   const [customTo, setCustomTo] = useState("#C78A2A");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
-  const [showDelete, setShowDelete] = useState(false);
-  const [deletePassword, setDeletePassword] = useState("");
   const [showRecover, setShowRecover] = useState(false);
   const [recoverName, setRecoverName] = useState("");
   const [recoverCode, setRecoverCode] = useState("");
@@ -142,26 +140,6 @@ export default function AccountScreen() {
       setRecoverNewPassword("");
     } catch (e) {
       setRecoverMsg(e instanceof Error ? e.message : "Recovery failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deleteAccount() {
-    if (!auth) return;
-    if (!deletePassword) { Alert.alert("Password required", "Enter your password to delete your account."); return; }
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await authFetch("/auth/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: deletePassword }) });
-      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      if (!res.ok) throw new Error(data.error?.message ?? "Could not delete account.");
-      setShowDelete(false);
-      setDeletePassword("");
-      logout();
-      Alert.alert("Account deleted", "Your account was anonymized and you were signed out.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete account.");
     } finally {
       setBusy(false);
     }
@@ -397,19 +375,6 @@ export default function AccountScreen() {
               </Pressable>
             </View>
           </View>
-
-          <View style={styles.dangerZone}>
-            <Text style={styles.dangerZoneSub}>Deleting your account is permanent. It anonymizes your profile, hides your active listings, and signs you out.</Text>
-            <HoverPressable style={styles.dangerBtn} onPress={() => setShowDelete((v) => !v)}><Text style={styles.dangerBtnText}>{showDelete ? "Cancel delete" : "Delete account"}</Text></HoverPressable>
-            {showDelete ? (
-              <View style={styles.deleteBox}>
-                <Text style={styles.deleteTitle}>Confirm account deletion</Text>
-                <Text style={styles.muted}>Enter your password to confirm.</Text>
-                <TextInput style={styles.input} value={deletePassword} onChangeText={setDeletePassword} placeholder="Password" secureTextEntry />
-                <HoverPressable style={styles.dangerBtnSolid} onPress={() => void deleteAccount()} disabled={busy}><Text style={styles.dangerBtnSolidText}>{busy ? "Please wait..." : "Delete my account"}</Text></HoverPressable>
-              </View>
-            ) : null}
-          </View>
         </ScrollView>
         <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
       </SafeAreaView>
@@ -574,14 +539,6 @@ const styles = StyleSheet.create({
   recoverBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#1E5B3F", backgroundColor: "#F3F8F4", alignItems: "center" },
   recoverBtnText: { color: "#1E5B3F", fontWeight: "800", fontSize: 13 },
   recoverForm: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#EFE2CC" },
-  dangerZone: { backgroundColor: "#FFFCF7", borderRadius: 16, borderWidth: 1, borderColor: "#F0D4D4", padding: 14, gap: 8 },
-  dangerZoneSub: { fontSize: 12, color: "#6A5A45", lineHeight: 18 },
-  dangerBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7C9C9", backgroundColor: "#FFF7F7", alignSelf: "flex-start" },
-  dangerBtnText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
-  dangerBtnSolid: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#D9534F", alignItems: "center" },
-  dangerBtnSolidText: { color: "#FFF9EF", fontWeight: "800" },
-  deleteBox: { backgroundColor: "#FFF7F7", borderWidth: 1, borderColor: "#F0D4D4", borderRadius: 12, padding: 12, gap: 8 },
-  deleteTitle: { fontSize: 14, fontWeight: "800", color: "#8B2E2E" },
   muted: { fontSize: 14, color: "#5A4A3A", lineHeight: 20 },
   linkText: { color: "#1E5B3F", fontWeight: "800" },
   button: { backgroundColor: "#E7B24A", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 4 },

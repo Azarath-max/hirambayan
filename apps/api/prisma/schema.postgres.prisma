@@ -11,7 +11,7 @@ model User {
   id               String    @id @default(cuid())
   email            String?   @unique
   name             String    @unique
-  nameLower        String?   @unique
+  nameLower        String?
   passwordHash     String
   area             String?
   bio              String?

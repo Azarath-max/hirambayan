@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { HoverPressable } from "../components/HoverPressable";
+import { useAuth } from "../lib/auth";
 
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 const LANGS: { key: Lang; label: string; sample: string }[] = [
@@ -17,11 +18,38 @@ function readLang(): Lang {
 }
 
 export default function SettingsScreen() {
+  const { auth, authFetch, logout } = useAuth();
   const [lang, setLang] = useState<Lang>(() => readLang());
+  const [showDelete, setShowDelete] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   function choose(next: Lang) {
     setLang(next);
     try { (globalThis as any).localStorage?.setItem(KEY, next); } catch {}
   }
+
+  async function deleteAccount() {
+    if (!auth) return;
+    if (!deletePassword) { Alert.alert("Password required", "Enter your password to delete your account."); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await authFetch("/auth/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: deletePassword }) });
+      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (!res.ok) throw new Error(data.error?.message ?? "Could not delete account.");
+      setShowDelete(false);
+      setDeletePassword("");
+      logout();
+      Alert.alert("Account deleted", "Your account was anonymized and you were signed out.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -39,6 +67,27 @@ export default function SettingsScreen() {
               );
             })}
           </View>
+
+          {auth ? (
+            <>
+              <View style={styles.divider} />
+              <Text style={styles.muted}>Deleting your account is permanent. It anonymizes your profile, hides your active listings, and signs you out.</Text>
+              <HoverPressable style={styles.dangerBtn} onPress={() => { setError(null); setShowDelete((v) => !v); }}>
+                <Text style={styles.dangerBtnText}>{showDelete ? "Cancel" : "Delete account"}</Text>
+              </HoverPressable>
+              {showDelete ? (
+                <View style={styles.deleteBox}>
+                  <Text style={styles.deleteTitle}>Confirm account deletion</Text>
+                  <Text style={styles.muted}>Enter your password to confirm.</Text>
+                  <TextInput style={styles.input} value={deletePassword} onChangeText={setDeletePassword} placeholder="Password" secureTextEntry />
+                  {error ? <Text style={styles.errorText}>{error}</Text> : null}
+                  <HoverPressable style={styles.dangerBtnSolid} onPress={() => void deleteAccount()} disabled={busy}>
+                    <Text style={styles.dangerBtnSolidText}>{busy ? "Please wait..." : "Delete my account"}</Text>
+                  </HoverPressable>
+                </View>
+              ) : null}
+            </>
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -56,4 +105,13 @@ const styles = StyleSheet.create({
   optionLabel: { fontSize: 15, fontWeight: "800", color: "#2D241C" },
   optionSample: { fontSize: 12, color: "#6A5A45" },
   optionLabelActive: { color: "#FFFDF7" },
+  divider: { height: 1, backgroundColor: "#EFE2CC", marginVertical: 10 },
+  dangerBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7C9C9", backgroundColor: "#FFF7F7", alignSelf: "flex-start" },
+  dangerBtnText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },
+  dangerBtnSolid: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#D9534F", alignItems: "center" },
+  dangerBtnSolidText: { color: "#FFF9EF", fontWeight: "800" },
+  deleteBox: { backgroundColor: "#FFF7F7", borderWidth: 1, borderColor: "#F0D4D4", borderRadius: 12, padding: 12, gap: 8 },
+  deleteTitle: { fontSize: 14, fontWeight: "800", color: "#8B2E2E" },
+  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: "#2D241C" },
+  errorText: { color: "#B33A2B", fontSize: 12 },
 });

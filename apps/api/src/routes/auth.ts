@@ -35,7 +35,7 @@ const registerSchema = z.object({
 
 async function findUserByNameCaseInsensitive(name: string) {
   const normalized = name.trim().toLowerCase();
-  const byLower = await prisma.user.findUnique({ where: { nameLower: normalized } });
+  const byLower = await prisma.user.findFirst({ where: { nameLower: normalized } });
   if (byLower) return byLower;
   // Fallback for legacy accounts not yet backfilled (e.g., a failed duplicate-case migration).
   const legacy = await prisma.user.findMany({ where: { nameLower: null } });
@@ -138,7 +138,7 @@ authRouter.patch("/me", requireAuth, async (req, res) => {
   const data: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.name) {
     const nameLower = parsed.data.name.trim().toLowerCase();
-    const taken = await prisma.user.findUnique({ where: { nameLower }, select: { id: true } });
+    const taken = await prisma.user.findFirst({ where: { nameLower }, select: { id: true } });
     if (taken && taken.id !== req.auth!.userId) {
       return res.status(409).json({ error: { code: "NAME_TAKEN", message: "This alias is already taken." } });
     }
