@@ -117,9 +117,26 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: { code: "INVALID_REQUEST", message: "You cannot borrow your own tool" } });
   }
 
-  const borrower = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { name: true } });
+  const borrower = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { name: true, trustScore: true } });
   if (!borrower) {
     return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "User not found" } });
+  }
+
+  // Low-trust borrowers may only have one active borrow at a time.
+  const LOW_TRUST_THRESHOLD = 70;
+  const ACTIVE_BOOKING_STATUSES = ["PENDING", "APPROVED", "PICKED_UP", "OVERDUE"];
+  if (borrower.trustScore < LOW_TRUST_THRESHOLD) {
+    const activeCount = await prisma.booking.count({
+      where: { borrowerId: req.auth!.userId, status: { in: ACTIVE_BOOKING_STATUSES } },
+    });
+    if (activeCount >= 1) {
+      return res.status(409).json({
+        error: {
+          code: "LOW_TRUST_ACTIVE_BOOKING",
+          message: "Low trust score accounts can only have one active borrow at a time. Return your current item before borrowing again.",
+        },
+      });
+    }
   }
 
   const returnDueAt = addDays(start, borrowDays);
