@@ -399,7 +399,6 @@ export default function AccountScreen() {
           </View>
 
           <View style={styles.dangerZone}>
-            <Text style={styles.dangerZoneTitle}>Danger zone</Text>
             <Text style={styles.dangerZoneSub}>Deleting your account is permanent. It anonymizes your profile, hides your active listings, and signs you out.</Text>
             <HoverPressable style={styles.dangerBtn} onPress={() => setShowDelete((v) => !v)}><Text style={styles.dangerBtnText}>{showDelete ? "Cancel delete" : "Delete account"}</Text></HoverPressable>
             {showDelete ? (
@@ -576,7 +575,6 @@ const styles = StyleSheet.create({
   recoverBtnText: { color: "#1E5B3F", fontWeight: "800", fontSize: 13 },
   recoverForm: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#EFE2CC" },
   dangerZone: { backgroundColor: "#FFFCF7", borderRadius: 16, borderWidth: 1, borderColor: "#F0D4D4", padding: 14, gap: 8 },
-  dangerZoneTitle: { fontSize: 13, fontWeight: "800", color: "#8B2E2E", textTransform: "uppercase", letterSpacing: 0.6 },
   dangerZoneSub: { fontSize: 12, color: "#6A5A45", lineHeight: 18 },
   dangerBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#E7C9C9", backgroundColor: "#FFF7F7", alignSelf: "flex-start" },
   dangerBtnText: { color: "#B33A2B", fontWeight: "800", fontSize: 12 },

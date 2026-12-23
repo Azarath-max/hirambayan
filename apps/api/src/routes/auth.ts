@@ -34,7 +34,12 @@ const registerSchema = z.object({
 });
 
 async function findUserByNameCaseInsensitive(name: string) {
-  return prisma.user.findUnique({ where: { nameLower: name.trim().toLowerCase() } });
+  const normalized = name.trim().toLowerCase();
+  const byLower = await prisma.user.findUnique({ where: { nameLower: normalized } });
+  if (byLower) return byLower;
+  // Fallback for legacy accounts not yet backfilled (e.g., a failed duplicate-case migration).
+  const legacy = await prisma.user.findMany({ where: { nameLower: null } });
+  return legacy.find((u) => u.name.trim().toLowerCase() === normalized) ?? null;
 }
 
 function makeRecoveryCode() {

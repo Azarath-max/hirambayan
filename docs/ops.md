@@ -18,6 +18,8 @@
   `node scripts/deploy-migrations.mjs` (Render start command runs this before `npm run start`).
 - Fresh database: runs the baseline migration then later migrations.
 - Existing database previously created with `prisma db push` (no `_prisma_migrations` table): the script detects the existing schema, checks for aliases that differ only by letter case (aborts with a list if found so they can be renamed), marks `20261224000000_init` as applied once, then deploys later migrations.
+- If the Render service was created manually instead of from `render.yaml`, update its build/start commands in the Render dashboard to match `render.yaml`.
+- `User.nameLower` is nullable in the Prisma schema on purpose so `prisma db push` can add it to populated tables; the API backfills missing values on startup and the migration sets it `NOT NULL`.
 - Do not use `prisma db push` against production anymore.
 - Neon: keep automated backups / PITR enabled (plan-dependent). Before risky schema changes, create a restore point/branch.
 - Restore drill: restore Neon branch/snapshot, point `DATABASE_URL` to it, run `node scripts/deploy-migrations.mjs` if needed, verify login/listings/bookings.

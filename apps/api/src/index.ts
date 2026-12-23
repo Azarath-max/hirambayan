@@ -78,8 +78,21 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 
 let server: ReturnType<typeof app.listen> | null = null;
 
+async function backfillNameLower() {
+  // Legacy accounts created before the case-insensitive alias index may have no nameLower.
+  const missing = await prisma.user.findMany({ where: { nameLower: null }, select: { id: true, name: true } });
+  for (const u of missing) {
+    try {
+      await prisma.user.update({ where: { id: u.id }, data: { nameLower: u.name.trim().toLowerCase() } });
+    } catch (err) {
+      console.error(`Could not backfill nameLower for user ${u.id}`, err);
+    }
+  }
+}
+
 async function main() {
   await prisma.$connect();
+  await backfillNameLower();
   server = app.listen(env.PORT, () => {
     console.log(`API listening on http://localhost:${env.PORT}`);
   });
