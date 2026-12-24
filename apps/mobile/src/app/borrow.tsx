@@ -4,7 +4,6 @@ import { Link, useLocalSearchParams } from "expo-router";
 import { API_BASE_URL, useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
-import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 
 type BookingResponse = {
@@ -88,7 +87,7 @@ function addDays(dateStr: string, days: number): Date | null {
 
 export default function BorrowScreen() {
   const { auth, authFetch } = useAuth();
-  const top = useScrollToTop();
+  const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const params = useLocalSearchParams<{ toolId?: string }>();
   const [lang] = useState<Lang>(() => readSavedLang());
   const t = COPY[lang];
@@ -105,14 +104,18 @@ export default function BorrowScreen() {
 
   useEffect(() => {
     const id = toolId.trim();
-    if (!id) { setToolInfo(null); return; }
-    (async () => {
+    let alive = true;
+    void (async () => {
+      await Promise.resolve();
+      if (!alive) return;
+      if (!id) { setToolInfo(null); return; }
       try {
         const res = await fetch(`${API_BASE_URL}/tools/${encodeURIComponent(id)}`);
         const data = (await res.json()) as { tool?: { title?: string; owner?: { name?: string; area?: string | null } } };
-        setToolInfo(res.ok ? (data.tool ?? null) : null);
-      } catch { setToolInfo(null); }
+        if (alive) setToolInfo(res.ok ? (data.tool ?? null) : null);
+      } catch { if (alive) setToolInfo(null); }
     })();
+    return () => { alive = false; };
   }, [toolId]);
 
   const daysNum = Number.parseInt(borrowDays, 10);
@@ -164,7 +167,7 @@ export default function BorrowScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>{t.eyebrow}</Text>
           <Text style={styles.title}>{t.title}</Text>
@@ -221,7 +224,7 @@ export default function BorrowScreen() {
         )}
         <Text style={styles.footerHint}>API: {API_BASE_URL}</Text>
       </ScrollView>
-      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
+      <ScrollTopButton visible={showTop} onPress={scrollToTop} />
     </SafeAreaView>
   );
 }

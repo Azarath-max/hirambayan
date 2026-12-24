@@ -4,7 +4,6 @@ import { Link, useFocusEffect, useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
-import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { getPref } from "../lib/prefs";
@@ -134,7 +133,8 @@ function KapeWelcome() {
 export default function HomeScreen() {
   const { auth } = useAuth();
   const router = useRouter();
-  const top = useScrollToTop();
+  const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
+  const userId = auth?.user?.id;
   const [lang, setLang] = useState<Lang>("taglish");
   const [langReady, setLangReady] = useState(false);
   const [needsLang, setNeedsLang] = useState(false);
@@ -151,20 +151,6 @@ export default function HomeScreen() {
   const t = COPY[lang];
   const heroThemeStyle = cardHeroStyle(resolveCardTheme(cardColor, customFrom, customTo));
 
-  async function loadTools(selected: string) {
-    setLoadingTools(true);
-    try {
-      const url = selected === "all" ? `${API_BASE_URL}/tools` : `${API_BASE_URL}/tools?category=${encodeURIComponent(selected)}`;
-      const res = await fetch(url);
-      const data = (await res.json()) as { tools?: ToolItem[] };
-      setTools(data.tools ?? []);
-    } catch {
-      setTools([]);
-    } finally {
-      setLoadingTools(false);
-    }
-  }
-
   useFocusEffect(useCallback(() => {
     const saved = readSavedLang();
     if (saved) { setLang(saved); setNeedsLang(false); } else { setNeedsLang(true); }
@@ -174,9 +160,9 @@ export default function HomeScreen() {
   useFocusEffect(useCallback(() => {
     let alive = true;
     void (async () => {
-      if (!auth?.user?.id) { if (alive) setCardColor("green"); return; }
+      if (!userId) { if (alive) setCardColor("green"); return; }
       try {
-        const raw = await getPref(prefsKey(auth.user.id));
+        const raw = await getPref(prefsKey(userId));
         if (!alive) return;
         if (raw) {
           const p = JSON.parse(raw) as { cardColor?: string; customFrom?: string; customTo?: string };
@@ -187,9 +173,27 @@ export default function HomeScreen() {
       } catch {}
     })();
     return () => { alive = false; };
-  }, [auth?.user?.id]));
+  }, [userId]));
 
-  useEffect(() => { void loadTools(category); }, [category]);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      await Promise.resolve();
+      if (!alive) return;
+      setLoadingTools(true);
+      try {
+        const url = category === "all" ? `${API_BASE_URL}/tools` : `${API_BASE_URL}/tools?category=${encodeURIComponent(category)}`;
+        const res = await fetch(url);
+        const data = (await res.json()) as { tools?: ToolItem[] };
+        if (alive) setTools(data.tools ?? []);
+      } catch {
+        if (alive) setTools([]);
+      } finally {
+        if (alive) setLoadingTools(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [category]);
 
   function chooseLang(next: Lang) {
     setLang(next);
@@ -222,7 +226,7 @@ export default function HomeScreen() {
   if (!showWeb) {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.landingContainer}>
+        <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.landingContainer}>
           <View style={styles.landingHero}>
             <View style={styles.brandRow}>
               <Text style={styles.brandMark}>HiramBayan</Text>
@@ -259,14 +263,14 @@ export default function HomeScreen() {
             </View>
           </View>
         </ScrollView>
-        <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
+        <ScrollTopButton visible={showTop} onPress={scrollToTop} />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
+      <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.container}>
         <View style={[styles.hero, heroThemeStyle]}>
           <View style={styles.bayanStrip}>
             <View style={[styles.bayanStripSeg, { backgroundColor: "#F3D27A" }]} />
@@ -347,7 +351,7 @@ export default function HomeScreen() {
         ) : null}
         <Text style={styles.footerNote}>Made for community sharing, the bayanihan way.</Text>
       </ScrollView>
-      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
+      <ScrollTopButton visible={showTop} onPress={scrollToTop} />
     </SafeAreaView>
   );
 }

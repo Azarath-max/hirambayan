@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Link, useFocusEffect } from "expo-router";
 import { useAuth, API_BASE_URL } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
-import { trustLabel, trustTier } from "../lib/trust";
+import { trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { getPref, setPref } from "../lib/prefs";
@@ -75,7 +75,7 @@ export default function AccountScreen() {
   useFocusEffect(useCallback(() => {
     setLang(readSavedLang());
   }, []));
-  const top = useScrollToTop();
+  const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -107,14 +107,19 @@ export default function AccountScreen() {
     setMyTools(data.tools ?? []);
   }
 
-  async function loadIncoming() {
-    if (!auth) return;
-    const res = await authFetch("/bookings/incoming");
-    const data = (await res.json()) as { bookings?: IncomingBooking[] };
-    setIncoming(data.bookings ?? []);
-  }
-
-  useEffect(() => { void loadMine(); void loadIncoming(); }, [auth?.user?.id]);
+  useEffect(() => {
+    if (!auth?.user?.id) return;
+    let alive = true;
+    void (async () => {
+      const [mineRes, incomingRes] = await Promise.all([authFetch("/tools/mine"), authFetch("/bookings/incoming")]);
+      const mineData = (await mineRes.json()) as { tools?: MyTool[] };
+      const incomingData = (await incomingRes.json()) as { bookings?: IncomingBooking[] };
+      if (!alive) return;
+      setMyTools(mineData.tools ?? []);
+      setIncoming(incomingData.bookings ?? []);
+    })();
+    return () => { alive = false; };
+  }, [auth?.user?.id, authFetch]);
   useEffect(() => {
     if (!auth?.user?.id) return;
     void (async () => {
@@ -223,7 +228,7 @@ export default function AccountScreen() {
     const displayBadge = auth.user.role === "ADMIN" ? "Admin" : "Ka-Hiram";
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
+        <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.container}>
           <View style={[styles.profileHero, cardHeroStyle(theme)]}>
             <View style={styles.heroHeader}>
               <Text style={styles.eyebrow}>{t.eyebrow}</Text>
@@ -380,14 +385,14 @@ export default function AccountScreen() {
             </View>
           </View>
         </ScrollView>
-        <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
+        <ScrollTopButton visible={showTop} onPress={scrollToTop} />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>{t.easySafe}</Text>
           <Text style={styles.title}>{mode === "register" ? "Create your account" : "Welcome back"}</Text>

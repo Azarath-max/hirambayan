@@ -4,7 +4,8 @@ import { useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 
-type Report = { id: string; reason: string; details?: string | null; evidenceUrl?: string | null; adminNote?: string | null; status: string; createdAt: string; bookingId?: string | null; targetUserId?: string | null; reporter?: { name: string } | null; tool?: { title: string } | null };
+type ReportEvent = { id: string; fromStatus?: string | null; toStatus: string; note?: string | null; createdAt: string };
+type Report = { id: string; reason: string; details?: string | null; evidenceUrl?: string | null; adminNote?: string | null; status: string; createdAt: string; bookingId?: string | null; targetUserId?: string | null; reporter?: { name: string } | null; tool?: { title: string } | null; events?: ReportEvent[] };
 
 export default function AdminReportsScreen() {
   const { auth, authFetch } = useAuth();
@@ -51,6 +52,15 @@ export default function AdminReportsScreen() {
               {r.evidenceUrl ? <Text style={styles.muted}>Evidence: {r.evidenceUrl}</Text> : null}
               {r.adminNote ? <Text style={styles.muted}>Admin note: {r.adminNote}</Text> : null}
               <Text style={styles.muted}>{new Date(r.createdAt).toLocaleString()}</Text>
+              {r.events && r.events.length > 0 ? (
+                <View style={{ gap: 2, marginTop: 2 }}>
+                  {r.events.slice(0, 5).map((e) => (
+                    <Text key={e.id} style={styles.muted}>
+                      {new Date(e.createdAt).toLocaleString()}: {e.fromStatus ?? "—"} → {e.toStatus}{e.note ? ` (${e.note})` : ""}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
               <View style={styles.actions}>
                 {(["REVIEWED", "RESOLVED", "DISMISSED"] as const).map((s) => (
                   <HoverPressable key={s} style={styles.btn} onPress={() => void setStatus(r.id, s)} disabled={busy}>

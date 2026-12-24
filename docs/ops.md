@@ -50,7 +50,8 @@
 
 ## Push notifications
 - `POST /auth/push-token` stores an Expo push token per user; API push helper sends on booking/report status changes.
-- Mobile token registration (`expo-notifications` / `expo-device`) is not wired yet; requires adding those packages and a new native build.
+- The mobile app registers tokens after login/registration (`expo-notifications` + `expo-device`): Android notification channel `default` (`#1E5B3F`), asks notification permission, then posts the Expo token to `/auth/push-token`. Web skips this.
+- Push requires a development or release native build (not Expo Go on Android SDK 53+) and Expo/EAS credentials configured for project `bb0905ec-1c34-4304-a83d-d303ec5fe817`. After installing the new APK, grant notification permission and log in once.
 - `EXPO_ACCESS_TOKEN` can be set on the API if Expo push security is enabled.
 
 ## Safety / account
@@ -61,4 +62,11 @@
 
 ## Admin / reports audit
 - Report status changes write a `ReportEvent` row (admin, from/to status, note, timestamp) for auditability.
+- The admin Reports screen shows the latest audit events for each report.
 - Report evidence URLs must be `http(s)` or `/uploads/...` paths.
+
+## Tests / CI
+- API: `npm run test` (in `apps/api`) runs unit tests plus `src/api.integration.test.ts`.
+- The integration test creates a temporary SQLite DB in `apps/api/prisma/` with `prisma db push --skip-generate`, starts the app on an ephemeral port, and covers health, registration/trust, duplicate alias, low-trust active-booking limit, same-device block, approve/pickup/return trust bonus and 7-day cap, report resolve with audit + penalty, password recovery revocation, account deletion, and admin search. The temp DB is removed afterward.
+- CI (`.github/workflows/ci.yml`) runs API typecheck + tests + build and mobile lint + typecheck + web build.
+- `npm audit --omit=dev` in the mobile workspace reports 3 moderate advisories in Expo's build tooling (`@expo/fingerprint` → `minimatch`); `npm audit fix --force` would downgrade Expo to SDK 52, so it is intentionally not applied. Re-check after Expo SDK upgrades.

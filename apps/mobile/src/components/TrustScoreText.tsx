@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Text, type TextStyle, type StyleProp } from "react-native";
 import { trustLabel, trustTier } from "../lib/trust";
 
 export function TrustScoreText({ score, style, showLabel = true }: { score: number; style?: StyleProp<TextStyle>; showLabel?: boolean }) {
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
   const isGold = score >= 100;
   const isRisk = score <= 25;
 

@@ -26,7 +26,7 @@ type ListingType = "LEND" | "NEED" | "GIVE";
 
 export default function ListItemScreen() {
   const { auth, authFetch } = useAuth();
-  const top = useScrollToTop();
+  const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const [lang] = useState<Lang>(() => readLang());
   const [listingType, setListingType] = useState<ListingType>("LEND");
   const [title, setTitle] = useState("");
@@ -101,7 +101,7 @@ export default function ListItemScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>List / Hanap</Text>
           <Text style={styles.title}>Post an item</Text>
@@ -164,7 +164,7 @@ export default function ListItemScreen() {
           </View>
         )}
       </ScrollView>
-      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
+      <ScrollTopButton visible={showTop} onPress={scrollToTop} />
     </SafeAreaView>
   );
 }

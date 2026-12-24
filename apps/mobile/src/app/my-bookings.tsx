@@ -3,7 +3,6 @@ import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "rea
 import { Link, useFocusEffect } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
-import { trustLabel, trustTier } from "../lib/trust";
 import { TrustScoreText } from "../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
@@ -25,7 +24,7 @@ type ReasonValue = (typeof REASONS)[number]["value"];
 
 export default function MyBookingsScreen() {
   const { auth, authFetch } = useAuth();
-  const top = useScrollToTop();
+  const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const [mine, setMine] = useState<Booking[]>([]);
   const [incoming, setIncoming] = useState<Booking[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -86,7 +85,7 @@ export default function MyBookingsScreen() {
   const fmt = (d: string) => d.slice(0, 10);
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView ref={top.ref} onScroll={top.onScroll} scrollEventThrottle={16} contentContainerStyle={styles.container}>
+      <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.container}>
         <View style={styles.hero}><Text style={styles.eyebrow}>Hiram status</Text><Text style={styles.heroTitle}>My Bookings</Text><Text style={styles.heroSub}>Track your requests and manage incoming hiram. Fast actions, clear status.</Text></View>
         {msg ? <Text style={styles.msg}>{msg}</Text> : null}
 
@@ -148,7 +147,7 @@ export default function MyBookingsScreen() {
           ))}
         </View>
       </ScrollView>
-      <ScrollTopButton visible={top.show} onPress={top.scrollToTop} />
+      <ScrollTopButton visible={showTop} onPress={scrollToTop} />
     </SafeAreaView>
   );
 }

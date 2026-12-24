@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type ScrollViewProps } from "react-native";
+import { StyleSheet, Text, View, type ScrollViewProps } from "react-native";
 import { HoverPressable } from "./HoverPressable";
 
 export function useScrollToTop() {

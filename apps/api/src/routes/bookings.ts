@@ -396,6 +396,7 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
 
   return res.json({
     booking: result.updatedBooking,
+    borrower: result.borrower,
     violation: isLate
       ? {
           type: "LATE_RETURN",

@@ -19,9 +19,10 @@ jobs:
           npx tsc -p tsconfig.json --noEmit
           npm run test
           npm run build
-      - name: Mobile install + typecheck + web build
+      - name: Mobile install + lint + typecheck + web build
         working-directory: apps/mobile
         run: |
           npm ci
+          npm run lint
           npx tsc --noEmit
           npm run build:web
