@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Image, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
@@ -26,6 +26,7 @@ type ListingType = "LEND" | "NEED" | "GIVE";
 
 export default function ListItemScreen() {
   const { auth, authFetch } = useAuth();
+  const router = useRouter();
   const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const [lang] = useState<Lang>(() => readLang());
   const [listingType, setListingType] = useState<ListingType>("LEND");
@@ -91,9 +92,16 @@ export default function ListItemScreen() {
       });
       const data = (await res.json()) as { tool?: { id: string; title: string; category: string; listingType: string }; error?: { message?: string; code?: string } };
       if (!res.ok || !data.tool) { setResult(`Error: ${data.error?.message ?? data.error?.code ?? "Request failed"}`); return; }
-      setResult(`Saved: ${data.tool.title} (${data.tool.listingType}) in ${data.tool.category}. ID: ${data.tool.id}`);
-      Alert.alert("Posted!", "Your item was saved.");
       setTitle(""); setDescription(""); setPhotoUri(null); setPhotoDataUrl(null);
+      router.replace({
+        pathname: "/post-success",
+        params: {
+          id: data.tool.id,
+          title: data.tool.title,
+          listingType: data.tool.listingType,
+          category: data.tool.category,
+        },
+      });
     } catch (e) {
       setResult(e instanceof Error ? e.message : "Network error.");
     } finally { setBusy(false); }

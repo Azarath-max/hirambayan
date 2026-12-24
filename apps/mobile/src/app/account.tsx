@@ -56,7 +56,8 @@ function readSavedLang(): Lang {
   return "taglish";
 }
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
-type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
+type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; handoffMethod?: string; handoffNote?: string | null; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
+const HANDOFF_LABELS: Record<string, string> = { MEETUP: "Meet up", PICKUP: "Pick up at owner", DELIVERY: "Delivery to be arranged" };
 
 
 type CardPrefs = { cardColor?: string; customFrom?: string; customTo?: string };
@@ -357,6 +358,7 @@ export default function AccountScreen() {
                   {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
                   <Text style={styles.muted}>Status: {b.status}{b.returnDueAt ? ` • Due ${new Date(b.returnDueAt).toLocaleDateString()}` : ""}</Text>
                   {b.intendedUse ? <Text style={styles.muted}>Use: {b.intendedUse}</Text> : null}
+                  <Text style={styles.muted}>Handoff: {HANDOFF_LABELS[b.handoffMethod ?? "MEETUP"] ?? b.handoffMethod ?? "Meet up"}{b.handoffNote ? ` · ${b.handoffNote}` : ""}</Text>
                   {b.agreementSnapshot ? (
                     <HoverPressable onPress={() => setOpenTerms(openTerms === b.id ? null : b.id)}>
                       <Text style={styles.linkText}>{openTerms === b.id ? "Hide terms" : "View terms (Kasunduan)"}</Text>

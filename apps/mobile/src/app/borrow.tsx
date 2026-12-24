@@ -7,10 +7,59 @@ import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { TrustScoreText } from "../components/TrustScoreText";
 
 type BookingResponse = {
-  booking?: { id: string; status: string; returnDueAt: string; borrowDays: number; intendedUse: string };
+  booking?: { id: string; status: string; returnDueAt: string; borrowDays: number; intendedUse: string; handoffMethod?: string; handoffNote?: string | null };
   error?: { message?: string; code?: string; details?: unknown };
 };
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type HandoffMethod = "MEETUP" | "PICKUP" | "DELIVERY";
+const HANDOFF_METHODS: HandoffMethod[] = ["MEETUP", "PICKUP", "DELIVERY"];
+const HANDOFF_COPY: Record<Lang, {
+  title: string;
+  noteLabel: string;
+  notePh: string;
+  options: Record<HandoffMethod, { label: string; hint: string }>;
+}> = {
+  taglish: {
+    title: "Paano mo kukunin ang item?",
+    noteLabel: "Handoff note (optional)",
+    notePh: "e.g. Brgy hall 5pm, o Lalamove bayad ng borrower",
+    options: {
+      MEETUP: { label: "Meet up", hint: "Magkita sa ligtas at public na lugar." },
+      PICKUP: { label: "Pick up", hint: "Kunin ang item sa lugar ng owner." },
+      DELIVERY: { label: "Delivery", hint: "I-arrange ng borrower at owner ang paghatid." },
+    },
+  },
+  tagalog: {
+    title: "Paano mo kukunin ang item?",
+    noteLabel: "Note sa pag-abot (opsyonal)",
+    notePh: "hal. Barangay hall 5pm, o Lalamove na sagot ng nanghiram",
+    options: {
+      MEETUP: { label: "Magkita", hint: "Magkita sa ligtas at pampublikong lugar." },
+      PICKUP: { label: "Pick up", hint: "Kunin ang item sa lugar ng may-ari." },
+      DELIVERY: { label: "Delivery", hint: "Pag-usapan ng nanghiram at may-ari ang paghatid." },
+    },
+  },
+  bisaya: {
+    title: "Unsaon nimo pagkuha ang item?",
+    noteLabel: "Note sa pag-abot (opsyonal)",
+    notePh: "e.g. Barangay hall 5pm, o Lalamove nga bayad sa nanghulam",
+    options: {
+      MEETUP: { label: "Magkita", hint: "Magkita sa luwas ug pampublikong lugar." },
+      PICKUP: { label: "Pick up", hint: "Kuhaon ang item sa lugar sa tag-iya." },
+      DELIVERY: { label: "Delivery", hint: "Sabotan sa nanghulam ug tag-iya ang paghatod." },
+    },
+  },
+  english: {
+    title: "How will you get the item?",
+    noteLabel: "Handoff note (optional)",
+    notePh: "e.g. Barangay hall at 5pm, or Lalamove paid by borrower",
+    options: {
+      MEETUP: { label: "Meet up", hint: "Meet in a safe public place." },
+      PICKUP: { label: "Pick up", hint: "Collect the item from the owner's place." },
+      DELIVERY: { label: "Delivery", hint: "Borrower and owner arrange the delivery." },
+    },
+  },
+};
 const LANG_KEY = "hirambayan_lang";
 function readSavedLang(): Lang {
   try { const v = (globalThis as any).localStorage?.getItem(LANG_KEY); if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v; } catch {}
@@ -22,8 +71,8 @@ const COPY: Record<Lang, any> = {
     needAcct: "Account needed", needAcctHint: "Log in or create an account (alias/nickname) to borrow.", goAcct: "Go to Account",
     borrowingAs: "Borrowing as", owner: "Owner", areaNotSet: "area not set", diffArea: "Different area from yours. Agree on a safe public meetup/return plan before borrowing.",
     ownerNoArea: "Owner area not set. Confirm meetup/return details before borrowing.",
-    toolId: "Tool ID", toolPh: "Paste tool ID", start: "Start date (YYYY-MM-DD)", days: "How long? (days)", use: "What will you use it for?", usePh: "e.g. Pagkakabit ng shelf sa bahay",
-    dueTitle: "Return due date", dueInvalid: "Enter valid start date + days", rule: "Rule: late return = -5 trust score/day (max -50).",
+    toolId: "Tool ID", toolLocked: "This item is locked from the listing. The Tool ID can't be changed.", toolMissing: "Open an item from the home feed and tap Borrow to start a request.", pickFromFeed: "Browse items", start: "Start date (YYYY-MM-DD)", days: "How long? (days)", use: "What will you use it for?", usePh: "e.g. Pagkakabit ng shelf sa bahay",
+    dueTitle: "Return due date", dueInvalid: "Enter valid start date + days", rule: "Rule: late return = -5 trust score/day (max -50).", handoffResult: "Handoff",
     agreeTitle: "I agree to the HiramBayan Borrowing Agreement",
     agreeText: "I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded. If the item is not returned or is overdue, the user may be subjected to legal matters.",
     submit: "Submit hiram request", sending: "Sending...",
@@ -35,8 +84,8 @@ const COPY: Record<Lang, any> = {
     needAcct: "Kailangan ng account", needAcctHint: "Mag-log in o gumawa ng account (alias/palayaw) para makahirám.", goAcct: "Pumunta sa Account",
     borrowingAs: "Humihiram bilang", owner: "May-ari", areaNotSet: "walang nakatakdang lugar", diffArea: "Iba ang lugar ninyo. Mag-usap muna ng ligtas na public meetup/return plan bago humiram.",
     ownerNoArea: "Walang nakatakdang lugar ang may-ari. Kumpirmahin ang meetup/return details bago humiram.",
-    toolId: "Tool ID", toolPh: "I-paste ang tool ID", start: "Petsa ng simula (YYYY-MM-DD)", days: "Gaano katagal? (araw)", use: "Para saan mo gagamitin?", usePh: "hal. Pagkakabit ng shelf sa bahay",
-    dueTitle: "Takdang petsa ng pagsasauli", dueInvalid: "Ilagay ang tamang start date + araw", rule: "Tuntunin: late return = -5 trust score/araw (max -50).",
+    toolId: "Tool ID", toolLocked: "Naka-lock ang item na ito mula sa listing. Hindi mababago ang Tool ID.", toolMissing: "Buksan ang item sa home feed at i-tap ang Hiramin para makapagsimula ng request.", pickFromFeed: "Tingnan ang mga item", start: "Petsa ng simula (YYYY-MM-DD)", days: "Gaano katagal? (araw)", use: "Para saan mo gagamitin?", usePh: "hal. Pagkakabit ng shelf sa bahay",
+    dueTitle: "Takdang petsa ng pagsasauli", dueInvalid: "Ilagay ang tamang start date + araw", rule: "Tuntunin: late return = -5 trust score/araw (max -50).", handoffResult: "Paraan ng pag-abot",
     agreeTitle: "Sumasang-ayon ako sa HiramBayan Borrowing Agreement",
     agreeText: "Gagamitin ko ito para sa nakasaad na layunin, iingatan, at ibabalik sa o bago ang takdang petsa. Ang late na pagsasauli o maling paggamit ay maaaring magbawas ng trust score at maitala. Kapag hindi naibalik o overdue ang gamit, maaaring maharap ang user sa mga legal na usapin.",
     submit: "Ipadala ang hiling na hiramin", sending: "Ipinapadala...",
@@ -48,8 +97,8 @@ const COPY: Record<Lang, any> = {
     needAcct: "Kinahanglan og account", needAcctHint: "Pag-log in o paghimo og account (alias/angga) para makapanghulam.", goAcct: "Adto sa Account",
     borrowingAs: "Nanghulam isip", owner: "Tag-iya", areaNotSet: "walay lugar", diffArea: "Lahi ang inyong lugar. Sabot una og luwas nga public meetup/return plan sa dili pa manghulam.",
     ownerNoArea: "Walay lugar ang tag-iya. Kumpirmaha ang meetup/return details sa dili pa manghulam.",
-    toolId: "Tool ID", toolPh: "I-paste ang tool ID", start: "Petsa sa pagsugod (YYYY-MM-DD)", days: "Pila ka adlaw?", use: "Para asa nimo gamiton?", usePh: "pananglitan Pagtaod og shelf sa balay",
-    dueTitle: "Takdang petsa sa pagbalik", dueInvalid: "Ibutang ang sakto nga start date + adlaw", rule: "Lagda: late return = -5 trust score/adlaw (max -50).",
+    toolId: "Tool ID", toolLocked: "Naka-lock kini nga item gikan sa listing. Dili mabag-o ang Tool ID.", toolMissing: "Ablihi ang item sa home feed ug i-tap ang Hiramin para makasugod og request.", pickFromFeed: "Tan-awa ang mga item", start: "Petsa sa pagsugod (YYYY-MM-DD)", days: "Pila ka adlaw?", use: "Para asa nimo gamiton?", usePh: "pananglitan Pagtaod og shelf sa balay",
+    dueTitle: "Takdang petsa sa pagbalik", dueInvalid: "Ibutang ang sakto nga start date + adlaw", rule: "Lagda: late return = -5 trust score/adlaw (max -50).", handoffResult: "Paagi sa pag-abot",
     agreeTitle: "Mouyon ko sa HiramBayan Borrowing Agreement",
     agreeText: "Gamiton nako kini para sa giingon nga tuyo, atimanon, ug ibalik sa o sa dili pa ang takdang petsa. Ang ulahi nga pagbalik o sayop nga paggamit mahimong makapakunhod sa trust score ug ma-record. Kon dili mabalik o overdue ang gamit, mahimong atubangon sa user ang legal nga mga butang.",
     submit: "Ipadala ang hiram request", sending: "Gipadala...",
@@ -61,8 +110,8 @@ const COPY: Record<Lang, any> = {
     needAcct: "Account needed", needAcctHint: "Log in or create an account (alias/nickname) to borrow.", goAcct: "Go to Account",
     borrowingAs: "Borrowing as", owner: "Owner", areaNotSet: "area not set", diffArea: "Different area from yours. Agree on a safe public meetup/return plan before borrowing.",
     ownerNoArea: "Owner area not set. Confirm meetup/return details before borrowing.",
-    toolId: "Tool ID", toolPh: "Paste tool ID", start: "Start date (YYYY-MM-DD)", days: "How long? (days)", use: "What will you use it for?", usePh: "e.g. Installing a shelf at home",
-    dueTitle: "Return due date", dueInvalid: "Enter valid start date + days", rule: "Rule: late return = -5 trust score/day (max -50).",
+    toolId: "Tool ID", toolLocked: "This item is locked from the listing. The Tool ID can't be changed.", toolMissing: "Open an item from the home feed and tap Borrow to start a request.", pickFromFeed: "Browse items", start: "Start date (YYYY-MM-DD)", days: "How long? (days)", use: "What will you use it for?", usePh: "e.g. Installing a shelf at home",
+    dueTitle: "Return due date", dueInvalid: "Enter valid start date + days", rule: "Rule: late return = -5 trust score/day (max -50).", handoffResult: "Handoff",
     agreeTitle: "I agree to the HiramBayan Borrowing Agreement",
     agreeText: "I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded. If the item is not returned or is overdue, the user may be subjected to legal matters.",
     submit: "Submit borrow request", sending: "Sending...",
@@ -89,21 +138,24 @@ export default function BorrowScreen() {
   const { auth, authFetch } = useAuth();
   const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const params = useLocalSearchParams<{ toolId?: string }>();
+  const lockedToolId = typeof params.toolId === "string" ? params.toolId.trim() : "";
   const [lang] = useState<Lang>(() => readSavedLang());
   const t = COPY[lang];
+  const handoffCopy = HANDOFF_COPY[lang];
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const [toolId, setToolId] = useState(typeof params.toolId === "string" ? params.toolId : "");
   const [startDate, setStartDate] = useState(toIsoDateInput(tomorrow));
   const [borrowDays, setBorrowDays] = useState("3");
   const [intendedUse, setIntendedUse] = useState("");
+  const [handoffMethod, setHandoffMethod] = useState<HandoffMethod>("MEETUP");
+  const [handoffNote, setHandoffNote] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [toolInfo, setToolInfo] = useState<{ title?: string; owner?: { name?: string; area?: string | null } } | null>(null);
 
   useEffect(() => {
-    const id = toolId.trim();
+    const id = lockedToolId;
     let alive = true;
     void (async () => {
       await Promise.resolve();
@@ -116,7 +168,7 @@ export default function BorrowScreen() {
       } catch { if (alive) setToolInfo(null); }
     })();
     return () => { alive = false; };
-  }, [toolId]);
+  }, [lockedToolId]);
 
   const daysNum = Number.parseInt(borrowDays, 10);
   const returnDue = useMemo(() => {
@@ -127,7 +179,7 @@ export default function BorrowScreen() {
   async function submit() {
     setResult(null);
     if (!auth) return setResult(t.errLogin);
-    if (!toolId.trim()) return setResult(t.errTool);
+    if (!lockedToolId) return setResult(t.errTool);
     if (!Number.isFinite(daysNum) || daysNum < 1 || daysNum > 30) return setResult(t.errDays);
     if (intendedUse.trim().length < 3) return setResult(t.errUse);
     const start = addDays(startDate, 0);
@@ -141,10 +193,12 @@ export default function BorrowScreen() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          toolId: toolId.trim(),
+          toolId: lockedToolId,
           startDate: start.toISOString(),
           borrowDays: daysNum,
           intendedUse: intendedUse.trim(),
+          handoffMethod,
+          ...(handoffNote.trim() ? { handoffNote: handoffNote.trim() } : {}),
           agreementAccepted: true,
           agreementVersion: "v1",
           language: lang,
@@ -156,8 +210,9 @@ export default function BorrowScreen() {
         return;
       }
       const due = new Date(data.booking.returnDueAt).toISOString().slice(0, 10);
-      setResult(`${t.sent} (${data.booking.status}). ${t.dueTitle}: ${due}. ID: ${data.booking.id}`);
-      Alert.alert(t.sent, `${t.dueTitle}: ${due}`);
+      const handoffLabel = handoffCopy.options[handoffMethod].label;
+      setResult(`${t.sent} (${data.booking.status}). ${t.dueTitle}: ${due}. ${t.handoffResult}: ${handoffLabel}. ID: ${data.booking.id}`);
+      Alert.alert(t.sent, `${t.dueTitle}: ${due} · ${t.handoffResult}: ${handoffLabel}`);
     } catch {
       setResult(t.netErr);
     } finally {
@@ -194,13 +249,43 @@ export default function BorrowScreen() {
               </View>
             ) : null}
             <Text style={styles.label}>{t.toolId}</Text>
-            <TextInput style={styles.input} value={toolId} onChangeText={setToolId} placeholder={t.toolPh} autoCapitalize="none" />
+            {lockedToolId ? (
+              <>
+                <View style={styles.readonlyBox}>
+                  <Text style={styles.readonlyValue} selectable>{lockedToolId}</Text>
+                </View>
+                <Text style={styles.hint}>{t.toolLocked}</Text>
+              </>
+            ) : (
+              <View style={styles.noteBox}>
+                <Text style={styles.noteText}>{t.toolMissing}</Text>
+                <Link href="/" asChild><HoverPressable style={styles.pickBtn}><Text style={styles.pickBtnText}>{t.pickFromFeed}</Text></HoverPressable></Link>
+              </View>
+            )}
             <Text style={styles.label}>{t.start}</Text>
             <TextInput style={styles.input} value={startDate} onChangeText={setStartDate} placeholder="2026-12-22" autoCapitalize="none" />
             <Text style={styles.label}>{t.days}</Text>
             <TextInput style={styles.input} value={borrowDays} onChangeText={setBorrowDays} placeholder="3" keyboardType="number-pad" />
             <Text style={styles.label}>{t.use}</Text>
             <TextInput style={[styles.input, styles.multiline]} value={intendedUse} onChangeText={setIntendedUse} placeholder={t.usePh} multiline />
+
+            <Text style={styles.label}>{handoffCopy.title}</Text>
+            <View style={styles.handoffRow}>
+              {HANDOFF_METHODS.map((method) => (
+                <HoverPressable
+                  key={method}
+                  onPress={() => setHandoffMethod(method)}
+                  style={[styles.handoffChip, handoffMethod === method && styles.handoffChipActive]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: handoffMethod === method }}
+                >
+                  <Text style={[styles.handoffChipText, handoffMethod === method && styles.handoffChipTextActive]}>{handoffCopy.options[method].label}</Text>
+                </HoverPressable>
+              ))}
+            </View>
+            <Text style={styles.hint}>{handoffCopy.options[handoffMethod].hint}</Text>
+            <Text style={styles.label}>{handoffCopy.noteLabel}</Text>
+            <TextInput style={styles.input} value={handoffNote} onChangeText={setHandoffNote} placeholder={handoffCopy.notePh} maxLength={200} />
 
             <View style={styles.summary}>
               <Text style={styles.summaryTitle}>{t.dueTitle}</Text>
@@ -239,6 +324,15 @@ const styles = StyleSheet.create({
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
   label: { fontSize: 13, fontWeight: "700", color: "#5B3A1A" },
   input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C" },
+  readonlyBox: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#F4EBDD" },
+  readonlyValue: { fontSize: 13, color: "#5A4A3A", fontWeight: "700" },
+  pickBtn: { alignSelf: "flex-start", backgroundColor: "#F2B94B", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, marginTop: 2 },
+  pickBtnText: { color: "#3D2A10", fontWeight: "800", fontSize: 12 },
+  handoffRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  handoffChip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#E6D6B8" },
+  handoffChipActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
+  handoffChipText: { color: "#5B3A1A", fontWeight: "700", fontSize: 12 },
+  handoffChipTextActive: { color: "#FFFDF7" },
   multiline: { minHeight: 80, textAlignVertical: "top" },
   summary: { backgroundColor: "#FFF1D6", borderRadius: 12, padding: 12, gap: 4 },
   summaryTitle: { fontSize: 12, fontWeight: "800", color: "#6A4A1E", textTransform: "uppercase" },

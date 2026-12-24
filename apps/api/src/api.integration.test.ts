@@ -58,7 +58,7 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     return res.data.tool as { id: string };
   }
 
-  async function book(token: string, toolId: string) {
+  async function book(token: string, toolId: string, handoff?: { handoffMethod?: string; handoffNote?: string }) {
     return api("/bookings", {
       method: "POST",
       token,
@@ -67,6 +67,7 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
         startDate: "2030-01-10T00:00:00.000Z",
         borrowDays: 2,
         intendedUse: "Fix the sink",
+        ...(handoff ?? {}),
         agreementAccepted: true,
       },
     });
@@ -91,10 +92,18 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     const tool1 = await createTool(owner.token, "Owner Drill");
     const altTool = await createTool(altOwner.token, "Alt Saw");
 
-    const firstBooking = await book(borrower.token, tool1.id);
+    const badHandoff = await book(borrower.token, tool1.id, { handoffMethod: "TELEPORT" });
+    assert.equal(badHandoff.status, 400);
+    assert.equal(badHandoff.data.error.code, "VALIDATION_ERROR");
+
+    const firstBooking = await book(borrower.token, tool1.id, { handoffMethod: "MEETUP", handoffNote: "Barangay hall, 5pm" });
     assert.equal(firstBooking.status, 201, JSON.stringify(firstBooking.data));
     const bookingId = firstBooking.data.booking.id as string;
+    assert.equal(firstBooking.data.booking.handoffMethod, "MEETUP");
+    assert.equal(firstBooking.data.booking.handoffNote, "Barangay hall, 5pm");
     assert.match(firstBooking.data.agreement.snapshot, /HIRAMBAYAN BORROWING AGREEMENT/);
+    assert.match(firstBooking.data.agreement.snapshot, /Handoff method: Magkita sa ligtas na public place/);
+    assert.match(firstBooking.data.agreement.snapshot, /Handoff note: Barangay hall, 5pm/);
 
     const secondBooking = await book(borrower.token, altTool.id);
     assert.equal(secondBooking.status, 409);

@@ -8,11 +8,16 @@ import { env } from "../env.js";
 
 export const bookingsRouter = Router();
 
+const HANDOFF_METHODS = ["MEETUP", "PICKUP", "DELIVERY"] as const;
+type HandoffMethod = (typeof HANDOFF_METHODS)[number];
+
 const createBookingSchema = z.object({
   toolId: z.string().min(1),
   startDate: z.string().datetime(),
   borrowDays: z.number().int().min(1).max(30),
   intendedUse: z.string().min(3).max(300),
+  handoffMethod: z.enum(HANDOFF_METHODS).default("MEETUP"),
+  handoffNote: z.string().trim().max(200).optional(),
   note: z.string().max(500).optional(),
   agreementAccepted: z.literal(true),
   agreementVersion: z.string().min(1).max(20).default("v1"),
@@ -34,6 +39,8 @@ function buildAgreementSnapshot(input: {
   startDate: Date;
   returnDueAt: Date;
   intendedUse: string;
+  handoffMethod?: HandoffMethod;
+  handoffNote?: string;
   agreementVersion: string;
   language?: AgreementLang;
 }): string {
@@ -41,11 +48,19 @@ function buildAgreementSnapshot(input: {
   const due = input.returnDueAt.toISOString().slice(0, 10);
   const lang = input.language ?? "taglish";
   const labels = {
-    taglish: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
-    tagalog: { accepted: "Petsa ng pagpayag", borrower: "Nanghiram", owner: "May-ari/Nagpahiram", item: "Gamit", use: "Layunin ng paggamit", period: "Tagal ng hiram", days: "araw", start: "Petsa ng simula", due: "Takdang petsa ng pagsasauli", terms: "Mga Tuntunin" },
-    bisaya: { accepted: "Petsa sa pag-uyon", borrower: "Nanghulam", owner: "Tag-iya/Nagpahulam", item: "Gamit", use: "Tuyo sa paggamit", period: "Gidugayon sa hulam", days: "ka adlaw", start: "Petsa sa pagsugod", due: "Takdang petsa sa pagbalik", terms: "Mga Termino" },
-    english: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
+    taglish: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
+    tagalog: { accepted: "Petsa ng pagpayag", borrower: "Nanghiram", owner: "May-ari/Nagpahiram", item: "Gamit", use: "Layunin ng paggamit", handoff: "Paraan ng pag-abot", handoffNote: "Note sa pag-abot", period: "Tagal ng hiram", days: "araw", start: "Petsa ng simula", due: "Takdang petsa ng pagsasauli", terms: "Mga Tuntunin" },
+    bisaya: { accepted: "Petsa sa pag-uyon", borrower: "Nanghulam", owner: "Tag-iya/Nagpahulam", item: "Gamit", use: "Tuyo sa paggamit", handoff: "Paagi sa pag-abot", handoffNote: "Note sa pag-abot", period: "Gidugayon sa hulam", days: "ka adlaw", start: "Petsa sa pagsugod", due: "Takdang petsa sa pagbalik", terms: "Mga Termino" },
+    english: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
   }[lang];
+  const handoffLabels: Record<AgreementLang, Record<HandoffMethod, string>> = {
+    taglish: { MEETUP: "Magkita sa ligtas na public place", PICKUP: "Kunin sa lugar ng owner", DELIVERY: "Delivery — pag-uusapan pa" },
+    tagalog: { MEETUP: "Magkita sa ligtas na pampublikong lugar", PICKUP: "Kunin sa lugar ng may-ari", DELIVERY: "Delivery — pag-uusapan pa" },
+    bisaya: { MEETUP: "Magkita sa luwas nga pampublikong lugar", PICKUP: "Kuhaon sa lugar sa tag-iya", DELIVERY: "Delivery — sabotan pa" },
+    english: { MEETUP: "Meet up in a safe public place", PICKUP: "Pick up at the owner's place", DELIVERY: "Delivery to be arranged" },
+  };
+  const handoffMethod: HandoffMethod = input.handoffMethod ?? "MEETUP";
+  const handoffNote = input.handoffNote?.trim();
   const terms = {
     taglish: [
       "1. Gagamitin lang ng borrower ang item para sa nakasaad na dahilan at iingatan ito nang maayos.",
@@ -88,6 +103,8 @@ function buildAgreementSnapshot(input: {
     `${labels.owner}: ${input.ownerName}`,
     `${labels.item}: ${input.toolTitle}`,
     `${labels.use}: ${input.intendedUse}`,
+    `${labels.handoff}: ${handoffLabels[lang][handoffMethod]}`,
+    ...(handoffNote ? [`${labels.handoffNote}: ${handoffNote}`] : []),
     `${labels.period}: ${input.borrowDays} ${labels.days}`,
     `${labels.start}: ${start}`,
     `${labels.due}: ${due}`,
@@ -103,7 +120,8 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   }
 
-  const { toolId, startDate, borrowDays, intendedUse, note, agreementAccepted, agreementVersion, language } = parsed.data;
+  const { toolId, startDate, borrowDays, intendedUse, handoffMethod, handoffNote, note, agreementAccepted, agreementVersion, language } = parsed.data;
+  const cleanHandoffNote = handoffNote?.trim() || undefined;
   const start = new Date(startDate);
   if (Number.isNaN(start.getTime())) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Invalid startDate" } });
@@ -155,6 +173,8 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     startDate: start,
     returnDueAt,
     intendedUse,
+    handoffMethod,
+    handoffNote: cleanHandoffNote,
     agreementVersion,
     language,
   });
@@ -183,6 +203,8 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
         returnDueAt,
         borrowDays,
         intendedUse,
+        handoffMethod,
+        handoffNote: cleanHandoffNote,
         note,
         agreementAccepted,
         agreementAcceptedAt: new Date(),

@@ -8,10 +8,20 @@ import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
+  handoffMethod?: string; handoffNote?: string | null;
   tool: { id: string; title: string; category: string; ownerId?: string };
   borrowerId?: string;
   borrower?: { id: string; name: string; trustScore: number; provenReports?: number };
 };
+
+const HANDOFF_LABELS: Record<string, string> = {
+  MEETUP: "Meet up",
+  PICKUP: "Pick up at owner",
+  DELIVERY: "Delivery to be arranged",
+};
+function handoffText(method?: string | null): string {
+  return HANDOFF_LABELS[method ?? "MEETUP"] ?? method ?? "Meet up";
+}
 
 const REASONS = [
   { value: "ITEM_RETURNED_BROKEN", label: "Item returned broken" },
@@ -115,6 +125,7 @@ export default function MyBookingsScreen() {
               <Text style={styles.itemTitle}>{b.tool.title}</Text>
               <Text style={styles.meta}>{b.status} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <Text style={styles.muted}>Use: {b.intendedUse}</Text>
+              <Text style={styles.muted}>Handoff: {handoffText(b.handoffMethod)}{b.handoffNote ? ` · ${b.handoffNote}` : ""}</Text>
               {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully. Salamat sa maayos na pagbalik!"}</Text> : null}
               {b.trustPenalty ? <Text style={styles.penalty}>Trust penalty: -{b.trustPenalty}</Text> : null}
               <View style={styles.actions}>
@@ -136,6 +147,7 @@ export default function MyBookingsScreen() {
               {typeof b.borrower?.provenReports === "number" && b.borrower.provenReports > 0 ? <Text style={styles.warnText}>Proven reports: {b.borrower.provenReports} (resolved)</Text> : null}
               {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
               <Text style={styles.muted}>Use: {b.intendedUse} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
+              <Text style={styles.muted}>Handoff: {handoffText(b.handoffMethod)}{b.handoffNote ? ` · ${b.handoffNote}` : ""}</Text>
               <View style={styles.actions}>
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>Approve</Text></HoverPressable>}
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>Decline</Text></HoverPressable>}

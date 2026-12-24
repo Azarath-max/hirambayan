@@ -175,7 +175,7 @@ export default function HomeScreen() {
     return () => { alive = false; };
   }, [userId]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let alive = true;
     void (async () => {
       await Promise.resolve();
@@ -193,7 +193,7 @@ export default function HomeScreen() {
       }
     })();
     return () => { alive = false; };
-  }, [category]);
+  }, [category]));
 
   function chooseLang(next: Lang) {
     setLang(next);
