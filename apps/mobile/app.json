@@ -42,7 +42,7 @@
     },
     "extra": {
       "apiBaseUrl": "https://hirambayan.onrender.com",
-      "apkUrl": "https://expo.dev/artifacts/eas/S4SkMlqoAu70Zq-GdFsucxybwUC2zSap_ZJPJr9sQD8.apk",
+      "apkUrl": "https://github.com/Azarath-max/hirambayan/releases/latest/download/HiramBayan.apk",
       "router": {
         "asyncRoutes": {
           "web": true
