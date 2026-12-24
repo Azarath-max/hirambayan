@@ -3,7 +3,7 @@
     "name": "HiramBayan",
     "slug": "hirambayan",
     "scheme": "hirambayan",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -33,14 +33,15 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.azarath.hirambayan"
+      "package": "com.azarath.hirambayan",
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
     "extra": {
-      "apiBaseUrl": "http://localhost:4000",
+      "apiBaseUrl": "https://hirambayan.onrender.com",
       "apkUrl": "https://expo.dev/artifacts/eas/S4SkMlqoAu70Zq-GdFsucxybwUC2zSap_ZJPJr9sQD8.apk",
       "router": {
         "asyncRoutes": {
