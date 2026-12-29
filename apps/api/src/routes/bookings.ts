@@ -191,7 +191,8 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
   const isPostgres = env.DATABASE_URL.startsWith("postgres");
   const booking = await prisma.$transaction(async (tx) => {
     if (isPostgres) {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${toolId}))`;
+      // pg_advisory_xact_lock returns void, which Prisma cannot deserialize; project a supported integer instead.
+      await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${toolId}))) AS lock`;
     }
     const conflict = await tx.booking.findFirst({
       where: {
@@ -287,7 +288,8 @@ bookingsRouter.patch("/:id/status", requireAuth, async (req, res) => {
   const isPostgres = env.DATABASE_URL.startsWith("postgres");
   const result = await prisma.$transaction(async (tx) => {
     if (isPostgres) {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${booking.toolId}))`;
+      // pg_advisory_xact_lock returns void, which Prisma cannot deserialize; project a supported integer instead.
+      await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${booking.toolId}))) AS lock`;
     }
     if (next === "APPROVED") {
       const conflict = await tx.booking.findFirst({
