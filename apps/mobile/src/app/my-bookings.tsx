@@ -17,7 +17,7 @@ type Booking = {
 const HANDOFF_LABELS: Record<string, string> = {
   MEETUP: "Meet up",
   PICKUP: "Pick up at owner",
-  DELIVERY: "Delivery to be arranged",
+  DELIVERY: "Delivery (see note)",
 };
 function handoffText(method?: string | null): string {
   return HANDOFF_LABELS[method ?? "MEETUP"] ?? method ?? "Meet up";

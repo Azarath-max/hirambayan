@@ -57,7 +57,7 @@ function readSavedLang(): Lang {
 }
 type MyTool = { id: string; title: string; category: string; listingType: string; isActive: boolean; availability?: string; createdAt?: string };
 type IncomingBooking = { id: string; status: string; borrowDays?: number; intendedUse?: string; handoffMethod?: string; handoffNote?: string | null; returnDueAt?: string; agreementSnapshot?: string | null; tool?: { title: string }; borrower?: { name: string; trustScore?: number; provenReports?: number } };
-const HANDOFF_LABELS: Record<string, string> = { MEETUP: "Meet up", PICKUP: "Pick up at owner", DELIVERY: "Delivery to be arranged" };
+const HANDOFF_LABELS: Record<string, string> = { MEETUP: "Meet up", PICKUP: "Pick up at owner", DELIVERY: "Delivery (see note)" };
 
 
 type CardPrefs = { cardColor?: string; customFrom?: string; customTo?: string };

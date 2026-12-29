@@ -22,6 +22,14 @@ const createBookingSchema = z.object({
   agreementAccepted: z.literal(true),
   agreementVersion: z.string().min(1).max(20).default("v1"),
   language: z.enum(["taglish", "tagalog", "bisaya", "english"]).optional(),
+}).superRefine((data, ctx) => {
+  if (data.handoffMethod === "DELIVERY" && (data.handoffNote?.trim().length ?? 0) < 3) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["handoffNote"],
+      message: "handoffNote is required for DELIVERY (min 3 characters)",
+    });
+  }
 });
 
 function addDays(date: Date, days: number): Date {
@@ -54,10 +62,10 @@ function buildAgreementSnapshot(input: {
     english: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
   }[lang];
   const handoffLabels: Record<AgreementLang, Record<HandoffMethod, string>> = {
-    taglish: { MEETUP: "Magkita sa ligtas na public place", PICKUP: "Kunin sa lugar ng owner", DELIVERY: "Delivery — pag-uusapan pa" },
-    tagalog: { MEETUP: "Magkita sa ligtas na pampublikong lugar", PICKUP: "Kunin sa lugar ng may-ari", DELIVERY: "Delivery — pag-uusapan pa" },
-    bisaya: { MEETUP: "Magkita sa luwas nga pampublikong lugar", PICKUP: "Kuhaon sa lugar sa tag-iya", DELIVERY: "Delivery — sabotan pa" },
-    english: { MEETUP: "Meet up in a safe public place", PICKUP: "Pick up at the owner's place", DELIVERY: "Delivery to be arranged" },
+    taglish: { MEETUP: "Magkita sa ligtas na public place", PICKUP: "Kunin sa lugar ng owner", DELIVERY: "Delivery — nakasaad sa handoff note" },
+    tagalog: { MEETUP: "Magkita sa ligtas na pampublikong lugar", PICKUP: "Kunin sa lugar ng may-ari", DELIVERY: "Delivery — nakasaad sa handoff note" },
+    bisaya: { MEETUP: "Magkita sa luwas nga pampublikong lugar", PICKUP: "Kuhaon sa lugar sa tag-iya", DELIVERY: "Delivery — nakasaad sa handoff note" },
+    english: { MEETUP: "Meet up in a safe public place", PICKUP: "Pick up at the owner's place", DELIVERY: "Delivery — as stated in handoff note" },
   };
   const handoffMethod: HandoffMethod = input.handoffMethod ?? "MEETUP";
   const handoffNote = input.handoffNote?.trim();

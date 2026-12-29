@@ -16,47 +16,89 @@ const HANDOFF_METHODS: HandoffMethod[] = ["MEETUP", "PICKUP", "DELIVERY"];
 const HANDOFF_COPY: Record<Lang, {
   title: string;
   noteLabel: string;
-  notePh: string;
+  quickLabel: string;
+  quickPlans: string[];
+  notePh: Record<HandoffMethod, string>;
   options: Record<HandoffMethod, { label: string; hint: string }>;
 }> = {
   taglish: {
     title: "Paano mo kukunin ang item?",
-    noteLabel: "Handoff note (optional)",
-    notePh: "e.g. Brgy hall 5pm, o Lalamove bayad ng borrower",
+    noteLabel: "Handoff note (required)",
+    quickLabel: "Quick delivery plan — i-tap para punan",
+    quickPlans: [
+      "Borrower mag-book ng courier at magbabayad (Lalamove/J&T)",
+      "Owner ang mag-aayos ng delivery; magkasundo sa fee",
+      "Meet halfway; sagot ng borrower ang pamasahe",
+    ],
+    notePh: {
+      MEETUP: "e.g. Barangay hall, 5pm",
+      PICKUP: "e.g. Sabado 10am sa gate ng owner",
+      DELIVERY: "Pumili ng quick plan o isulat ang detalye",
+    },
     options: {
       MEETUP: { label: "Meet up", hint: "Magkita sa ligtas at public na lugar." },
       PICKUP: { label: "Pick up", hint: "Kunin ang item sa lugar ng owner." },
-      DELIVERY: { label: "Delivery", hint: "I-arrange ng borrower at owner ang paghatid." },
+      DELIVERY: { label: "Delivery", hint: "I-tap ang quick plan sa baba o mag-type ng sariling usapan." },
     },
   },
   tagalog: {
     title: "Paano mo kukunin ang item?",
-    noteLabel: "Note sa pag-abot (opsyonal)",
-    notePh: "hal. Barangay hall 5pm, o Lalamove na sagot ng nanghiram",
+    noteLabel: "Note sa pag-abot (kailangan)",
+    quickLabel: "Mabilis na delivery plan — i-tap para lagyan",
+    quickPlans: [
+      "Mag-book ang nanghiram ng courier at siya ang magbabayad (Lalamove/J&T)",
+      "May-ari ang mag-aayos ng delivery; magkasundo sa fee",
+      "Magkita sa gitna; sagot ng nanghiram ang pamasahe",
+    ],
+    notePh: {
+      MEETUP: "hal. Barangay hall, 5pm",
+      PICKUP: "hal. Sabado 10am sa gate ng may-ari",
+      DELIVERY: "Pumili ng quick plan o isulat ang detalye",
+    },
     options: {
       MEETUP: { label: "Magkita", hint: "Magkita sa ligtas at pampublikong lugar." },
       PICKUP: { label: "Pick up", hint: "Kunin ang item sa lugar ng may-ari." },
-      DELIVERY: { label: "Delivery", hint: "Pag-usapan ng nanghiram at may-ari ang paghatid." },
+      DELIVERY: { label: "Delivery", hint: "I-tap ang quick plan sa ibaba o mag-type ng sariling usapan." },
     },
   },
   bisaya: {
     title: "Unsaon nimo pagkuha ang item?",
-    noteLabel: "Note sa pag-abot (opsyonal)",
-    notePh: "e.g. Barangay hall 5pm, o Lalamove nga bayad sa nanghulam",
+    noteLabel: "Note sa pag-abot (kinahanglan)",
+    quickLabel: "Dali nga delivery plan — i-tap para butangan",
+    quickPlans: [
+      "Mag-book ang nanghulam og courier ug siya ang mobayad (Lalamove/J&T)",
+      "Tag-iya ang mo-arrange sa delivery; magsabot sa fee",
+      "Magkita sa tunga; bayad sa nanghulam ang plete",
+    ],
+    notePh: {
+      MEETUP: "e.g. Barangay hall, 5pm",
+      PICKUP: "e.g. Sabado 10am sa gate sa tag-iya",
+      DELIVERY: "Pili og quick plan o isulat ang detalye",
+    },
     options: {
       MEETUP: { label: "Magkita", hint: "Magkita sa luwas ug pampublikong lugar." },
       PICKUP: { label: "Pick up", hint: "Kuhaon ang item sa lugar sa tag-iya." },
-      DELIVERY: { label: "Delivery", hint: "Sabotan sa nanghulam ug tag-iya ang paghatod." },
+      DELIVERY: { label: "Delivery", hint: "I-tap ang quick plan sa ubos o mag-type sa kaugalingong sabot." },
     },
   },
   english: {
     title: "How will you get the item?",
-    noteLabel: "Handoff note (optional)",
-    notePh: "e.g. Barangay hall at 5pm, or Lalamove paid by borrower",
+    noteLabel: "Handoff note (required)",
+    quickLabel: "Quick delivery plan — tap to fill",
+    quickPlans: [
+      "Borrower books courier and pays (Lalamove/J&T)",
+      "Owner arranges delivery; fee agreed in advance",
+      "Meet halfway; borrower covers fare",
+    ],
+    notePh: {
+      MEETUP: "e.g. Barangay hall, 5pm",
+      PICKUP: "e.g. Saturday 10am at owner's gate",
+      DELIVERY: "Pick a quick plan or type your own details",
+    },
     options: {
       MEETUP: { label: "Meet up", hint: "Meet in a safe public place." },
       PICKUP: { label: "Pick up", hint: "Collect the item from the owner's place." },
-      DELIVERY: { label: "Delivery", hint: "Borrower and owner arrange the delivery." },
+      DELIVERY: { label: "Delivery", hint: "Tap a quick plan below or type your own arrangement." },
     },
   },
 };
@@ -76,7 +118,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "I agree to the HiramBayan Borrowing Agreement",
     agreeText: "I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded. If the item is not returned or is overdue, the user may be subjected to legal matters.",
     submit: "Submit hiram request", sending: "Sending...",
-    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
+    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errHandoff: "Please add a handoff note (place/time or delivery plan).", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
     sent: "Hiram request sent", netErr: "Network error. Check API and try again.",
   },
   tagalog: {
@@ -89,7 +131,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "Sumasang-ayon ako sa HiramBayan Borrowing Agreement",
     agreeText: "Gagamitin ko ito para sa nakasaad na layunin, iingatan, at ibabalik sa o bago ang takdang petsa. Ang late na pagsasauli o maling paggamit ay maaaring magbawas ng trust score at maitala. Kapag hindi naibalik o overdue ang gamit, maaaring maharap ang user sa mga legal na usapin.",
     submit: "Ipadala ang hiling na hiramin", sending: "Ipinapadala...",
-    errLogin: "Mag-log in o gumawa muna ng account.", errTool: "Kailangan ang Tool ID.", errDays: "Ang araw ng hiram ay 1 hanggang 30.", errUse: "Pakilagay kung para saan mo gagamitin ang gamit.", errStart: "Ang start date ay dapat YYYY-MM-DD.", errDue: "Hindi makuha ang return due date.", errAgree: "Pumayag muna sa borrowing agreement bago ipadala.",
+    errLogin: "Mag-log in o gumawa muna ng account.", errTool: "Kailangan ang Tool ID.", errDays: "Ang araw ng hiram ay 1 hanggang 30.", errUse: "Pakilagay kung para saan mo gagamitin ang gamit.", errHandoff: "Pakilagay ang note sa pag-abot (lugar/oryas o delivery plan).", errStart: "Ang start date ay dapat YYYY-MM-DD.", errDue: "Hindi makuha ang return due date.", errAgree: "Pumayag muna sa borrowing agreement bago ipadala.",
     sent: "Naipadala ang hiling na hiramin", netErr: "Network error. Suriin ang API at subukan ulit.",
   },
   bisaya: {
@@ -102,7 +144,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "Mouyon ko sa HiramBayan Borrowing Agreement",
     agreeText: "Gamiton nako kini para sa giingon nga tuyo, atimanon, ug ibalik sa o sa dili pa ang takdang petsa. Ang ulahi nga pagbalik o sayop nga paggamit mahimong makapakunhod sa trust score ug ma-record. Kon dili mabalik o overdue ang gamit, mahimong atubangon sa user ang legal nga mga butang.",
     submit: "Ipadala ang hiram request", sending: "Gipadala...",
-    errLogin: "Pag-log in o paghimo una og account.", errTool: "Kinahanglan ang Tool ID.", errDays: "Ang adlaw sa hulam kinahanglan 1 hangtod 30.", errUse: "Palihog isuwat kung para asa nimo gamiton ang gamit.", errStart: "Ang start date kinahanglan YYYY-MM-DD.", errDue: "Dili makuha ang return due date.", errAgree: "Mouyon una sa borrowing agreement sa dili pa ipadala.",
+    errLogin: "Pag-log in o paghimo una og account.", errTool: "Kinahanglan ang Tool ID.", errDays: "Ang adlaw sa hulam kinahanglan 1 hangtod 30.", errUse: "Palihog isuwat kung para asa nimo gamiton ang gamit.", errHandoff: "Palihog ibutang ang note sa pag-abot (lugar/oryas o delivery plan).", errStart: "Ang start date kinahanglan YYYY-MM-DD.", errDue: "Dili makuha ang return due date.", errAgree: "Mouyon una sa borrowing agreement sa dili pa ipadala.",
     sent: "Naipadala ang hiram request", netErr: "Network error. Susiha ang API ug sulayi pag-usab.",
   },
   english: {
@@ -115,7 +157,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "I agree to the HiramBayan Borrowing Agreement",
     agreeText: "I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded. If the item is not returned or is overdue, the user may be subjected to legal matters.",
     submit: "Submit borrow request", sending: "Sending...",
-    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
+    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errHandoff: "Please add a handoff note (place/time or delivery plan).", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
     sent: "Borrow request sent", netErr: "Network error. Check API and try again.",
   },
 };
@@ -176,12 +218,21 @@ export default function BorrowScreen() {
     return addDays(startDate, daysNum);
   }, [startDate, daysNum]);
 
+  function chooseHandoffMethod(method: HandoffMethod) {
+    if (method !== "DELIVERY" && handoffCopy.quickPlans.includes(handoffNote.trim())) {
+      setHandoffNote("");
+    }
+    setHandoffMethod(method);
+  }
+
   async function submit() {
     setResult(null);
     if (!auth) return setResult(t.errLogin);
     if (!lockedToolId) return setResult(t.errTool);
     if (!Number.isFinite(daysNum) || daysNum < 1 || daysNum > 30) return setResult(t.errDays);
     if (intendedUse.trim().length < 3) return setResult(t.errUse);
+    const cleanHandoffNote = handoffNote.trim();
+    if (cleanHandoffNote.length < 3) return setResult(t.errHandoff);
     const start = addDays(startDate, 0);
     if (!start) return setResult(t.errStart);
     if (!returnDue) return setResult(t.errDue);
@@ -198,7 +249,7 @@ export default function BorrowScreen() {
           borrowDays: daysNum,
           intendedUse: intendedUse.trim(),
           handoffMethod,
-          ...(handoffNote.trim() ? { handoffNote: handoffNote.trim() } : {}),
+          handoffNote: cleanHandoffNote,
           agreementAccepted: true,
           agreementVersion: "v1",
           language: lang,
@@ -274,7 +325,7 @@ export default function BorrowScreen() {
               {HANDOFF_METHODS.map((method) => (
                 <HoverPressable
                   key={method}
-                  onPress={() => setHandoffMethod(method)}
+                  onPress={() => chooseHandoffMethod(method)}
                   style={[styles.handoffChip, handoffMethod === method && styles.handoffChipActive]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: handoffMethod === method }}
@@ -284,8 +335,26 @@ export default function BorrowScreen() {
               ))}
             </View>
             <Text style={styles.hint}>{handoffCopy.options[handoffMethod].hint}</Text>
+            {handoffMethod === "DELIVERY" ? (
+              <>
+                <Text style={styles.label}>{handoffCopy.quickLabel}</Text>
+                <View style={styles.handoffRow}>
+                  {handoffCopy.quickPlans.map((plan) => (
+                    <HoverPressable
+                      key={plan}
+                      onPress={() => setHandoffNote(plan)}
+                      style={[styles.quickChip, handoffNote.trim() === plan && styles.quickChipActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: handoffNote.trim() === plan }}
+                    >
+                      <Text style={[styles.quickChipText, handoffNote.trim() === plan && styles.quickChipTextActive]}>{plan}</Text>
+                    </HoverPressable>
+                  ))}
+                </View>
+              </>
+            ) : null}
             <Text style={styles.label}>{handoffCopy.noteLabel}</Text>
-            <TextInput style={styles.input} value={handoffNote} onChangeText={setHandoffNote} placeholder={handoffCopy.notePh} maxLength={200} />
+            <TextInput style={styles.input} value={handoffNote} onChangeText={setHandoffNote} placeholder={handoffCopy.notePh[handoffMethod]} maxLength={200} />
 
             <View style={styles.summary}>
               <Text style={styles.summaryTitle}>{t.dueTitle}</Text>
@@ -333,6 +402,10 @@ const styles = StyleSheet.create({
   handoffChipActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
   handoffChipText: { color: "#5B3A1A", fontWeight: "700", fontSize: 12 },
   handoffChipTextActive: { color: "#FFFDF7" },
+  quickChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#E6D6B8", maxWidth: "100%" },
+  quickChipActive: { backgroundColor: "#E7F2EA", borderColor: "#1E5B3F" },
+  quickChipText: { color: "#5B3A1A", fontWeight: "600", fontSize: 12, lineHeight: 17 },
+  quickChipTextActive: { color: "#1E5B3F", fontWeight: "800" },
   multiline: { minHeight: 80, textAlignVertical: "top" },
   summary: { backgroundColor: "#FFF1D6", borderRadius: 12, padding: 12, gap: 4 },
   summaryTitle: { fontSize: 12, fontWeight: "800", color: "#6A4A1E", textTransform: "uppercase" },
