@@ -194,7 +194,7 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
   }
 
   // Low-trust borrowers may only have one active borrow at a time.
-  const ACTIVE_BOOKING_STATUSES = ["PENDING", "APPROVED", "PICKED_UP", "OVERDUE"];
+  const ACTIVE_BOOKING_STATUSES = ["PENDING", "APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING", "OVERDUE"];
   if (borrower.trustScore < LOW_TRUST_THRESHOLD) {
     const activeCount = await prisma.booking.count({
       where: { borrowerId: req.auth!.userId, status: { in: ACTIVE_BOOKING_STATUSES } },
@@ -235,7 +235,7 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     const conflict = await tx.booking.findFirst({
       where: {
         toolId,
-        status: { in: ["APPROVED", "PICKED_UP"] },
+        status: { in: ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING"] },
         startDate: { lt: returnDueAt },
         returnDueAt: { gt: start },
       },
@@ -299,7 +299,7 @@ bookingsRouter.get("/incoming", requireAuth, async (req, res) => {
   return res.json({ bookings: enriched });
 });
 
-const statusSchema = z.object({ status: z.enum(["APPROVED", "DECLINED", "PICKED_UP", "CANCELLED"]) });
+const statusSchema = z.object({ status: z.enum(["APPROVED", "DECLINED", "PICKED_UP", "IN_TRANSIT", "RETURNING", "CANCELLED"]) });
 
 bookingsRouter.patch("/:id/status", requireAuth, async (req, res) => {
   const parsed = statusSchema.safeParse(req.body);
@@ -313,11 +313,15 @@ bookingsRouter.patch("/:id/status", requireAuth, async (req, res) => {
   const next = parsed.data.status;
   const isOwner = booking.tool.ownerId === req.auth!.userId;
   const isBorrower = booking.borrowerId === req.auth!.userId;
+  const isCourierDelivery = booking.handoffMethod === "DELIVERY" && ["BORROWER_COURIER", "OWNER_DELIVERY"].includes(booking.deliveryPlan ?? "");
 
   const allowed =
     (next === "APPROVED" && isOwner && booking.status === "PENDING") ||
     (next === "DECLINED" && isOwner && booking.status === "PENDING") ||
-    (next === "PICKED_UP" && isOwner && booking.status === "APPROVED") ||
+    (next === "IN_TRANSIT" && isOwner && booking.status === "APPROVED" && isCourierDelivery) ||
+    (next === "PICKED_UP" && isBorrower && ((isCourierDelivery && booking.status === "IN_TRANSIT") || (!isCourierDelivery && booking.status === "APPROVED"))) ||
+    (next === "PICKED_UP" && isOwner && booking.status === "APPROVED" && !isCourierDelivery) ||
+    (next === "RETURNING" && isBorrower && ["PICKED_UP", "OVERDUE"].includes(booking.status)) ||
     (next === "CANCELLED" && (isBorrower || isOwner) && ["PENDING", "APPROVED"].includes(booking.status));
 
   if (!allowed) {
@@ -335,7 +339,7 @@ bookingsRouter.patch("/:id/status", requireAuth, async (req, res) => {
         where: {
           toolId: booking.toolId,
           id: { not: bookingId },
-          status: { in: ["APPROVED", "PICKED_UP"] },
+          status: { in: ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING"] },
           startDate: { lt: booking.returnDueAt },
           returnDueAt: { gt: booking.startDate },
         },
@@ -351,9 +355,21 @@ bookingsRouter.patch("/:id/status", requireAuth, async (req, res) => {
 
   const toolTitle = booking.tool.title;
   if (next === "APPROVED") {
-    void pushToUser(booking.borrowerId, "Borrow request approved", `Your request for ${toolTitle} was approved.`, { bookingId }).catch(() => {});
+    void pushToUser(booking.borrowerId, "Borrow request approved", `Your request for ${toolTitle} was approved. Open My Bookings for the handoff steps.`, { bookingId }).catch(() => {});
   } else if (next === "DECLINED") {
     void pushToUser(booking.borrowerId, "Borrow request declined", `Your request for ${toolTitle} was declined.`, { bookingId }).catch(() => {});
+  } else if (next === "IN_TRANSIT") {
+    void pushToUser(booking.borrowerId, "Item on the way", `The item for ${toolTitle} has been handed over for delivery. Confirm receipt when it arrives.`, { bookingId }).catch(() => {});
+  } else if (next === "PICKED_UP") {
+    const confirmedByBorrower = req.auth!.userId === booking.borrowerId;
+    const notify = confirmedByBorrower ? booking.tool.ownerId : booking.borrowerId;
+    const title = confirmedByBorrower ? "Item received confirmed" : "Item handed over";
+    const message = confirmedByBorrower
+      ? `Borrower confirmed receipt of ${toolTitle}.`
+      : `The item ${toolTitle} was marked as handed over.`;
+    void pushToUser(notify, title, message, { bookingId }).catch(() => {});
+  } else if (next === "RETURNING") {
+    void pushToUser(booking.tool.ownerId, "Return on the way", `The borrower marked ${toolTitle} as sent/handed over for return. Confirm return once received.`, { bookingId }).catch(() => {});
   } else if (next === "CANCELLED") {
     const notify = booking.borrowerId === req.auth!.userId ? booking.tool.ownerId : booking.borrowerId;
     void pushToUser(notify, "Booking cancelled", `A booking for ${toolTitle} was cancelled.`, { bookingId }).catch(() => {});
@@ -402,7 +418,7 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
   if (booking.tool.ownerId !== req.auth!.userId) {
     return res.status(403).json({ error: { code: "FORBIDDEN", message: "Only the tool owner can confirm return" } });
   }
-  if (!["PICKED_UP", "OVERDUE"].includes(booking.status)) {
+  if (!["PICKED_UP", "OVERDUE", "RETURNING"].includes(booking.status)) {
     return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Booking cannot be marked returned in its current status" } });
   }
 
@@ -465,6 +481,7 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
     return { updatedBooking, borrower };
   });
 
+  void pushToUser(booking.borrowerId, "Return confirmed", `${booking.tool.title} was marked as returned.`, { bookingId }).catch(() => {});
   return res.json({
     booking: result.updatedBooking,
     borrower: result.borrower,

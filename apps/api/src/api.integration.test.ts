@@ -154,6 +154,22 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.equal(returned2.data.booking.trustDelta, 0);
     assert.equal(returned2.data.borrower.trustScore, 70);
 
+    // Non-courier handoff: either side can confirm handover, then the borrower marks the return as sent.
+    const pickupBooking = await book(borrower.token, tool1.id, { handoffMethod: "PICKUP", handoffNote: "Pick up at the gate" });
+    assert.equal(pickupBooking.status, 201, JSON.stringify(pickupBooking.data));
+    const pickupId = pickupBooking.data.booking.id as string;
+    assert.equal((await api(`/bookings/${pickupId}/status`, { method: "PATCH", token: owner.token, body: { status: "APPROVED" } })).status, 200);
+    const pickupByBorrower = await api(`/bookings/${pickupId}/status`, { method: "PATCH", token: borrower.token, body: { status: "PICKED_UP" } });
+    assert.equal(pickupByBorrower.status, 200, JSON.stringify(pickupByBorrower.data));
+    assert.equal(pickupByBorrower.data.booking.status, "PICKED_UP");
+    assert.equal((await api(`/bookings/${pickupId}/status`, { method: "PATCH", token: owner.token, body: { status: "RETURNING" } })).status, 403);
+    const returningPickup = await api(`/bookings/${pickupId}/status`, { method: "PATCH", token: borrower.token, body: { status: "RETURNING" } });
+    assert.equal(returningPickup.status, 200, JSON.stringify(returningPickup.data));
+    assert.equal(returningPickup.data.booking.status, "RETURNING");
+    const pickupReturned = await api(`/bookings/${pickupId}/return`, { method: "PATCH", token: owner.token, body: {} });
+    assert.equal(pickupReturned.status, 200, JSON.stringify(pickupReturned.data));
+    assert.equal(pickupReturned.data.booking.status, "RETURNED");
+
     const deliveryNote = "Deliver to 123 Mabini St, 3pm";
     const deliveryBooking = await book(borrower.token, tool2.id, { handoffMethod: "DELIVERY", deliveryPlan: "OWNER_DELIVERY", handoffNote: deliveryNote });
     assert.equal(deliveryBooking.status, 201, JSON.stringify(deliveryBooking.data));
@@ -163,6 +179,45 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.match(deliveryBooking.data.agreement.snapshot, /Handoff method: Delivery/);
     assert.match(deliveryBooking.data.agreement.snapshot, /Delivery plan: Owner ang mag-aayos ng delivery; magkasundo sa fee/);
     assert.match(deliveryBooking.data.agreement.snapshot, new RegExp(`Handoff note: ${deliveryNote}`));
+
+    // Courier delivery lifecycle: owner marks transit, borrower confirms receipt, borrower sends return, owner confirms return.
+    const deliveryId = deliveryBooking.data.booking.id as string;
+    const pendingReport = await api("/reports", { method: "POST", token: borrower.token, body: { bookingId: deliveryId, reason: "OTHER" } });
+    assert.equal(pendingReport.status, 400);
+    assert.equal(pendingReport.data.error.code, "INVALID_STATUS");
+    assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: owner2.token, body: { status: "APPROVED" } })).status, 200);
+    assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: borrower.token, body: { status: "PICKED_UP" } })).status, 403);
+    assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: owner2.token, body: { status: "PICKED_UP" } })).status, 403);
+    assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: borrower.token, body: { status: "IN_TRANSIT" } })).status, 403);
+    const ownerTransit = await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: owner2.token, body: { status: "IN_TRANSIT" } });
+    assert.equal(ownerTransit.status, 200, JSON.stringify(ownerTransit.data));
+    assert.equal(ownerTransit.data.booking.status, "IN_TRANSIT");
+
+    const toolsDuringTransit = await api("/tools");
+    const transitTool = toolsDuringTransit.data.tools.find((t: Json) => t.id === tool2.id);
+    assert.equal(transitTool.availability, "BORROWED");
+    assert.equal(transitTool.activeBooking.status, "IN_TRANSIT");
+
+    const receipt = await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: borrower.token, body: { status: "PICKED_UP" } });
+    assert.equal(receipt.status, 200, JSON.stringify(receipt.data));
+    assert.equal(receipt.data.booking.status, "PICKED_UP");
+    const returningDelivery = await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: borrower.token, body: { status: "RETURNING" } });
+    assert.equal(returningDelivery.status, 200, JSON.stringify(returningDelivery.data));
+    assert.equal(returningDelivery.data.booking.status, "RETURNING");
+    const returnedDelivery = await api(`/bookings/${deliveryId}/return`, { method: "PATCH", token: owner2.token, body: {} });
+    assert.equal(returnedDelivery.status, 200, JSON.stringify(returnedDelivery.data));
+    assert.equal(returnedDelivery.data.booking.status, "RETURNED");
+
+    // Reporting remains available after RETURNED so damaged items can still be reported.
+    const reportAfterReturn = await api("/reports", {
+      method: "POST",
+      token: borrower.token,
+      body: { bookingId: deliveryId, reason: "ITEM_RETURNED_BROKEN", details: "Returned with a cracked handle" },
+    });
+    assert.equal(reportAfterReturn.status, 201, JSON.stringify(reportAfterReturn.data));
+    const toolsAfterReturn = await api("/tools");
+    const returnedTool = toolsAfterReturn.data.tools.find((t: Json) => t.id === tool2.id);
+    assert.equal(returnedTool.availability, "AVAILABLE");
 
     // Report -> admin resolve -> trust penalty + audit event.
     const reportRes = await api("/reports", { method: "POST", token: borrower.token, body: { bookingId, reason: "OTHER", details: "Integration report" } });

@@ -39,7 +39,7 @@
 
 ## Trust / anti-alt-account rules
 - New accounts start at trust score `60`; `LOW_TRUST_THRESHOLD = 70`.
-- Low-trust borrowers (`trustScore < 70`) may have only one active booking (`PENDING`, `APPROVED`, `PICKED_UP`, `OVERDUE`).
+- Low-trust borrowers (`trustScore < 70`) may have only one active booking (`PENDING`, `APPROVED`, `IN_TRANSIT`, `PICKED_UP`, `RETURNING`, `OVERDUE`).
 - Trust scores are clamped to `0..100` on every change.
 - On-time return bonus (`+10`) is capped: once per borrower/owner pair and at most once per 7 days. `Booking.trustDelta` stores the applied delta.
 - Registration sends a random installation `deviceId` from the mobile app; the API stores only its SHA-256 hash in `User.deviceHash`.

@@ -24,7 +24,7 @@ Build "HiramBayan", a Filipino community tool-sharing app where kapitbahay can l
 - **Tool**: `id`, `ownerId` (FK User), `title`, `description`, `category`, `condition` (`NEW|GOOD|FAIR|WORN`), `photos` (JSON string array of URLs), `availabilityRules` (JSON: days/blackout notes), `depositCents?`, `feeCents?` (per day, optional), `isActive`, `createdAt`, `updatedAt`.  
   Relations: owner, bookings, reviews, reports. Index: `(ownerId, isActive)`, `(category)`.
 
-- **Booking**: `id`, `toolId`, `borrowerId`, `ownerId` (denormalized for queries), `startDate`, `borrowDays` (how long), `intendedUse` (what it will be used for), `returnDueAt` (when it must be returned), `status` (`PENDING|APPROVED|DECLINED|CANCELLED|PICKED_UP|RETURNED|OVERDUE`), `returnedAt?`, `violationType?` (`LATE_RETURN|DAMAGE|MISUSE|NO_SHOW`), `trustPenalty` (points deducted), `note?`, `createdAt`.  
+- **Booking**: `id`, `toolId`, `borrowerId`, `ownerId` (denormalized for queries), `startDate`, `borrowDays` (how long), `intendedUse` (what it will be used for), `returnDueAt` (when it must be returned), `status` (`PENDING|APPROVED|IN_TRANSIT|DECLINED|CANCELLED|PICKED_UP|RETURNING|RETURNED|OVERDUE`), `returnedAt?`, `violationType?` (`LATE_RETURN|DAMAGE|MISUSE|NO_SHOW`), `trustPenalty` (points deducted), `note?`, `createdAt`.  
   Relations: tool, borrower, owner. Index: `(toolId, startDate, returnDueAt)`, `(borrowerId)`, `(ownerId, status)`.
 - **Trust rule (actual feature):** on owner-confirmed return, if `returnedAt > returnDueAt` the booking is marked `LATE_RETURN` and borrower `trustScore` is reduced by `min(50, max(5, lateDays * 5))`.
 

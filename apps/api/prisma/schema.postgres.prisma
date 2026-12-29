@@ -75,7 +75,7 @@ model Booking {
   handoffMethod          String    @default("MEETUP") // MEETUP | PICKUP | DELIVERY
   deliveryPlan           String?   // BORROWER_COURIER | OWNER_DELIVERY | MEET_HALFWAY (DELIVERY only)
   handoffNote            String?   // meetup/pickup/delivery details
-  status                 String    @default("PENDING") // PENDING | APPROVED | DECLINED | PICKED_UP | RETURNED | CANCELLED | OVERDUE
+  status                 String    @default("PENDING") // PENDING | APPROVED | IN_TRANSIT | DECLINED | PICKED_UP | RETURNING | RETURNED | CANCELLED | OVERDUE
   note                   String?
   returnedAt             DateTime?
   violationType          String?   // e.g. LATE_RETURN | DAMAGE | MISUSE | NO_SHOW

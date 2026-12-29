@@ -46,10 +46,10 @@ reportsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(403).json({ error: { code: "FORBIDDEN", message: "You can only report bookings you are part of" } });
   }
 
-  // Only allow reports for bookings that have progressed or are overdue context
-  const allowedStatuses = ["APPROVED", "PICKED_UP", "RETURNED", "OVERDUE"];
+  // Reports stay open after return so damaged or problematic items can still be reported.
+  const allowedStatuses = ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING", "RETURNED", "OVERDUE"];
   if (!allowedStatuses.includes(booking.status)) {
-    return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Report can be filed after a booking is approved/picked up/returned/overdue" } });
+    return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Report can be filed after a booking is approved, in transit, picked up, returning, returned, or overdue" } });
   }
 
   const targetUserId = isBorrower ? booking.tool.ownerId : booking.borrowerId;

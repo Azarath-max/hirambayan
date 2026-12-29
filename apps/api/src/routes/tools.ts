@@ -67,7 +67,7 @@ toolsRouter.get("/", async (req, res) => {
     include: {
       owner: { select: { id: true, name: true, area: true } },
       bookings: {
-        where: { status: { in: ["APPROVED", "PICKED_UP"] } },
+        where: { status: { in: ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING"] } },
         select: { id: true, status: true, returnDueAt: true },
         take: 1,
       },
@@ -87,7 +87,7 @@ toolsRouter.get("/", async (req, res) => {
 toolsRouter.get("/mine", requireAuth, async (req, res) => {
   const tools = await prisma.tool.findMany({
     where: { ownerId: req.auth!.userId },
-    include: { bookings: { where: { status: { in: ["APPROVED", "PICKED_UP"] } }, select: { id: true, status: true, returnDueAt: true }, take: 1 } },
+    include: { bookings: { where: { status: { in: ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING"] } }, select: { id: true, status: true, returnDueAt: true }, take: 1 } },
     orderBy: { createdAt: "desc" },
   });
   const mapped = tools.map(({ bookings, ...tool }) => ({ ...tool, availability: bookings.length > 0 ? "BORROWED" : "AVAILABLE", activeBooking: bookings[0] ?? null }));

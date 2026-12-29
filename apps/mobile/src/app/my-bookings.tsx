@@ -32,6 +32,92 @@ function handoffDetail(b: Booking): string {
   return `Handoff: ${handoffText(b.handoffMethod)}${plan ? ` · Plan: ${plan}` : ""}${b.handoffNote ? ` · Note: ${b.handoffNote}` : ""}`;
 }
 
+const REPORTABLE_STATUSES = ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING", "RETURNED", "OVERDUE"];
+function canReport(status: string): boolean {
+  return REPORTABLE_STATUSES.includes(status);
+}
+function isCourierDelivery(b: Booking): boolean {
+  return b.handoffMethod === "DELIVERY" && (b.deliveryPlan === "BORROWER_COURIER" || b.deliveryPlan === "OWNER_DELIVERY");
+}
+
+function nextStepText(b: Booking, role: "borrower" | "owner"): string | null {
+  const due = b.returnDueAt.slice(0, 10);
+  const courier = isCourierDelivery(b);
+
+  if (role === "borrower") {
+    switch (b.status) {
+      case "PENDING":
+        return "Waiting for the owner to approve your request.";
+      case "APPROVED":
+        if (courier) {
+          if (b.deliveryPlan === "BORROWER_COURIER") {
+            return "Book a courier and share the pickup details with the owner. Once the owner hands the item to the courier, confirm receipt here when it arrives.";
+          }
+          return "The owner is arranging delivery. Once they mark the item as handed to the courier, confirm receipt here when it arrives.";
+        }
+        if (b.deliveryPlan === "MEET_HALFWAY") return "Meet the owner halfway, then confirm you received the item.";
+        if (b.handoffMethod === "PICKUP") return "Pick up the item from the owner's place, then confirm you received it.";
+        if (b.handoffMethod === "DELIVERY") return "Coordinate the item handoff with the owner, then confirm you received it.";
+        return "Meet the owner at the agreed place, then confirm you received the item.";
+      case "IN_TRANSIT":
+        return "The item is on the way. Confirm receipt when it arrives.";
+      case "PICKED_UP":
+        if (b.deliveryPlan === "BORROWER_COURIER") return `Return it by ${due}: book a courier to send it back, then mark the return as sent.`;
+        if (b.deliveryPlan === "OWNER_DELIVERY") return `Return it by ${due}: arrange the return handoff with the owner, then mark it as handed over.`;
+        if (b.deliveryPlan === "MEET_HALFWAY") return `Return it by ${due}: meet the owner halfway, then mark the return as handed over.`;
+        if (b.handoffMethod === "PICKUP") return `Return it by ${due} to the owner's place, then mark the return as handed over.`;
+        if (b.handoffMethod === "DELIVERY") return `Return it by ${due} using the agreed return handoff, then mark it as handed over.`;
+        return `Return it by ${due} at the agreed place, then mark the return as handed over.`;
+      case "RETURNING":
+        return "You marked the return as sent/handed over. Wait for the owner to confirm they received it.";
+      case "OVERDUE":
+        return "This return is overdue. Return the item now, then mark it as sent/handed over.";
+      case "RETURNED":
+        return "Return confirmed. If the item was damaged or something went wrong, you can still file a report below.";
+      default:
+        return null;
+    }
+  }
+
+  switch (b.status) {
+    case "PENDING":
+      return "Review the request. Approve it to start the handoff.";
+    case "APPROVED":
+      if (courier) {
+        if (b.deliveryPlan === "BORROWER_COURIER") {
+          return "The borrower will book the courier. Hand the item to the courier, then mark it as handed to the courier.";
+        }
+        return "Arrange the delivery with the borrower. Once the courier has the item, mark it as handed to the courier.";
+      }
+      if (b.deliveryPlan === "MEET_HALFWAY") return "Meet the borrower halfway, then mark the item as handed over.";
+      if (b.handoffMethod === "PICKUP") return "The borrower will pick up the item from your place. Mark it as handed over once they have it.";
+      if (b.handoffMethod === "DELIVERY") return "Arrange the item handoff with the borrower, then mark it as handed over.";
+      return "Meet the borrower at the agreed place, then mark the item as handed over.";
+    case "IN_TRANSIT":
+      return "The item is on the way. Wait for the borrower to confirm receipt.";
+    case "PICKED_UP":
+      return "The borrower has the item. Confirm the return once you receive it back.";
+    case "RETURNING":
+      return "The borrower marked the return as sent/handed over. Confirm the return once you receive the item.";
+    case "OVERDUE":
+      return "The return is overdue. Follow up with the borrower, then confirm the return once you receive the item.";
+    case "RETURNED":
+      return "Return confirmed. You can still report damage or other problems below.";
+    default:
+      return null;
+  }
+}
+
+type BookingAction = "approve" | "decline" | "picked_up" | "in_transit" | "returning" | "returned" | "cancel";
+const STATUS_BY_ACTION: Record<Exclude<BookingAction, "returned">, string> = {
+  approve: "APPROVED",
+  decline: "DECLINED",
+  picked_up: "PICKED_UP",
+  in_transit: "IN_TRANSIT",
+  returning: "RETURNING",
+  cancel: "CANCELLED",
+};
+
 const REASONS = [
   { value: "ITEM_RETURNED_BROKEN", label: "Item returned broken" },
   { value: "NO_RETURN", label: "No return / not returned" },
@@ -63,11 +149,11 @@ export default function MyBookingsScreen() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  async function act(id: string, action: "approve" | "decline" | "picked_up" | "returned" | "cancel") {
+  async function act(id: string, action: BookingAction) {
     setMsg(null); setBusyId(id);
     try {
       const path = action === "returned" ? `/bookings/${id}/return` : `/bookings/${id}/status`;
-      const body = action === "returned" ? {} : { status: action === "approve" ? "APPROVED" : action === "decline" ? "DECLINED" : action === "picked_up" ? "PICKED_UP" : "CANCELLED" };
+      const body = action === "returned" ? {} : { status: STATUS_BY_ACTION[action] };
       const res = await authFetch(path, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = (await res.json()) as { error?: { message?: string }; violation?: { message?: string } };
       if (!res.ok) { setMsg(data.error?.message ?? "Action failed"); }
@@ -111,7 +197,7 @@ export default function MyBookingsScreen() {
         {reportFor ? (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Report issue</Text>
-            <Text style={styles.muted}>Use this if an item was returned broken, not returned, or misused.</Text>
+            <Text style={styles.muted}>Use this for damaged, broken, not returned, or misused items. Reports stay available after the booking is returned.</Text>
             <View style={styles.actions}>
               {REASONS.map((r) => (
                 <HoverPressable key={r.value} onPress={() => setReason(r.value)} style={[styles.smallBtnAlt, reason === r.value && styles.smallBtnActive]}>
@@ -135,11 +221,19 @@ export default function MyBookingsScreen() {
               <Text style={styles.meta}>{b.status} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <Text style={styles.muted}>Use: {b.intendedUse}</Text>
               <Text style={styles.muted}>{handoffDetail(b)}</Text>
+              {nextStepText(b, "borrower") ? (
+                <View style={styles.nextStepBox}>
+                  <Text style={styles.nextStepLabel}>Next step</Text>
+                  <Text style={styles.nextStepText}>{nextStepText(b, "borrower")}</Text>
+                </View>
+              ) : null}
               {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully. Salamat sa maayos na pagbalik!"}</Text> : null}
               {b.trustPenalty ? <Text style={styles.penalty}>Trust penalty: -{b.trustPenalty}</Text> : null}
               <View style={styles.actions}>
                 {["PENDING", "APPROVED"].includes(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>Cancel</Text></HoverPressable>}
-                <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>
+                {((isCourierDelivery(b) && b.status === "IN_TRANSIT") || (!isCourierDelivery(b) && b.status === "APPROVED")) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Confirm item received</Text></HoverPressable>}
+                {["PICKED_UP", "OVERDUE"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returning")}><Text style={styles.smallBtnText}>{b.deliveryPlan === "BORROWER_COURIER" ? "Mark return sent" : "Mark return handed over"}</Text></HoverPressable>}
+                {canReport(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>}
               </View>
             </View>
           ))}
@@ -157,12 +251,20 @@ export default function MyBookingsScreen() {
               {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
               <Text style={styles.muted}>Use: {b.intendedUse} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <Text style={styles.muted}>{handoffDetail(b)}</Text>
+              {nextStepText(b, "owner") ? (
+                <View style={styles.nextStepBox}>
+                  <Text style={styles.nextStepLabel}>Next step</Text>
+                  <Text style={styles.nextStepText}>{nextStepText(b, "owner")}</Text>
+                </View>
+              ) : null}
+              {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully."}</Text> : null}
               <View style={styles.actions}>
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>Approve</Text></HoverPressable>}
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>Decline</Text></HoverPressable>}
-                {b.status === "APPROVED" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Mark picked up</Text></HoverPressable>}
-                {["APPROVED", "PICKED_UP", "OVERDUE"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returned")}><Text style={styles.smallBtnText}>Confirm return</Text></HoverPressable>}
-                <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>
+                {b.status === "APPROVED" && isCourierDelivery(b) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "in_transit")}><Text style={styles.smallBtnText}>Mark handed to courier</Text></HoverPressable>}
+                {b.status === "APPROVED" && !isCourierDelivery(b) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Mark handed over</Text></HoverPressable>}
+                {["PICKED_UP", "OVERDUE", "RETURNING"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returned")}><Text style={styles.smallBtnText}>Confirm return received</Text></HoverPressable>}
+                {canReport(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>}
               </View>
             </View>
           ))}
@@ -187,6 +289,9 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 15, fontWeight: "800", color: "#2D241C" },
   meta: { fontSize: 12, color: "#1E5B3F", fontWeight: "700" },
   muted: { fontSize: 13, color: "#6A5A45", lineHeight: 19 },
+  nextStepBox: { backgroundColor: "#F4F8F4", borderLeftWidth: 3, borderLeftColor: "#1E5B3F", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, marginTop: 4, gap: 2 },
+  nextStepLabel: { fontSize: 11, fontWeight: "800", color: "#1E5B3F", textTransform: "uppercase", letterSpacing: 0.4 },
+  nextStepText: { fontSize: 13, color: "#2D3A2F", lineHeight: 19 },
   penalty: { fontSize: 12, color: "#B33A2B", fontWeight: "700" },
   warnText: { fontSize: 12, color: "#A14A1A", fontWeight: "700", marginTop: 2 },
   successText: { fontSize: 12, color: "#1E7A45", fontWeight: "700", marginTop: 2 },

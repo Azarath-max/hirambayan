@@ -345,7 +345,7 @@ export default function AccountScreen() {
           </View>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t.whoBorrowed}</Text>
-            <Text style={styles.muted}>Only you can see this.</Text>
+            <Text style={styles.muted}>Only you can see this. Approve requests and manage handoffs in My Bookings.</Text>
             {incoming.length === 0 ? <Text style={styles.muted}>No borrow requests yet.</Text> : incoming.map((b) => (
               <View key={b.id} style={styles.listRow}>
                 <View style={{ flex: 1, gap: 4 }}>
@@ -370,6 +370,7 @@ export default function AccountScreen() {
                     </HoverPressable>
                   ) : null}
                   {openTerms === b.id && b.agreementSnapshot ? <Text style={styles.terms}>{b.agreementSnapshot}</Text> : null}
+                  <Link href="/my-bookings" asChild><HoverPressable><Text style={styles.linkText}>Manage in My Bookings</Text></HoverPressable></Link>
                 </View>
               </View>
             ))}
