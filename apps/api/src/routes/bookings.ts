@@ -10,6 +10,8 @@ export const bookingsRouter = Router();
 
 const HANDOFF_METHODS = ["MEETUP", "PICKUP", "DELIVERY"] as const;
 type HandoffMethod = (typeof HANDOFF_METHODS)[number];
+const DELIVERY_PLANS = ["BORROWER_COURIER", "OWNER_DELIVERY", "MEET_HALFWAY"] as const;
+type DeliveryPlan = (typeof DELIVERY_PLANS)[number];
 
 const createBookingSchema = z.object({
   toolId: z.string().min(1),
@@ -17,17 +19,26 @@ const createBookingSchema = z.object({
   borrowDays: z.number().int().min(1).max(30),
   intendedUse: z.string().min(3).max(300),
   handoffMethod: z.enum(HANDOFF_METHODS).default("MEETUP"),
+  deliveryPlan: z.enum(DELIVERY_PLANS).optional(),
   handoffNote: z.string().trim().max(200).optional(),
   note: z.string().max(500).optional(),
   agreementAccepted: z.literal(true),
   agreementVersion: z.string().min(1).max(20).default("v1"),
   language: z.enum(["taglish", "tagalog", "bisaya", "english"]).optional(),
 }).superRefine((data, ctx) => {
-  if (data.handoffMethod === "DELIVERY" && (data.handoffNote?.trim().length ?? 0) < 3) {
+  if (data.handoffMethod !== "DELIVERY") return;
+  if ((data.handoffNote?.trim().length ?? 0) < 3) {
     ctx.addIssue({
       code: "custom",
       path: ["handoffNote"],
       message: "handoffNote is required for DELIVERY (min 3 characters)",
+    });
+  }
+  if (!data.deliveryPlan) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["deliveryPlan"],
+      message: "deliveryPlan is required for DELIVERY",
     });
   }
 });
@@ -48,6 +59,7 @@ function buildAgreementSnapshot(input: {
   returnDueAt: Date;
   intendedUse: string;
   handoffMethod?: HandoffMethod;
+  deliveryPlan?: DeliveryPlan;
   handoffNote?: string;
   agreementVersion: string;
   language?: AgreementLang;
@@ -56,18 +68,41 @@ function buildAgreementSnapshot(input: {
   const due = input.returnDueAt.toISOString().slice(0, 10);
   const lang = input.language ?? "taglish";
   const labels = {
-    taglish: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
-    tagalog: { accepted: "Petsa ng pagpayag", borrower: "Nanghiram", owner: "May-ari/Nagpahiram", item: "Gamit", use: "Layunin ng paggamit", handoff: "Paraan ng pag-abot", handoffNote: "Note sa pag-abot", period: "Tagal ng hiram", days: "araw", start: "Petsa ng simula", due: "Takdang petsa ng pagsasauli", terms: "Mga Tuntunin" },
-    bisaya: { accepted: "Petsa sa pag-uyon", borrower: "Nanghulam", owner: "Tag-iya/Nagpahulam", item: "Gamit", use: "Tuyo sa paggamit", handoff: "Paagi sa pag-abot", handoffNote: "Note sa pag-abot", period: "Gidugayon sa hulam", days: "ka adlaw", start: "Petsa sa pagsugod", due: "Takdang petsa sa pagbalik", terms: "Mga Termino" },
-    english: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
+    taglish: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", deliveryPlan: "Delivery plan", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
+    tagalog: { accepted: "Petsa ng pagpayag", borrower: "Nanghiram", owner: "May-ari/Nagpahiram", item: "Gamit", use: "Layunin ng paggamit", handoff: "Paraan ng pag-abot", deliveryPlan: "Plano sa delivery", handoffNote: "Note sa pag-abot", period: "Tagal ng hiram", days: "araw", start: "Petsa ng simula", due: "Takdang petsa ng pagsasauli", terms: "Mga Tuntunin" },
+    bisaya: { accepted: "Petsa sa pag-uyon", borrower: "Nanghulam", owner: "Tag-iya/Nagpahulam", item: "Gamit", use: "Tuyo sa paggamit", handoff: "Paagi sa pag-abot", deliveryPlan: "Plano sa delivery", handoffNote: "Note sa pag-abot", period: "Gidugayon sa hulam", days: "ka adlaw", start: "Petsa sa pagsugod", due: "Takdang petsa sa pagbalik", terms: "Mga Termino" },
+    english: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", deliveryPlan: "Delivery plan", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
   }[lang];
   const handoffLabels: Record<AgreementLang, Record<HandoffMethod, string>> = {
-    taglish: { MEETUP: "Magkita sa ligtas na public place", PICKUP: "Kunin sa lugar ng owner", DELIVERY: "Delivery — nakasaad sa handoff note" },
-    tagalog: { MEETUP: "Magkita sa ligtas na pampublikong lugar", PICKUP: "Kunin sa lugar ng may-ari", DELIVERY: "Delivery — nakasaad sa handoff note" },
-    bisaya: { MEETUP: "Magkita sa luwas nga pampublikong lugar", PICKUP: "Kuhaon sa lugar sa tag-iya", DELIVERY: "Delivery — nakasaad sa handoff note" },
-    english: { MEETUP: "Meet up in a safe public place", PICKUP: "Pick up at the owner's place", DELIVERY: "Delivery — as stated in handoff note" },
+    taglish: { MEETUP: "Magkita sa ligtas na public place", PICKUP: "Kunin sa lugar ng owner", DELIVERY: "Delivery — nakasaad sa plano at note" },
+    tagalog: { MEETUP: "Magkita sa ligtas na pampublikong lugar", PICKUP: "Kunin sa lugar ng may-ari", DELIVERY: "Delivery — nakasaad sa plano at note" },
+    bisaya: { MEETUP: "Magkita sa luwas nga pampublikong lugar", PICKUP: "Kuhaon sa lugar sa tag-iya", DELIVERY: "Delivery — nakasaad sa plano ug note" },
+    english: { MEETUP: "Meet up in a safe public place", PICKUP: "Pick up at the owner's place", DELIVERY: "Delivery — as stated in plan and note" },
+  };
+  const deliveryPlanLabels: Record<AgreementLang, Record<DeliveryPlan, string>> = {
+    taglish: {
+      BORROWER_COURIER: "Borrower mag-book ng courier at magbabayad",
+      OWNER_DELIVERY: "Owner ang mag-aayos ng delivery; magkasundo sa fee",
+      MEET_HALFWAY: "Meet halfway; sagot ng borrower ang pamasahe",
+    },
+    tagalog: {
+      BORROWER_COURIER: "Mag-book ang nanghiram ng courier at siya ang magbabayad",
+      OWNER_DELIVERY: "May-ari ang mag-aayos ng delivery; magkasundo sa fee",
+      MEET_HALFWAY: "Magkita sa gitna; sagot ng nanghiram ang pamasahe",
+    },
+    bisaya: {
+      BORROWER_COURIER: "Mag-book ang nanghulam og courier ug siya ang mobayad",
+      OWNER_DELIVERY: "Tag-iya ang mo-arrange sa delivery; magsabot sa fee",
+      MEET_HALFWAY: "Magkita sa tunga; bayad sa nanghulam ang plete",
+    },
+    english: {
+      BORROWER_COURIER: "Borrower books courier and pays",
+      OWNER_DELIVERY: "Owner arranges delivery; fee agreed in advance",
+      MEET_HALFWAY: "Meet halfway; borrower covers fare",
+    },
   };
   const handoffMethod: HandoffMethod = input.handoffMethod ?? "MEETUP";
+  const deliveryPlan = input.deliveryPlan;
   const handoffNote = input.handoffNote?.trim();
   const terms = {
     taglish: [
@@ -112,6 +147,7 @@ function buildAgreementSnapshot(input: {
     `${labels.item}: ${input.toolTitle}`,
     `${labels.use}: ${input.intendedUse}`,
     `${labels.handoff}: ${handoffLabels[lang][handoffMethod]}`,
+    ...(handoffMethod === "DELIVERY" && deliveryPlan ? [`${labels.deliveryPlan}: ${deliveryPlanLabels[lang][deliveryPlan]}`] : []),
     ...(handoffNote ? [`${labels.handoffNote}: ${handoffNote}`] : []),
     `${labels.period}: ${input.borrowDays} ${labels.days}`,
     `${labels.start}: ${start}`,
@@ -128,7 +164,8 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   }
 
-  const { toolId, startDate, borrowDays, intendedUse, handoffMethod, handoffNote, note, agreementAccepted, agreementVersion, language } = parsed.data;
+  const { toolId, startDate, borrowDays, intendedUse, handoffMethod, deliveryPlan, handoffNote, note, agreementAccepted, agreementVersion, language } = parsed.data;
+  const cleanDeliveryPlan = handoffMethod === "DELIVERY" ? deliveryPlan : undefined;
   const cleanHandoffNote = handoffNote?.trim() || undefined;
   const start = new Date(startDate);
   if (Number.isNaN(start.getTime())) {
@@ -182,6 +219,7 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
     returnDueAt,
     intendedUse,
     handoffMethod,
+    deliveryPlan: cleanDeliveryPlan,
     handoffNote: cleanHandoffNote,
     agreementVersion,
     language,
@@ -213,6 +251,7 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
         borrowDays,
         intendedUse,
         handoffMethod,
+        deliveryPlan: cleanDeliveryPlan,
         handoffNote: cleanHandoffNote,
         note,
         agreementAccepted,

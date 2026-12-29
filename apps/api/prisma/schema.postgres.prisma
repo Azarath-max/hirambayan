@@ -73,7 +73,8 @@ model Booking {
   borrowDays             Int       // how long the item will be borrowed
   intendedUse            String    // what the borrower will use it for
   handoffMethod          String    @default("MEETUP") // MEETUP | PICKUP | DELIVERY
-  handoffNote            String?   // optional meetup/pickup/delivery details
+  deliveryPlan           String?   // BORROWER_COURIER | OWNER_DELIVERY | MEET_HALFWAY (DELIVERY only)
+  handoffNote            String?   // meetup/pickup/delivery details
   status                 String    @default("PENDING") // PENDING | APPROVED | DECLINED | PICKED_UP | RETURNED | CANCELLED | OVERDUE
   note                   String?
   returnedAt             DateTime?

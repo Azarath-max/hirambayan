@@ -58,7 +58,7 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     return res.data.tool as { id: string };
   }
 
-  async function book(token: string, toolId: string, handoff?: { handoffMethod?: string; handoffNote?: string }) {
+  async function book(token: string, toolId: string, handoff?: { handoffMethod?: string; deliveryPlan?: string; handoffNote?: string }) {
     return api("/bookings", {
       method: "POST",
       token,
@@ -105,6 +105,15 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.equal(blankDeliveryNote.status, 400);
     assert.equal(blankDeliveryNote.data.error.code, "VALIDATION_ERROR");
 
+    const missingDeliveryPlan = await book(borrower.token, tool1.id, { handoffMethod: "DELIVERY", handoffNote: "Deliver to Brgy hall" });
+    assert.equal(missingDeliveryPlan.status, 400);
+    assert.equal(missingDeliveryPlan.data.error.code, "VALIDATION_ERROR");
+    assert.ok(missingDeliveryPlan.data.error.details.fieldErrors.deliveryPlan);
+
+    const badDeliveryPlan = await book(borrower.token, tool1.id, { handoffMethod: "DELIVERY", deliveryPlan: "TELEPORT", handoffNote: "Deliver to Brgy hall" });
+    assert.equal(badDeliveryPlan.status, 400);
+    assert.equal(badDeliveryPlan.data.error.code, "VALIDATION_ERROR");
+
     const firstBooking = await book(borrower.token, tool1.id, { handoffMethod: "MEETUP", handoffNote: "Barangay hall, 5pm" });
     assert.equal(firstBooking.status, 201, JSON.stringify(firstBooking.data));
     const bookingId = firstBooking.data.booking.id as string;
@@ -145,12 +154,14 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.equal(returned2.data.booking.trustDelta, 0);
     assert.equal(returned2.data.borrower.trustScore, 70);
 
-    const deliveryNote = "Owner arranges delivery; fee agreed in advance";
-    const deliveryBooking = await book(borrower.token, tool2.id, { handoffMethod: "DELIVERY", handoffNote: deliveryNote });
+    const deliveryNote = "Deliver to 123 Mabini St, 3pm";
+    const deliveryBooking = await book(borrower.token, tool2.id, { handoffMethod: "DELIVERY", deliveryPlan: "OWNER_DELIVERY", handoffNote: deliveryNote });
     assert.equal(deliveryBooking.status, 201, JSON.stringify(deliveryBooking.data));
     assert.equal(deliveryBooking.data.booking.handoffMethod, "DELIVERY");
+    assert.equal(deliveryBooking.data.booking.deliveryPlan, "OWNER_DELIVERY");
     assert.equal(deliveryBooking.data.booking.handoffNote, deliveryNote);
     assert.match(deliveryBooking.data.agreement.snapshot, /Handoff method: Delivery/);
+    assert.match(deliveryBooking.data.agreement.snapshot, /Delivery plan: Owner ang mag-aayos ng delivery; magkasundo sa fee/);
     assert.match(deliveryBooking.data.agreement.snapshot, new RegExp(`Handoff note: ${deliveryNote}`));
 
     // Report -> admin resolve -> trust penalty + audit event.

@@ -7,98 +7,100 @@ import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 import { TrustScoreText } from "../components/TrustScoreText";
 
 type BookingResponse = {
-  booking?: { id: string; status: string; returnDueAt: string; borrowDays: number; intendedUse: string; handoffMethod?: string; handoffNote?: string | null };
+  booking?: { id: string; status: string; returnDueAt: string; borrowDays: number; intendedUse: string; handoffMethod?: string; deliveryPlan?: string | null; handoffNote?: string | null };
   error?: { message?: string; code?: string; details?: unknown };
 };
 type Lang = "taglish" | "bisaya" | "tagalog" | "english";
 type HandoffMethod = "MEETUP" | "PICKUP" | "DELIVERY";
+type DeliveryPlan = "BORROWER_COURIER" | "OWNER_DELIVERY" | "MEET_HALFWAY";
 const HANDOFF_METHODS: HandoffMethod[] = ["MEETUP", "PICKUP", "DELIVERY"];
+const DELIVERY_PLANS: DeliveryPlan[] = ["BORROWER_COURIER", "OWNER_DELIVERY", "MEET_HALFWAY"];
 const HANDOFF_COPY: Record<Lang, {
   title: string;
   noteLabel: string;
-  quickLabel: string;
-  quickPlans: string[];
+  deliveryPlanLabel: string;
+  deliveryPlans: Record<DeliveryPlan, string>;
   notePh: Record<HandoffMethod, string>;
   options: Record<HandoffMethod, { label: string; hint: string }>;
 }> = {
   taglish: {
     title: "Paano mo kukunin ang item?",
     noteLabel: "Handoff note (required)",
-    quickLabel: "Quick delivery plan — i-tap para punan",
-    quickPlans: [
-      "Borrower mag-book ng courier at magbabayad (Lalamove/J&T)",
-      "Owner ang mag-aayos ng delivery; magkasundo sa fee",
-      "Meet halfway; sagot ng borrower ang pamasahe",
-    ],
+    deliveryPlanLabel: "Delivery plan (required)",
+    deliveryPlans: {
+      BORROWER_COURIER: "Borrower mag-book ng courier at magbabayad (Lalamove/J&T)",
+      OWNER_DELIVERY: "Owner ang mag-aayos ng delivery; magkasundo sa fee",
+      MEET_HALFWAY: "Meet halfway; sagot ng borrower ang pamasahe",
+    },
     notePh: {
       MEETUP: "e.g. Barangay hall, 5pm",
       PICKUP: "e.g. Sabado 10am sa gate ng owner",
-      DELIVERY: "Pumili ng quick plan o isulat ang detalye",
+      DELIVERY: "Delivery address, landmark, at preferred time",
     },
     options: {
       MEETUP: { label: "Meet up", hint: "Magkita sa ligtas at public na lugar." },
       PICKUP: { label: "Pick up", hint: "Kunin ang item sa lugar ng owner." },
-      DELIVERY: { label: "Delivery", hint: "I-tap ang quick plan sa baba o mag-type ng sariling usapan." },
+      DELIVERY: { label: "Delivery", hint: "Piliin ang delivery plan, tapos ilagay ang address/landmark at oras sa note." },
     },
   },
   tagalog: {
     title: "Paano mo kukunin ang item?",
     noteLabel: "Note sa pag-abot (kailangan)",
-    quickLabel: "Mabilis na delivery plan — i-tap para lagyan",
-    quickPlans: [
-      "Mag-book ang nanghiram ng courier at siya ang magbabayad (Lalamove/J&T)",
-      "May-ari ang mag-aayos ng delivery; magkasundo sa fee",
-      "Magkita sa gitna; sagot ng nanghiram ang pamasahe",
-    ],
+    deliveryPlanLabel: "Plano sa delivery (kailangan)",
+    deliveryPlans: {
+      BORROWER_COURIER: "Mag-book ang nanghiram ng courier at siya ang magbabayad (Lalamove/J&T)",
+      OWNER_DELIVERY: "May-ari ang mag-aayos ng delivery; magkasundo sa fee",
+      MEET_HALFWAY: "Magkita sa gitna; sagot ng nanghiram ang pamasahe",
+    },
     notePh: {
       MEETUP: "hal. Barangay hall, 5pm",
       PICKUP: "hal. Sabado 10am sa gate ng may-ari",
-      DELIVERY: "Pumili ng quick plan o isulat ang detalye",
+      DELIVERY: "Address ng delivery, landmark, at oras",
     },
     options: {
       MEETUP: { label: "Magkita", hint: "Magkita sa ligtas at pampublikong lugar." },
       PICKUP: { label: "Pick up", hint: "Kunin ang item sa lugar ng may-ari." },
-      DELIVERY: { label: "Delivery", hint: "I-tap ang quick plan sa ibaba o mag-type ng sariling usapan." },
+      DELIVERY: { label: "Delivery", hint: "Pumili ng plano sa delivery, tapos ilagay ang address/landmark at oras sa note." },
     },
   },
   bisaya: {
     title: "Unsaon nimo pagkuha ang item?",
     noteLabel: "Note sa pag-abot (kinahanglan)",
-    quickLabel: "Dali nga delivery plan — i-tap para butangan",
-    quickPlans: [
-      "Mag-book ang nanghulam og courier ug siya ang mobayad (Lalamove/J&T)",
-      "Tag-iya ang mo-arrange sa delivery; magsabot sa fee",
-      "Magkita sa tunga; bayad sa nanghulam ang plete",
-    ],
+    deliveryPlanLabel: "Plano sa delivery (kinahanglan)",
+    deliveryPlans: {
+      BORROWER_COURIER: "Mag-book ang nanghulam og courier ug siya ang mobayad (Lalamove/J&T)",
+      OWNER_DELIVERY: "Tag-iya ang mo-arrange sa delivery; magsabot sa fee",
+      MEET_HALFWAY: "Magkita sa tunga; bayad sa nanghulam ang plete",
+    },
     notePh: {
       MEETUP: "e.g. Barangay hall, 5pm",
       PICKUP: "e.g. Sabado 10am sa gate sa tag-iya",
-      DELIVERY: "Pili og quick plan o isulat ang detalye",
+      DELIVERY: "Address sa delivery, landmark, ug oras",
     },
     options: {
       MEETUP: { label: "Magkita", hint: "Magkita sa luwas ug pampublikong lugar." },
       PICKUP: { label: "Pick up", hint: "Kuhaon ang item sa lugar sa tag-iya." },
-      DELIVERY: { label: "Delivery", hint: "I-tap ang quick plan sa ubos o mag-type sa kaugalingong sabot." },
+      DELIVERY: { label: "Delivery", hint: "Pili og plano sa delivery, unya ibutang ang address/landmark ug oras sa note." },
     },
   },
   english: {
     title: "How will you get the item?",
     noteLabel: "Handoff note (required)",
-    quickLabel: "Quick delivery plan — tap to fill",
-    quickPlans: [
-      "Borrower books courier and pays (Lalamove/J&T)",
-      "Owner arranges delivery; fee agreed in advance",
-      "Meet halfway; borrower covers fare",
-    ],
+    deliveryPlanLabel: "Delivery plan (required)",
+    deliveryPlans: {
+      BORROWER_COURIER: "Borrower books courier and pays (Lalamove/J&T)",
+      OWNER_DELIVERY: "Owner arranges delivery; fee agreed in advance",
+      MEET_HALFWAY: "Meet halfway; borrower covers fare",
+    },
     notePh: {
       MEETUP: "e.g. Barangay hall, 5pm",
       PICKUP: "e.g. Saturday 10am at owner's gate",
-      DELIVERY: "Pick a quick plan or type your own details",
+      DELIVERY: "Delivery address, landmark, and preferred time",
     },
     options: {
       MEETUP: { label: "Meet up", hint: "Meet in a safe public place." },
       PICKUP: { label: "Pick up", hint: "Collect the item from the owner's place." },
-      DELIVERY: { label: "Delivery", hint: "Tap a quick plan below or type your own arrangement." },
+      DELIVERY: { label: "Delivery", hint: "Choose a delivery plan, then add the address/landmark and time in the note." },
     },
   },
 };
@@ -118,7 +120,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "I agree to the HiramBayan Borrowing Agreement",
     agreeText: "I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded. If the item is not returned or is overdue, the user may be subjected to legal matters.",
     submit: "Submit hiram request", sending: "Sending...",
-    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errHandoff: "Please add a handoff note (place/time or delivery plan).", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
+    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errHandoff: "Please add a handoff note (place/time or delivery details).", errDeliveryPlan: "Please choose a delivery plan.", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
     sent: "Hiram request sent", netErr: "Network error. Check API and try again.",
   },
   tagalog: {
@@ -131,7 +133,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "Sumasang-ayon ako sa HiramBayan Borrowing Agreement",
     agreeText: "Gagamitin ko ito para sa nakasaad na layunin, iingatan, at ibabalik sa o bago ang takdang petsa. Ang late na pagsasauli o maling paggamit ay maaaring magbawas ng trust score at maitala. Kapag hindi naibalik o overdue ang gamit, maaaring maharap ang user sa mga legal na usapin.",
     submit: "Ipadala ang hiling na hiramin", sending: "Ipinapadala...",
-    errLogin: "Mag-log in o gumawa muna ng account.", errTool: "Kailangan ang Tool ID.", errDays: "Ang araw ng hiram ay 1 hanggang 30.", errUse: "Pakilagay kung para saan mo gagamitin ang gamit.", errHandoff: "Pakilagay ang note sa pag-abot (lugar/oryas o delivery plan).", errStart: "Ang start date ay dapat YYYY-MM-DD.", errDue: "Hindi makuha ang return due date.", errAgree: "Pumayag muna sa borrowing agreement bago ipadala.",
+    errLogin: "Mag-log in o gumawa muna ng account.", errTool: "Kailangan ang Tool ID.", errDays: "Ang araw ng hiram ay 1 hanggang 30.", errUse: "Pakilagay kung para saan mo gagamitin ang gamit.", errHandoff: "Pakilagay ang note sa pag-abot (lugar/oryas o detalye ng delivery).", errDeliveryPlan: "Pumili ng plano sa delivery.", errStart: "Ang start date ay dapat YYYY-MM-DD.", errDue: "Hindi makuha ang return due date.", errAgree: "Pumayag muna sa borrowing agreement bago ipadala.",
     sent: "Naipadala ang hiling na hiramin", netErr: "Network error. Suriin ang API at subukan ulit.",
   },
   bisaya: {
@@ -144,7 +146,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "Mouyon ko sa HiramBayan Borrowing Agreement",
     agreeText: "Gamiton nako kini para sa giingon nga tuyo, atimanon, ug ibalik sa o sa dili pa ang takdang petsa. Ang ulahi nga pagbalik o sayop nga paggamit mahimong makapakunhod sa trust score ug ma-record. Kon dili mabalik o overdue ang gamit, mahimong atubangon sa user ang legal nga mga butang.",
     submit: "Ipadala ang hiram request", sending: "Gipadala...",
-    errLogin: "Pag-log in o paghimo una og account.", errTool: "Kinahanglan ang Tool ID.", errDays: "Ang adlaw sa hulam kinahanglan 1 hangtod 30.", errUse: "Palihog isuwat kung para asa nimo gamiton ang gamit.", errHandoff: "Palihog ibutang ang note sa pag-abot (lugar/oryas o delivery plan).", errStart: "Ang start date kinahanglan YYYY-MM-DD.", errDue: "Dili makuha ang return due date.", errAgree: "Mouyon una sa borrowing agreement sa dili pa ipadala.",
+    errLogin: "Pag-log in o paghimo una og account.", errTool: "Kinahanglan ang Tool ID.", errDays: "Ang adlaw sa hulam kinahanglan 1 hangtod 30.", errUse: "Palihog isuwat kung para asa nimo gamiton ang gamit.", errHandoff: "Palihog ibutang ang note sa pag-abot (lugar/oryas o detalye sa delivery).", errDeliveryPlan: "Pili og plano sa delivery.", errStart: "Ang start date kinahanglan YYYY-MM-DD.", errDue: "Dili makuha ang return due date.", errAgree: "Mouyon una sa borrowing agreement sa dili pa ipadala.",
     sent: "Naipadala ang hiram request", netErr: "Network error. Susiha ang API ug sulayi pag-usab.",
   },
   english: {
@@ -157,7 +159,7 @@ const COPY: Record<Lang, any> = {
     agreeTitle: "I agree to the HiramBayan Borrowing Agreement",
     agreeText: "I will use it for the stated purpose, care for it, and return it on or before the due date. Late return or misuse may deduct trust score and be recorded. If the item is not returned or is overdue, the user may be subjected to legal matters.",
     submit: "Submit borrow request", sending: "Sending...",
-    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errHandoff: "Please add a handoff note (place/time or delivery plan).", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
+    errLogin: "Please log in / create an account first.", errTool: "Tool ID is required.", errDays: "Borrow days must be 1 to 30.", errUse: "Please enter what you'll use the tool for.", errHandoff: "Please add a handoff note (place/time or delivery details).", errDeliveryPlan: "Please choose a delivery plan.", errStart: "Start date must be YYYY-MM-DD.", errDue: "Return due date could not be computed.", errAgree: "Please agree to the borrowing agreement before submitting.",
     sent: "Borrow request sent", netErr: "Network error. Check API and try again.",
   },
 };
@@ -190,6 +192,7 @@ export default function BorrowScreen() {
   const [borrowDays, setBorrowDays] = useState("3");
   const [intendedUse, setIntendedUse] = useState("");
   const [handoffMethod, setHandoffMethod] = useState<HandoffMethod>("MEETUP");
+  const [deliveryPlan, setDeliveryPlan] = useState<DeliveryPlan | null>(null);
   const [handoffNote, setHandoffNote] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -219,9 +222,7 @@ export default function BorrowScreen() {
   }, [startDate, daysNum]);
 
   function chooseHandoffMethod(method: HandoffMethod) {
-    if (method !== "DELIVERY" && handoffCopy.quickPlans.includes(handoffNote.trim())) {
-      setHandoffNote("");
-    }
+    if (method !== "DELIVERY") setDeliveryPlan(null);
     setHandoffMethod(method);
   }
 
@@ -233,6 +234,7 @@ export default function BorrowScreen() {
     if (intendedUse.trim().length < 3) return setResult(t.errUse);
     const cleanHandoffNote = handoffNote.trim();
     if (cleanHandoffNote.length < 3) return setResult(t.errHandoff);
+    if (handoffMethod === "DELIVERY" && !deliveryPlan) return setResult(t.errDeliveryPlan);
     const start = addDays(startDate, 0);
     if (!start) return setResult(t.errStart);
     if (!returnDue) return setResult(t.errDue);
@@ -249,6 +251,7 @@ export default function BorrowScreen() {
           borrowDays: daysNum,
           intendedUse: intendedUse.trim(),
           handoffMethod,
+          ...(handoffMethod === "DELIVERY" && deliveryPlan ? { deliveryPlan } : {}),
           handoffNote: cleanHandoffNote,
           agreementAccepted: true,
           agreementVersion: "v1",
@@ -337,17 +340,17 @@ export default function BorrowScreen() {
             <Text style={styles.hint}>{handoffCopy.options[handoffMethod].hint}</Text>
             {handoffMethod === "DELIVERY" ? (
               <>
-                <Text style={styles.label}>{handoffCopy.quickLabel}</Text>
+                <Text style={styles.label}>{handoffCopy.deliveryPlanLabel}</Text>
                 <View style={styles.handoffRow}>
-                  {handoffCopy.quickPlans.map((plan) => (
+                  {DELIVERY_PLANS.map((plan) => (
                     <HoverPressable
                       key={plan}
-                      onPress={() => setHandoffNote(plan)}
-                      style={[styles.quickChip, handoffNote.trim() === plan && styles.quickChipActive]}
+                      onPress={() => setDeliveryPlan(plan)}
+                      style={[styles.quickChip, deliveryPlan === plan && styles.quickChipActive]}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: handoffNote.trim() === plan }}
+                      accessibilityState={{ selected: deliveryPlan === plan }}
                     >
-                      <Text style={[styles.quickChipText, handoffNote.trim() === plan && styles.quickChipTextActive]}>{plan}</Text>
+                      <Text style={[styles.quickChipText, deliveryPlan === plan && styles.quickChipTextActive]}>{handoffCopy.deliveryPlans[plan]}</Text>
                     </HoverPressable>
                   ))}
                 </View>

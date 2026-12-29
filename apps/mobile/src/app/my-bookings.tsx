@@ -8,7 +8,7 @@ import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
-  handoffMethod?: string; handoffNote?: string | null;
+  handoffMethod?: string; deliveryPlan?: string | null; handoffNote?: string | null;
   tool: { id: string; title: string; category: string; ownerId?: string };
   borrowerId?: string;
   borrower?: { id: string; name: string; trustScore: number; provenReports?: number };
@@ -17,10 +17,19 @@ type Booking = {
 const HANDOFF_LABELS: Record<string, string> = {
   MEETUP: "Meet up",
   PICKUP: "Pick up at owner",
-  DELIVERY: "Delivery (see note)",
+  DELIVERY: "Delivery",
 };
 function handoffText(method?: string | null): string {
   return HANDOFF_LABELS[method ?? "MEETUP"] ?? method ?? "Meet up";
+}
+const DELIVERY_PLAN_LABELS: Record<string, string> = {
+  BORROWER_COURIER: "Borrower books courier and pays",
+  OWNER_DELIVERY: "Owner arranges delivery; fee agreed",
+  MEET_HALFWAY: "Meet halfway; borrower covers fare",
+};
+function handoffDetail(b: Booking): string {
+  const plan = b.handoffMethod === "DELIVERY" && b.deliveryPlan ? DELIVERY_PLAN_LABELS[b.deliveryPlan] ?? b.deliveryPlan : null;
+  return `Handoff: ${handoffText(b.handoffMethod)}${plan ? ` · Plan: ${plan}` : ""}${b.handoffNote ? ` · Note: ${b.handoffNote}` : ""}`;
 }
 
 const REASONS = [
@@ -125,7 +134,7 @@ export default function MyBookingsScreen() {
               <Text style={styles.itemTitle}>{b.tool.title}</Text>
               <Text style={styles.meta}>{b.status} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <Text style={styles.muted}>Use: {b.intendedUse}</Text>
-              <Text style={styles.muted}>Handoff: {handoffText(b.handoffMethod)}{b.handoffNote ? ` · ${b.handoffNote}` : ""}</Text>
+              <Text style={styles.muted}>{handoffDetail(b)}</Text>
               {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully. Salamat sa maayos na pagbalik!"}</Text> : null}
               {b.trustPenalty ? <Text style={styles.penalty}>Trust penalty: -{b.trustPenalty}</Text> : null}
               <View style={styles.actions}>
@@ -147,7 +156,7 @@ export default function MyBookingsScreen() {
               {typeof b.borrower?.provenReports === "number" && b.borrower.provenReports > 0 ? <Text style={styles.warnText}>Proven reports: {b.borrower.provenReports} (resolved)</Text> : null}
               {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>Low trust score - review carefully before approving.</Text> : null}
               <Text style={styles.muted}>Use: {b.intendedUse} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
-              <Text style={styles.muted}>Handoff: {handoffText(b.handoffMethod)}{b.handoffNote ? ` · ${b.handoffNote}` : ""}</Text>
+              <Text style={styles.muted}>{handoffDetail(b)}</Text>
               <View style={styles.actions}>
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>Approve</Text></HoverPressable>}
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>Decline</Text></HoverPressable>}
