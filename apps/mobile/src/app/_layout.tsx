@@ -64,6 +64,7 @@ export default function RootLayout() {
         <Stack.Screen name="account" options={{ title: "Account", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="settings" options={{ title: "Settings", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="borrow" options={{ title: "Hiram Request", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="borrow-success" options={{ title: "Request Sent", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="list-item" options={{ title: "Post Item", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="post-success" options={{ title: "Item Posted", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="my-bookings" options={{ title: "My Bookings", headerLeft: () => <BackHome /> }} />

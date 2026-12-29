@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Link, useLocalSearchParams } from "expo-router";
+import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { API_BASE_URL, useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
@@ -180,6 +180,7 @@ function addDays(dateStr: string, days: number): Date | null {
 
 export default function BorrowScreen() {
   const { auth, authFetch } = useAuth();
+  const router = useRouter();
   const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const params = useLocalSearchParams<{ toolId?: string }>();
   const lockedToolId = typeof params.toolId === "string" ? params.toolId.trim() : "";
@@ -264,9 +265,17 @@ export default function BorrowScreen() {
         return;
       }
       const due = new Date(data.booking.returnDueAt).toISOString().slice(0, 10);
-      const handoffLabel = handoffCopy.options[handoffMethod].label;
-      setResult(`${t.sent} (${data.booking.status}). ${t.dueTitle}: ${due}. ${t.handoffResult}: ${handoffLabel}. ID: ${data.booking.id}`);
-      Alert.alert(t.sent, `${t.dueTitle}: ${due} · ${t.handoffResult}: ${handoffLabel}`);
+      router.replace({
+        pathname: "/borrow-success",
+        params: {
+          id: data.booking.id,
+          status: data.booking.status,
+          due,
+          item: toolInfo?.title ?? "",
+          handoff: handoffCopy.options[handoffMethod].label,
+          ...(handoffMethod === "DELIVERY" && deliveryPlan ? { deliveryPlan: handoffCopy.deliveryPlans[deliveryPlan] } : {}),
+        },
+      });
     } catch {
       setResult(t.netErr);
     } finally {
