@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { useMessages } from "../lib/messages";
@@ -98,6 +98,117 @@ const VARIANT_FIELDS: Record<Variant, FieldDef[]> = {
   ],
 };
 
+const DATE_KEYS = new Set<FieldKey>(["pickupDate", "meetupDate"]);
+
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+function toDateStr(y: number, m: number, d: number) {
+  return `${y}-${pad2(m + 1)}-${pad2(d)}`;
+}
+function parseDateStr(v: string): { y: number; m: number; d: number } | null {
+  const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(v.trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  const dt = new Date(y, mo, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo || dt.getDate() !== d) return null;
+  return { y, m: mo, d };
+}
+
+function CalendarModal({
+  visible,
+  value,
+  onSelect,
+  onClose,
+  title,
+  cal,
+}: {
+  visible: boolean;
+  value: string;
+  onSelect: (value: string) => void;
+  onClose: () => void;
+  title: string;
+  cal: CalCopy;
+}) {
+  const today = new Date();
+  const parsed = parseDateStr(value);
+  const [viewYear, setViewYear] = useState<number>(parsed?.y ?? today.getFullYear());
+  const [viewMonth, setViewMonth] = useState<number>(parsed?.m ?? today.getMonth());
+
+  const first = new Date(viewYear, viewMonth, 1);
+  const startDow = first.getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < startDow; i += 1) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  function prevMonth() {
+    const d = new Date(viewYear, viewMonth - 1, 1);
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+  }
+  function nextMonth() {
+    const d = new Date(viewYear, viewMonth + 1, 1);
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+  }
+
+  const selected = parseDateStr(value);
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.calBackdrop} onPress={onClose}>
+        <Pressable style={styles.calCard} onPress={(e) => e.stopPropagation()}>
+          <Text style={styles.calTitle}>{title}</Text>
+          <View style={styles.calHeader}>
+            <Pressable onPress={prevMonth} style={styles.calNavBtn} accessibilityRole="button" accessibilityLabel={cal.prevMonth}>
+              <Text style={styles.calNavText}>‹</Text>
+            </Pressable>
+            <Text style={styles.calMonth}>{cal.months[viewMonth]} {viewYear}</Text>
+            <Pressable onPress={nextMonth} style={styles.calNavBtn} accessibilityRole="button" accessibilityLabel={cal.nextMonth}>
+              <Text style={styles.calNavText}>›</Text>
+            </Pressable>
+          </View>
+          <View style={styles.calWeekRow}>
+            {cal.weekdays.map((w) => (
+              <Text key={w} style={styles.calWeekCell}>{w}</Text>
+            ))}
+          </View>
+          <View style={styles.calGrid}>
+            {cells.map((day, idx) => {
+              if (day == null) return <View key={`e-${idx}`} style={styles.calCell} />;
+              const isSelected = selected?.y === viewYear && selected?.m === viewMonth && selected?.d === day;
+              const isToday = today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day;
+              return (
+                <Pressable
+                  key={`d-${day}`}
+                  style={[styles.calCell, isSelected && styles.calCellSelected, !isSelected && isToday && styles.calCellToday]}
+                  onPress={() => onSelect(toDateStr(viewYear, viewMonth, day))}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${toDateStr(viewYear, viewMonth, day)}`}
+                >
+                  <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>{day}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.calActions}>
+            <Pressable onPress={() => onSelect("")} style={styles.calActionBtn} accessibilityRole="button">
+              <Text style={styles.calActionText}>{cal.clear}</Text>
+            </Pressable>
+            <Pressable onPress={onClose} style={styles.calActionBtn} accessibilityRole="button">
+              <Text style={styles.calActionText}>{cal.cancel}</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 function variantOf(booking: { handoffMethod: string; deliveryPlan: string | null }): Variant {
   if (booking.handoffMethod === "PICKUP") return "PICKUP";
   if (booking.handoffMethod === "MEETUP") return "MEETUP";
@@ -113,7 +224,21 @@ function formFromDetails(details: HandoffDetails | null): FormState {
     const value = details[key];
     if (typeof value === "string") out[key] = value;
   });
+  if (out.instructions) out.instructions = stripPrevUpdateNote(out.instructions);
   return out;
+}
+
+function stripPrevUpdateNote(value: string): string {
+  const m = /^What changed:\s*[\s\S]*?\n\n/.exec(value);
+  if (m) return value.slice(m[0].length).trim();
+  if (/^What changed:\s*/.test(value) && !value.includes("\n\n")) return "";
+  return value;
+}
+
+function mergeUpdateNote(instructions: string, note: string): string {
+  const base = stripPrevUpdateNote(instructions.trim());
+  const tagged = `What changed: ${note.trim()}`;
+  return base ? `${tagged}\n\n${base}` : tagged;
 }
 
 type Copy = {
@@ -166,6 +291,18 @@ type Copy = {
   confirmBtn: string;
   confirming: string;
   confirmedOk: string;
+  confirmAgreeTitle: string;
+  confirmAgreeBody: string;
+  confirmAgreeYes: string;
+  confirmAgreeNo: string;
+  confirmSendTitle: string;
+  confirmSendBody: string;
+  confirmSendYes: string;
+  confirmSendNo: string;
+  editDetailsBtn: string;
+  editNoteLabel: string;
+  editNotePlaceholder: string;
+  editNoteHint: string;
   requestChangeBtn: string;
   cancelChangeBtn: string;
   changeNotePlaceholder: string;
@@ -239,9 +376,21 @@ const COPY: Record<Lang, Copy> = {
     updateBtn: "I-update at ipadala ulit",
     saving: "Sending...",
     savedOk: "Naipadala ang handoff details. Hintayin ang confirm ng borrower.",
-    confirmBtn: "Oo, tama ang details",
+    confirmBtn: "Sang-ayon ako sa mga detalye",
     confirming: "Kinukumpirma...",
     confirmedOk: "Kinumpirma mo na ang handoff details.",
+    confirmAgreeTitle: "Kumpirmahin ang details",
+    confirmAgreeBody: "Siguraduhin muna na tama at swak ang lahat ng detalye sa form. Kapag nag-confirm ka, ipapakita ito bilang sang-ayon ka sa napag-usapan.",
+    confirmAgreeYes: "Oo, sang-ayon ako sa details",
+    confirmAgreeNo: "Balikan",
+    confirmSendTitle: "Ipadala ang handoff details?",
+    confirmSendBody: "Makikita ng borrower ang details na ito sa loob ng app at hihingin ang kumpirmasyon niya. Siguraduhing tama bago ipadala.",
+    confirmSendYes: "Oo, ipadala",
+    confirmSendNo: "Balikan",
+    editDetailsBtn: "I-edit ang details",
+    editNoteLabel: "Ano ang binago? (makikita ng borrower)",
+    editNotePlaceholder: "Hal. Iniba ang oras sa 5pm-6pm, o bagong meetup place",
+    editNoteHint: "Kapag may binago ka pagkatapos ma-confirm, kailangan i-confirm ulit ng borrower ang updated details.",
     requestChangeBtn: "Humingi ng pagbabago",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ano ang dapat baguhin? (hal. ibang oras o lugar)",
@@ -329,6 +478,18 @@ const COPY: Record<Lang, Copy> = {
     confirmBtn: "Oo, tama ang mga detalye",
     confirming: "Kinukumpirma...",
     confirmedOk: "Kinumpirma mo na ang mga detalye ng handoff.",
+    confirmAgreeTitle: "Kumpirmahin ang detalye",
+    confirmAgreeBody: "Siguraduhing tama at sang-ayon ka sa lahat ng detalye sa form. Kapag nag-confirm ka, ibig sabihin sumasang-ayon ka sa nakasaad dito.",
+    confirmAgreeYes: "Oo, sang-ayon ako sa detalye",
+    confirmAgreeNo: "Bumalik",
+    confirmSendTitle: "Ipadala ang mga detalye ng handoff?",
+    confirmSendBody: "Makikita ng borrower ang mga detalye na ito sa loob ng app at hihingin ang kumpirmasyon niya. Siguraduhing tama bago ipadala.",
+    confirmSendYes: "Oo, ipadala",
+    confirmSendNo: "Bumalik",
+    editDetailsBtn: "I-edit ang detalye",
+    editNoteLabel: "Ano ang binago? (makikita ng borrower)",
+    editNotePlaceholder: "Hal. Iniba ang oras sa 5pm-6pm, o bagong lugar ng pagkikita",
+    editNoteHint: "Kapag may binago ka pagkatapos makumpirma, kailangan ulit kumpirmahin ng borrower ang na-update na detalye.",
     requestChangeBtn: "Humingi ng pagbabago",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ano ang dapat baguhin? (hal. ibang oras o lugar)",
@@ -413,9 +574,21 @@ const COPY: Record<Lang, Copy> = {
     updateBtn: "I-update ug ipadala pag-usab",
     saving: "Ginapadala...",
     savedOk: "Gipadala na ang handoff details. Huwata ang kumpirmasyon sa borrower.",
-    confirmBtn: "Oo, tama ang mga detalye",
+    confirmBtn: "Mouyon ko sa mga detalye",
     confirming: "Gikumpirma...",
     confirmedOk: "Gikumpirma na nimo ang handoff details.",
+    confirmAgreeTitle: "Kumpirmaha ang detalye",
+    confirmAgreeBody: "Siguroha nga sakto ug mouyon ka sa tanang detalye sa form. Kung mokumpirma ka, pasabot mouyon ka sa nakasulat dinhi.",
+    confirmAgreeYes: "Oo, mouyon ko sa detalye",
+    confirmAgreeNo: "Balik",
+    confirmSendTitle: "Ipadala ang handoff details?",
+    confirmSendBody: "Makita sa borrower kini nga detalye sulod sa app ug pangutan-on siya sa kumpirmasyon. Siguroha nga sakto sa dili pa ipadala.",
+    confirmSendYes: "Oo, ipadala",
+    confirmSendNo: "Balik",
+    editDetailsBtn: "I-edit ang detalye",
+    editNoteLabel: "Unsa ang giusab? (makita sa borrower)",
+    editNotePlaceholder: "Pananglitan: Giusab ang oras sa 5pm-6pm, o bag-ong meetup place",
+    editNoteHint: "Kung naay giusab human makumpirma, kinahanglan kumpirmahon pag-usab sa borrower ang updated nga detalye.",
     requestChangeBtn: "Pangayo og pagbag-o",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Unsa ang dapat usbon? (hal. laing oras o lugar)",
@@ -500,9 +673,21 @@ const COPY: Record<Lang, Copy> = {
     updateBtn: "I-update ket ipatulod manen",
     saving: "Agipatulod...",
     savedOk: "Naipatulod dagiti handoff details. Urayem ti kumpirmasion ti agbulbulod.",
-    confirmBtn: "Wen, tama dagiti detalye",
+    confirmBtn: "Umanamongak kadagitoy a detalye",
     confirming: "Agkumpirma...",
     confirmedOk: "Kinumpirmam dagiti handoff details.",
+    confirmAgreeTitle: "Kumpirmaen dagiti detalye",
+    confirmAgreeBody: "Siguraduem a husto ken umanamongka kadagiti amin a detalye iti form. No kumpirmaem, kayatna a sawen umanamongka iti naisurat ditoy.",
+    confirmAgreeYes: "Wen, umanamongak kadagiti detalye",
+    confirmAgreeNo: "Agsubli",
+    confirmSendTitle: "Ipatulod dagiti handoff details?",
+    confirmSendBody: "Makita ti agbulbulod dagitoy a detalye iti uneg ti app ken kalikaguman ti kumpirmasionna. Siguraduem a husto sakbay nga ipatulod.",
+    confirmSendYes: "Wen, ipatulod",
+    confirmSendNo: "Agsubli",
+    editDetailsBtn: "I-edit dagiti detalye",
+    editNoteLabel: "Ania ti nabaliwan? (makita ti agbulbulod)",
+    editNotePlaceholder: "Kas pagarigan: Nabaliwan ti oras iti 5pm-6pm, wenno baro a lugar a pagkitaan",
+    editNoteHint: "No adda binaliwam kalpasan a nakumpirma, masapul a kumpirmaen manen ti agbulbulod dagiti na-update a detalye.",
     requestChangeBtn: "Agkiddaw ti panagbaliw",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ania ti masapul a balbaliwan? (hal. sabali a oras wenno lugar)",
@@ -587,9 +772,21 @@ const COPY: Record<Lang, Copy> = {
     updateBtn: "Update and resend",
     saving: "Sending...",
     savedOk: "Handoff details sent. Waiting for the borrower to confirm.",
-    confirmBtn: "Yes, details are correct",
+    confirmBtn: "I agree with these details",
     confirming: "Confirming...",
     confirmedOk: "You confirmed the handoff details.",
+    confirmAgreeTitle: "Confirm handoff details",
+    confirmAgreeBody: "Make sure everything in this form is correct and you agree with it. Confirming means you agree to the details shown here.",
+    confirmAgreeYes: "Yes, I agree with these details",
+    confirmAgreeNo: "Go back",
+    confirmSendTitle: "Send handoff details?",
+    confirmSendBody: "The borrower will see these details in the app and will be asked to confirm them. Make sure everything is correct before sending.",
+    confirmSendYes: "Yes, send details",
+    confirmSendNo: "Go back",
+    editDetailsBtn: "Edit details",
+    editNoteLabel: "What changed? (shown to borrower)",
+    editNotePlaceholder: "Example: Changed pickup time to 5pm-6pm, or new meetup place",
+    editNoteHint: "If you change details after they were confirmed, the borrower will need to confirm the updated details again.",
     requestChangeBtn: "Request a change",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "What should change? (e.g. different time or place)",
@@ -617,6 +814,64 @@ const COPY: Record<Lang, Copy> = {
       fare: { label: "Fare share (optional)", placeholder: "e.g. PHP 50" },
       instructions: { label: "Notes or instructions (optional)", placeholder: "Gate color, landmarks, notes for the courier" },
     },
+  },
+};
+
+type CalCopy = {
+  chooseDate: string;
+  clear: string;
+  cancel: string;
+  prevMonth: string;
+  nextMonth: string;
+  weekdays: string[];
+  months: string[];
+};
+
+const CAL: Record<Lang, CalCopy> = {
+  taglish: {
+    chooseDate: "Piliin ng petsa",
+    clear: "Limpya",
+    cancel: "Close",
+    prevMonth: "Bago",
+    nextMonth: "Susunod",
+    weekdays: ["Linggo", "Lunes", "Martes", "Miyerkules", "Huwebes", "Biyernes", "Sabado"],
+    months: ["Enero", "Pebrero", "Marso", "Abril", "Mayo", "Hunyo", "Hulyo", "Agosto", "Setyembre", "Oktubre", "Nobyembre", "Disyembre"],
+  },
+  tagalog: {
+    chooseDate: "Piliin ang petsa",
+    clear: "Limpya",
+    cancel: "Close",
+    prevMonth: "Bago",
+    nextMonth: "Susunod",
+    weekdays: ["Linggo", "Lunes", "Martes", "Miyerkules", "Huwebes", "Biyernes", "Sabado"],
+    months: ["Enero", "Pebrero", "Marso", "Abril", "Mayo", "Hunyo", "Hulyo", "Agosto", "Setyembre", "Oktubre", "Nobyembre", "Disyembre"],
+  },
+  bisaya: {
+    chooseDate: "Pili sa petsa",
+    clear: "Limpyo",
+    cancel: "Close",
+    prevMonth: "Bago",
+    nextMonth: "Sunod",
+    weekdays: ["Linggo", "Lunes", "Martes", "Miyerkules", "Huwebes", "Biyernes", "Sabado"],
+    months: ["Enero", "Pebrero", "Marso", "Abril", "Mayo", "Hunyo", "Hulyo", "Agosto", "Setyembre", "Oktubre", "Nobyembre", "Disyembre"],
+  },
+  ilocano: {
+    chooseDate: "Pili sa petsa",
+    clear: "Limpyo",
+    cancel: "Close",
+    prevMonth: "Bago",
+    nextMonth: "Sunod",
+    weekdays: ["Lunday", "Martes", "Miyerkules", "Huwebes", "Biyernes", "Sabado", "Domingo"],
+    months: ["Enero", "Pebrero", "Marso", "Abril", "Mayo", "Hunyo", "Hulyo", "Agosto", "Setyembre", "Oktubre", "Nobyembre", "Disyembre"],
+  },
+  english: {
+    chooseDate: "Choose date",
+    clear: "Clear",
+    cancel: "Close",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   },
 };
 
@@ -655,6 +910,7 @@ export default function HandoffScreen() {
   const bookingId = param(params.bookingId);
   const lang = useLang();
   const t = COPY[lang];
+  const cal = CAL[lang];
 
   const [booking, setBooking] = useState<HandoffBooking | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -664,6 +920,12 @@ export default function HandoffScreen() {
   const [busy, setBusy] = useState<"" | "save" | "confirm" | "change">("");
   const [showChange, setShowChange] = useState(false);
   const [changeNote, setChangeNote] = useState("");
+  const [calOpen, setCalOpen] = useState(false);
+  const [calKey, setCalKey] = useState<FieldKey | null>(null);
+  const [confirmSend, setConfirmSend] = useState(false);
+  const [confirmAgree, setConfirmAgree] = useState(false);
+  const [ownerEditing, setOwnerEditing] = useState(false);
+  const [editNote, setEditNote] = useState("");
   const formBookingRef = useRef("");
 
   const load = useCallback(async (quiet = false) => {
@@ -714,10 +976,25 @@ export default function HandoffScreen() {
         return;
       }
     }
+    if (booking.handoffDetailsStatus === "CONFIRMED" && !editNote.trim()) {
+      setMsg(null);
+      setErr(t.errRequired(t.editNoteLabel));
+      return;
+    }
     const payload: Record<string, string> = {};
     for (const def of defs) {
       const value = form[def.key].trim();
       if (value) payload[def.key] = value;
+    }
+    if (booking.handoffDetailsStatus !== "NONE") {
+      const note = editNote.trim();
+      if (note) {
+        payload.instructions = mergeUpdateNote(payload.instructions ?? "", note);
+      } else {
+        const base = stripPrevUpdateNote((payload.instructions ?? "").trim());
+        if (base) payload.instructions = base;
+        else delete payload.instructions;
+      }
     }
     setBusy("save");
     setErr(null);
@@ -741,6 +1018,9 @@ export default function HandoffScreen() {
       setBooking(data.booking);
       setForm(formFromDetails(data.booking.handoffDetails));
       setMsg(t.savedOk);
+      setConfirmSend(false);
+      setOwnerEditing(false);
+      setEditNote("");
       void refresh(true);
     } catch {
       setErr(t.networkError);
@@ -763,6 +1043,7 @@ export default function HandoffScreen() {
       }
       setBooking(data.booking);
       setShowChange(false);
+      setConfirmAgree(false);
       setMsg(t.confirmedOk);
       void refresh(true);
     } catch {
@@ -877,6 +1158,8 @@ export default function HandoffScreen() {
         ? styles.statusSent
         : styles.statusNone;
 
+  const showOwnerForm = isOwner && canAct && (booking.handoffDetailsStatus !== "CONFIRMED" || ownerEditing);
+
   const detailRows = hasDetails ? defs.map((def) => {
     const value = details?.[def.key];
     if (!value) return null;
@@ -963,34 +1246,105 @@ export default function HandoffScreen() {
         ) : null}
 
         {isOwner && canAct ? (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>
-              {booking.handoffDetailsStatus === "NONE" ? t.formTitleNew : t.formTitleUpdate}
-            </Text>
-            <Text style={styles.hint}>{t.formSubtitle}</Text>
-            {booking.handoffDetailsStatus !== "NONE" && booking.handoffDetailsStatus !== "CHANGE_REQUESTED" ? (
-              <View style={styles.warnBox}><Text style={styles.warnText}>{t.resendWarning}</Text></View>
-            ) : null}
-            {defs.map((def) => (
-              <View key={def.key} style={styles.field}>
-                <Text style={styles.label}>{t.fields[def.key].label}{def.required ? " *" : ""}</Text>
-                <TextInput
-                  style={[styles.input, def.multiline && styles.inputMultiline]}
-                  value={form[def.key]}
-                  onChangeText={(value) => setForm((prev) => ({ ...prev, [def.key]: value }))}
-                  placeholder={t.fields[def.key].placeholder}
-                  multiline={def.multiline}
-                  maxLength={def.multiline ? 500 : 200}
-                  editable={!busy}
-                />
-              </View>
-            ))}
-            <HoverPressable style={[styles.primaryButton, busy === "save" && styles.buttonDisabled]} onPress={() => void saveDetails()} disabled={!!busy}>
-              <Text style={styles.primaryButtonText}>
-                {busy === "save" ? t.saving : booking.handoffDetailsStatus === "NONE" ? t.saveBtn : t.updateBtn}
+          showOwnerForm ? (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>
+                {booking.handoffDetailsStatus === "NONE" ? t.formTitleNew : t.formTitleUpdate}
               </Text>
-            </HoverPressable>
-          </View>
+              <Text style={styles.hint}>{t.formSubtitle}</Text>
+              {booking.handoffDetailsStatus !== "NONE" && booking.handoffDetailsStatus !== "CHANGE_REQUESTED" ? (
+                <View style={styles.warnBox}><Text style={styles.warnText}>{t.resendWarning}</Text></View>
+              ) : null}
+              {defs.map((def) => {
+                const isDate = DATE_KEYS.has(def.key);
+                return (
+                  <View key={def.key} style={styles.field}>
+                    <Text style={styles.label}>{t.fields[def.key].label}{def.required ? " *" : ""}</Text>
+                    {isDate ? (
+                      <>
+                        <TextInput
+                          style={styles.input}
+                          value={form[def.key]}
+                          editable={false}
+                          placeholder={t.fields[def.key].placeholder}
+                          maxLength={10}
+                        />
+                        <Pressable
+                          style={styles.calButton}
+                          onPress={() => { setCalKey(def.key); setCalOpen(true); }}
+                          accessibilityRole="button"
+                          disabled={!!busy}
+                        >
+                          <Text style={styles.calButtonText}>{cal.chooseDate}</Text>
+                        </Pressable>
+                      </>
+                    ) : (
+                      <TextInput
+                        style={[styles.input, def.multiline && styles.inputMultiline]}
+                        value={form[def.key]}
+                        onChangeText={(value) => setForm((prev) => ({ ...prev, [def.key]: value }))}
+                        placeholder={t.fields[def.key].placeholder}
+                        multiline={def.multiline}
+                        maxLength={def.multiline ? 500 : 200}
+                        editable={!busy}
+                      />
+                    )}
+                  </View>
+                );
+              })}
+              {booking.handoffDetailsStatus !== "NONE" ? (
+                <View style={styles.field}>
+                  <Text style={styles.label}>{t.editNoteLabel}{booking.handoffDetailsStatus === "CONFIRMED" ? " *" : ""}</Text>
+                  <TextInput
+                    style={[styles.input, styles.inputMultiline]}
+                    value={editNote}
+                    onChangeText={setEditNote}
+                    placeholder={t.editNotePlaceholder}
+                    multiline
+                    maxLength={200}
+                    editable={!busy}
+                  />
+                  <Text style={styles.hint}>{t.editNoteHint}</Text>
+                </View>
+              ) : null}
+
+              {confirmSend ? (
+                <View style={styles.confirmBox}>
+                  <Text style={styles.confirmTitle}>{t.confirmSendTitle}</Text>
+                  <Text style={styles.confirmBody}>{t.confirmSendBody}</Text>
+                  <View style={styles.actions}>
+                    <HoverPressable style={[styles.primaryButton, styles.actionGrow, busy === "save" && styles.buttonDisabled]} onPress={() => void saveDetails()} disabled={!!busy}>
+                      <Text style={styles.primaryButtonText}>{busy === "save" ? t.saving : t.confirmSendYes}</Text>
+                    </HoverPressable>
+                    <HoverPressable style={styles.secondaryButton} onPress={() => setConfirmSend(false)} disabled={!!busy}>
+                      <Text style={styles.secondaryButtonText}>{t.confirmSendNo}</Text>
+                    </HoverPressable>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.actions}>
+                  <HoverPressable style={[styles.primaryButton, styles.actionGrow]} onPress={() => { setErr(null); setMsg(null); setConfirmSend(true); }} disabled={!!busy}>
+                    <Text style={styles.primaryButtonText}>
+                      {booking.handoffDetailsStatus === "NONE" ? t.saveBtn : t.updateBtn}
+                    </Text>
+                  </HoverPressable>
+                  {ownerEditing ? (
+                    <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(false); setConfirmSend(false); setEditNote(""); setForm(formFromDetails(booking.handoffDetails)); }} disabled={!!busy}>
+                      <Text style={styles.secondaryButtonText}>{t.confirmAgreeNo}</Text>
+                    </HoverPressable>
+                  ) : null}
+                </View>
+              )}
+            </View>
+          ) : (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
+              {detailRows}
+              <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); }} disabled={!!busy}>
+                <Text style={styles.secondaryButtonText}>{t.editDetailsBtn}</Text>
+              </HoverPressable>
+            </View>
+          )
         ) : null}
 
         {isOwner && !canAct && booking.status !== "PENDING" && hasDetails ? (
@@ -1009,11 +1363,26 @@ export default function HandoffScreen() {
 
             {canAct && booking.handoffDetailsStatus === "SENT" ? (
               <View style={styles.card}>
-                <HoverPressable style={[styles.primaryButton, busy === "confirm" && styles.buttonDisabled]} onPress={() => void confirmDetails()} disabled={!!busy}>
-                  <Text style={styles.primaryButtonText}>{busy === "confirm" ? t.confirming : t.confirmBtn}</Text>
-                </HoverPressable>
+                {confirmAgree ? (
+                  <View style={styles.confirmBox}>
+                    <Text style={styles.confirmTitle}>{t.confirmAgreeTitle}</Text>
+                    <Text style={styles.confirmBody}>{t.confirmAgreeBody}</Text>
+                    <View style={styles.actions}>
+                      <HoverPressable style={[styles.primaryButton, styles.actionGrow, busy === "confirm" && styles.buttonDisabled]} onPress={() => void confirmDetails()} disabled={!!busy}>
+                        <Text style={styles.primaryButtonText}>{busy === "confirm" ? t.confirming : t.confirmAgreeYes}</Text>
+                      </HoverPressable>
+                      <HoverPressable style={styles.secondaryButton} onPress={() => setConfirmAgree(false)} disabled={!!busy}>
+                        <Text style={styles.secondaryButtonText}>{t.confirmAgreeNo}</Text>
+                      </HoverPressable>
+                    </View>
+                  </View>
+                ) : (
+                  <HoverPressable style={[styles.primaryButton, busy === "confirm" && styles.buttonDisabled]} onPress={() => { setErr(null); setMsg(null); setConfirmAgree(true); }} disabled={!!busy}>
+                    <Text style={styles.primaryButtonText}>{t.confirmBtn}</Text>
+                  </HoverPressable>
+                )}
                 {showChange ? changeRequestForm : (
-                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); }} disabled={!!busy}>
+                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); setConfirmAgree(false); }} disabled={!!busy}>
                     <Text style={styles.secondaryButtonText}>{t.requestChangeBtn}</Text>
                   </HoverPressable>
                 )}
@@ -1046,6 +1415,15 @@ export default function HandoffScreen() {
             <HoverPressable style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{t.openMessages}</Text></HoverPressable>
           </Link>
         </View>
+        <CalendarModal
+          key={`${calKey ?? "none"}-${calOpen ? "open" : "closed"}-${calKey ? form[calKey] : ""}`}
+          visible={calOpen}
+          value={calKey ? form[calKey] : ""}
+          onSelect={(v) => { if (calKey) setForm((prev) => ({ ...prev, [calKey]: v })); setCalOpen(false); }}
+          onClose={() => setCalOpen(false)}
+          title={calKey ? t.fields[calKey].label : ""}
+          cal={cal}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -1076,6 +1454,9 @@ const styles = StyleSheet.create({
   changeText: { fontSize: 13, lineHeight: 19, color: "#5B3A1A" },
   warnBox: { backgroundColor: "#FFF7E0", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: "#EBD39B" },
   warnText: { fontSize: 12, lineHeight: 18, color: "#7A4A10" },
+  confirmBox: { backgroundColor: "#F3FAF6", borderRadius: 12, padding: 12, gap: 8, borderWidth: 1, borderColor: "#CFE6D8" },
+  confirmTitle: { fontSize: 14, fontWeight: "800", color: "#1E5B3F" },
+  confirmBody: { fontSize: 12, lineHeight: 18, color: "#355A46" },
   field: { gap: 4 },
   label: { fontSize: 12, fontWeight: "800", color: "#2D241C" },
   input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C", fontSize: 14 },
@@ -1095,4 +1476,24 @@ const styles = StyleSheet.create({
   precaution: { backgroundColor: "#FFF7E0", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 3, borderWidth: 1, borderColor: "#EBD39B" },
   precautionTitle: { fontSize: 12, fontWeight: "800", color: "#7A4A10", textTransform: "uppercase", letterSpacing: 0.4 },
   precautionText: { fontSize: 12, lineHeight: 18, color: "#6A4A1E" },
+  calBackdrop: { flex: 1, backgroundColor: "rgba(45, 36, 28, 0.5)", justifyContent: "center", alignItems: "center", padding: 20 },
+  calCard: { width: "100%", maxWidth: 360, backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
+  calTitle: { fontSize: 16, fontWeight: "800", color: "#2D241C" },
+  calHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  calNavBtn: { padding: 6, borderRadius: 8, backgroundColor: "#FFF7E0" },
+  calNavText: { fontSize: 16, fontWeight: "900", color: "#7A4A10" },
+  calMonth: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
+  calWeekRow: { flexDirection: "row", justifyContent: "space-between", gap: 4 },
+  calWeekCell: { flex: 1, textAlign: "center", fontSize: 11, fontWeight: "700", color: "#6A5A45", paddingVertical: 4 },
+  calGrid: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  calCell: { width: 34, height: 34, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  calCellSelected: { backgroundColor: "#1E5B3F" },
+  calCellToday: { borderWidth: 1, borderColor: "#F2B94B" },
+  calCellText: { fontSize: 13, color: "#2D241C", fontWeight: "700" },
+  calCellTextSelected: { color: "#FFFFFF", fontWeight: "900" },
+  calActions: { flexDirection: "row", gap: 8, justifyContent: "flex-end" },
+  calActionBtn: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: "#FFF1D6" },
+  calActionText: { color: "#6A4A1E", fontWeight: "800", fontSize: 13 },
+  calButton: { alignSelf: "flex-start", backgroundColor: "#FFF1D6", paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: "#E6D6B8" },
+  calButtonText: { color: "#6A4A1E", fontWeight: "800", fontSize: 12 },
 });
