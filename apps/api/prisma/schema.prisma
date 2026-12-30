@@ -30,8 +30,6 @@ model User {
 
   tools            Tool[]    @relation("ToolOwner")
   bookings         Booking[] @relation("BookingBorrower")
-  sentMessages     Message[] @relation("MessageSender")
-  receivedMessages Message[] @relation("MessageReceiver")
   reviewsWritten   Review[]  @relation("ReviewAuthor")
   reviewsReceived  Review[]  @relation("ReviewTarget")
   reportsMade      Report[]  @relation("ReportReporter")
@@ -74,7 +72,12 @@ model Booking {
   intendedUse            String    // what the borrower will use it for
   handoffMethod          String    @default("MEETUP") // MEETUP | PICKUP | DELIVERY
   deliveryPlan           String?   // BORROWER_COURIER | OWNER_DELIVERY | MEET_HALFWAY (DELIVERY only)
-  handoffNote            String?   // meetup/pickup/delivery details
+  handoffNote            String?   // meetup/pickup/delivery details from the borrower's request
+  handoffDetails         String?   // JSON string: lender-filled structured handoff form
+  handoffDetailsStatus   String    @default("NONE") // NONE | SENT | CONFIRMED | CHANGE_REQUESTED
+  handoffDetailsFilledAt DateTime?
+  handoffDetailsConfirmedAt DateTime?
+  handoffDetailsChangeNote String? // latest borrower change-request note
   status                 String    @default("PENDING") // PENDING | APPROVED | IN_TRANSIT | DECLINED | PICKED_UP | RETURNING | RETURNED | CANCELLED | OVERDUE
   note                   String?
   returnedAt             DateTime?
@@ -96,19 +99,17 @@ model Booking {
   @@index([startDate, returnDueAt])
 }
 
-model Message {
-  id         String   @id @default(cuid())
-  senderId   String
-  receiverId String
-  bookingId  String?
-  body       String
-  createdAt  DateTime @default(now())
-  readAt     DateTime?
+model HandoffUpdate {
+  id          String    @id @default(cuid())
+  bookingId   String
+  recipientId String
+  actorId     String
+  type        String    // FORM_SENT | FORM_UPDATED | CONFIRMED | CHANGE_REQUESTED
+  body        String?   // borrower's change-request note for CHANGE_REQUESTED
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
 
-  sender   User @relation("MessageSender", fields: [senderId], references: [id])
-  receiver User @relation("MessageReceiver", fields: [receiverId], references: [id])
-
-  @@index([senderId, receiverId])
+  @@index([recipientId, readAt])
   @@index([bookingId])
 }
 

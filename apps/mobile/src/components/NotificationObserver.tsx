@@ -33,7 +33,7 @@ export function NotificationObserver() {
             router.push("/messages");
             return;
           }
-          router.push({ pathname: "/messages-thread", params: { bookingId } });
+          router.push({ pathname: "/handoff", params: { bookingId } });
         };
         const handleResponse = (response: any) => {
           openFromNotification(response?.notification);

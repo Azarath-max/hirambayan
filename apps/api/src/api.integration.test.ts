@@ -196,55 +196,40 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.match(deliveryBooking.data.agreement.snapshot, /Delivery plan: Owner ang mag-aayos ng delivery; magkasundo sa fee/);
     assert.match(deliveryBooking.data.agreement.snapshot, new RegExp(`Handoff note: ${deliveryNote}`));
 
-    // Booking-scoped messages let both parties coordinate delivery details.
+    // Structured handoff form replaces free chat: lender fills details, borrower confirms or asks for changes.
     const deliveryId = deliveryBooking.data.booking.id as string;
-    const emptyThread = await api(`/bookings/${deliveryId}/messages`, { token: borrower.token });
-    assert.equal(emptyThread.status, 200, JSON.stringify(emptyThread.data));
-    assert.equal(emptyThread.data.other.name, "OwnerTwo");
-    assert.equal(emptyThread.data.messages.length, 0);
-    const question = await api(`/bookings/${deliveryId}/messages`, {
-      method: "POST",
-      token: borrower.token,
-      body: { body: "Please share the pickup address and who the courier should ask for." },
-    });
-    assert.equal(question.status, 201, JSON.stringify(question.data));
-    const ownerInbox = await api("/bookings/messages/threads", { token: owner2.token });
-    assert.equal(ownerInbox.status, 200, JSON.stringify(ownerInbox.data));
-    assert.equal(ownerInbox.data.unreadTotal, 1);
-    const ownerDeliveryThread = ownerInbox.data.threads.find((t: Json) => t.bookingId === deliveryId);
-    assert.equal(ownerDeliveryThread.role, "owner");
-    assert.equal(ownerDeliveryThread.other.name, "BorrowerOne");
-    assert.equal(ownerDeliveryThread.unreadCount, 1);
-    assert.match(ownerDeliveryThread.lastMessage.body, /pickup address/);
-    const borrowerInbox = await api("/bookings/messages/threads", { token: borrower.token });
-    assert.equal(borrowerInbox.status, 200);
-    assert.equal(borrowerInbox.data.unreadTotal, 0);
-    const ownerThread = await api(`/bookings/${deliveryId}/messages`, { token: owner2.token });
-    assert.equal(ownerThread.status, 200);
-    assert.equal(ownerThread.data.other.name, "BorrowerOne");
-    assert.ok(ownerThread.data.messages.some((m: Json) => m.body.includes("pickup address")));
-    const ownerInboxRead = await api("/bookings/messages/threads", { token: owner2.token });
-    assert.equal(ownerInboxRead.data.unreadTotal, 0);
-    const reply = await api(`/bookings/${deliveryId}/messages`, {
-      method: "POST",
-      token: owner2.token,
-      body: { body: "Pickup at 12 Mabini St; ask for OwnerTwo." },
-    });
-    assert.equal(reply.status, 201, JSON.stringify(reply.data));
-    const borrowerUnread = await api("/bookings/messages/threads", { token: borrower.token });
-    assert.equal(borrowerUnread.data.unreadTotal, 1);
-    const borrowerDeliveryThread = borrowerUnread.data.threads.find((t: Json) => t.bookingId === deliveryId);
-    assert.equal(borrowerDeliveryThread.role, "borrower");
-    assert.equal(borrowerDeliveryThread.other.name, "OwnerTwo");
-    assert.equal(borrowerDeliveryThread.unreadCount, 1);
-    assert.equal(borrowerDeliveryThread.lastMessage.mine, false);
-    assert.match(borrowerDeliveryThread.lastMessage.body, /Mabini/);
-    assert.equal((await api("/bookings/messages/threads")).status, 401);
-    assert.equal((await api(`/bookings/${deliveryId}/messages`, { token: owner.token })).status, 403);
-    assert.equal((await api(`/bookings/${deliveryId}/messages`, { method: "POST", token: owner.token, body: { body: "hi" } })).status, 403);
-    assert.equal((await api(`/bookings/${deliveryId}/messages`, { method: "POST", token: borrower.token, body: { body: "   " } })).status, 400);
+    const handoffUrl = `/bookings/${deliveryId}/handoff-details`;
+    const beforeApproval = await api(handoffUrl, { token: borrower.token });
+    assert.equal(beforeApproval.status, 200, JSON.stringify(beforeApproval.data));
+    assert.equal(beforeApproval.data.booking.role, "borrower");
+    assert.equal(beforeApproval.data.booking.other.name, "OwnerTwo");
+    assert.equal(beforeApproval.data.booking.handoffMethod, "DELIVERY");
+    assert.equal(beforeApproval.data.booking.deliveryPlan, "OWNER_DELIVERY");
+    assert.equal(beforeApproval.data.booking.handoffDetailsStatus, "NONE");
+    assert.equal(beforeApproval.data.booking.handoffDetails, null);
+    assert.equal((await api(handoffUrl)).status, 401);
+    assert.equal((await api(handoffUrl, { token: owner.token })).status, 403);
+    assert.equal((await api("/bookings/handoff-updates")).status, 401);
 
-    // Courier delivery lifecycle: owner marks transit, borrower confirms receipt, borrower sends return, owner confirms return.
+    const ownerDetailsPayload = {
+      contactPerson: "OwnerTwo",
+      contactNumber: "09171234567",
+      pickupAddress: "12 Mabini St, Brgy San Roque",
+      pickupDate: "2030-01-10",
+      pickupTime: "2pm-4pm",
+      dropoffAddress: "34 Luna St, Brgy Poblacion",
+      fee: "PHP 120",
+      instructions: "Ask for the caretaker at the gate.",
+    };
+    // Only the lender can fill the form, and only after approval.
+    assert.equal((await api(handoffUrl, { method: "PUT", token: borrower.token, body: ownerDetailsPayload })).status, 403);
+    const fillWhilePending = await api(handoffUrl, { method: "PUT", token: owner2.token, body: ownerDetailsPayload });
+    assert.equal(fillWhilePending.status, 400);
+    assert.equal(fillWhilePending.data.error.code, "INVALID_STATUS");
+    const confirmWhilePending = await api(`${handoffUrl}/confirm`, { method: "POST", token: borrower.token });
+    assert.equal(confirmWhilePending.status, 400);
+    assert.equal(confirmWhilePending.data.error.code, "INVALID_STATUS");
+
     const pendingReport = await api("/reports", {
       method: "POST",
       token: borrower.token,
@@ -256,6 +241,106 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: borrower.token, body: { status: "PICKED_UP" } })).status, 403);
     assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: owner2.token, body: { status: "PICKED_UP" } })).status, 403);
     assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: borrower.token, body: { status: "IN_TRANSIT" } })).status, 403);
+
+    const badDetails = await api(handoffUrl, {
+      method: "PUT",
+      token: owner2.token,
+      body: { contactPerson: "OwnerTwo", pickupAddress: "12 Mabini St", pickupDate: "2030-01-10", pickupTime: "2pm" },
+    });
+    assert.equal(badDetails.status, 400);
+    assert.equal(badDetails.data.error.code, "VALIDATION_ERROR");
+    assert.ok(badDetails.data.error.details.fieldErrors.dropoffAddress);
+
+    const filled = await api(handoffUrl, { method: "PUT", token: owner2.token, body: ownerDetailsPayload });
+    assert.equal(filled.status, 200, JSON.stringify(filled.data));
+    assert.equal(filled.data.booking.role, "owner");
+    assert.equal(filled.data.booking.handoffDetailsStatus, "SENT");
+    assert.equal(filled.data.booking.handoffDetails.pickupAddress, "12 Mabini St, Brgy San Roque");
+    assert.equal(filled.data.booking.handoffDetails.dropoffAddress, "34 Luna St, Brgy Poblacion");
+    assert.equal(filled.data.booking.handoffDetails.fee, "PHP 120");
+    assert.ok(filled.data.booking.handoffDetailsFilledAt);
+    assert.equal(filled.data.booking.handoffDetailsConfirmedAt, null);
+
+    // Borrower gets a handoff update without the address leaking into the update body.
+    const borrowerInbox = await api("/bookings/handoff-updates", { token: borrower.token });
+    assert.equal(borrowerInbox.status, 200, JSON.stringify(borrowerInbox.data));
+    assert.equal(borrowerInbox.data.unreadTotal, 1);
+    const sentUpdate = borrowerInbox.data.updates.find((u: Json) => u.bookingId === deliveryId);
+    assert.equal(sentUpdate.type, "FORM_SENT");
+    assert.equal(sentUpdate.role, "borrower");
+    assert.equal(sentUpdate.actor.name, "OwnerTwo");
+    assert.equal(sentUpdate.toolTitle, "Second Drill");
+    assert.equal(sentUpdate.body, null);
+    assert.equal((await api("/bookings/handoff-updates", { token: owner2.token })).data.unreadTotal, 0);
+
+    const borrowerView = await api(handoffUrl, { token: borrower.token });
+    assert.equal(borrowerView.status, 200);
+    assert.equal(borrowerView.data.booking.role, "borrower");
+    assert.equal(borrowerView.data.booking.handoffDetails.pickupAddress, "12 Mabini St, Brgy San Roque");
+    assert.equal(borrowerView.data.booking.handoffDetailsStatus, "SENT");
+    assert.equal((await api("/bookings/handoff-updates", { token: borrower.token })).data.unreadTotal, 0);
+
+    // Only the borrower can confirm or request a change; a change note is required.
+    assert.equal((await api(`${handoffUrl}/confirm`, { method: "POST", token: owner2.token })).status, 403);
+    assert.equal((await api(`${handoffUrl}/request-change`, { method: "POST", token: owner2.token, body: { note: "Move it please" } })).status, 403);
+    assert.equal((await api(`${handoffUrl}/request-change`, { method: "POST", token: borrower.token, body: { note: "  " } })).status, 400);
+    const changeRequested = await api(`${handoffUrl}/request-change`, { method: "POST", token: borrower.token, body: { note: "Can we move pickup to 5pm?" } });
+    assert.equal(changeRequested.status, 200, JSON.stringify(changeRequested.data));
+    assert.equal(changeRequested.data.booking.handoffDetailsStatus, "CHANGE_REQUESTED");
+    assert.equal(changeRequested.data.booking.handoffDetailsChangeNote, "Can we move pickup to 5pm?");
+    assert.equal(changeRequested.data.booking.handoffDetailsConfirmedAt, null);
+    const cannotConfirmChanged = await api(`${handoffUrl}/confirm`, { method: "POST", token: borrower.token });
+    assert.equal(cannotConfirmChanged.status, 400);
+    assert.equal(cannotConfirmChanged.data.error.code, "INVALID_HANDOFF_STATUS");
+
+    const ownerInbox = await api("/bookings/handoff-updates", { token: owner2.token });
+    assert.equal(ownerInbox.status, 200);
+    assert.equal(ownerInbox.data.unreadTotal, 1);
+    const changeUpdate = ownerInbox.data.updates.find((u: Json) => u.bookingId === deliveryId);
+    assert.equal(changeUpdate.type, "CHANGE_REQUESTED");
+    assert.equal(changeUpdate.role, "owner");
+    assert.equal(changeUpdate.actor.name, "BorrowerOne");
+    assert.equal(changeUpdate.body, "Can we move pickup to 5pm?");
+
+    const ownerView = await api(handoffUrl, { token: owner2.token });
+    assert.equal(ownerView.status, 200);
+    assert.equal(ownerView.data.booking.role, "owner");
+    assert.equal(ownerView.data.booking.handoffDetailsChangeNote, "Can we move pickup to 5pm?");
+    assert.equal((await api("/bookings/handoff-updates", { token: owner2.token })).data.unreadTotal, 0);
+
+    // Resubmitting sends the form back to the borrower and clears the change note.
+    const updatedDetails = await api(handoffUrl, { method: "PUT", token: owner2.token, body: { ...ownerDetailsPayload, pickupTime: "5pm-6pm" } });
+    assert.equal(updatedDetails.status, 200, JSON.stringify(updatedDetails.data));
+    assert.equal(updatedDetails.data.booking.handoffDetailsStatus, "SENT");
+    assert.equal(updatedDetails.data.booking.handoffDetailsChangeNote, null);
+    assert.equal(updatedDetails.data.booking.handoffDetails.pickupTime, "5pm-6pm");
+    const borrowerInboxUpdated = await api("/bookings/handoff-updates", { token: borrower.token });
+    assert.equal(borrowerInboxUpdated.data.unreadTotal, 1);
+    assert.equal(borrowerInboxUpdated.data.updates.find((u: Json) => u.bookingId === deliveryId).type, "FORM_UPDATED");
+
+    const confirmed = await api(`${handoffUrl}/confirm`, { method: "POST", token: borrower.token });
+    assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
+    assert.equal(confirmed.data.booking.handoffDetailsStatus, "CONFIRMED");
+    assert.ok(confirmed.data.booking.handoffDetailsConfirmedAt);
+    assert.equal(confirmed.data.booking.handoffDetailsChangeNote, null);
+    const ownerInboxConfirmed = await api("/bookings/handoff-updates", { token: owner2.token });
+    assert.equal(ownerInboxConfirmed.data.unreadTotal, 1);
+    assert.equal(ownerInboxConfirmed.data.updates.find((u: Json) => u.bookingId === deliveryId).type, "CONFIRMED");
+
+    // A later lender edit resets the borrower's confirmation.
+    const resetDetails = await api(handoffUrl, {
+      method: "PUT",
+      token: owner2.token,
+      body: { ...ownerDetailsPayload, pickupTime: "5pm-6pm", instructions: "Call on arrival." },
+    });
+    assert.equal(resetDetails.status, 200, JSON.stringify(resetDetails.data));
+    assert.equal(resetDetails.data.booking.handoffDetailsStatus, "SENT");
+    assert.equal(resetDetails.data.booking.handoffDetailsConfirmedAt, null);
+    const reconfirmed = await api(`${handoffUrl}/confirm`, { method: "POST", token: borrower.token });
+    assert.equal(reconfirmed.status, 200, JSON.stringify(reconfirmed.data));
+    assert.equal(reconfirmed.data.booking.handoffDetailsStatus, "CONFIRMED");
+
+    // Courier delivery lifecycle: owner marks transit, borrower confirms receipt, borrower sends return, owner confirms return.
     const ownerTransit = await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: owner2.token, body: { status: "IN_TRANSIT" } });
     assert.equal(ownerTransit.status, 200, JSON.stringify(ownerTransit.data));
     assert.equal(ownerTransit.data.booking.status, "IN_TRANSIT");

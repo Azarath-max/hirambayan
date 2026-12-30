@@ -10,6 +10,7 @@ import { useLang, type Lang } from "../../lib/lang";
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
   handoffMethod?: string; deliveryPlan?: string | null; handoffNote?: string | null;
+  handoffDetailsStatus?: string; handoffDetailsChangeNote?: string | null;
   tool: { id: string; title: string; category: string; ownerId?: string; owner?: { id: string; name: string; area?: string | null } };
   borrowerId?: string;
   borrower?: { id: string; name: string; trustScore: number; area?: string | null; provenReports?: number };
@@ -73,8 +74,14 @@ type Copy = {
   returnedOkBorrower: string;
   returnedOkOwner: string;
   trustPenalty: (penalty: number) => string;
-  messageOwner: string;
-  messageBorrower: string;
+  handoffFormLabel: string;
+  handoffFill: string;
+  handoffUpdate: string;
+  handoffReview: string;
+  handoffView: string;
+  changeRequestedNote: string;
+  changeSentNote: string;
+  handoffStatusLabels: Record<string, string>;
   cancel: string;
   confirmReceived: string;
   markReturnSent: string;
@@ -121,8 +128,19 @@ const COPY: Record<Lang, Copy> = {
     returnedOkBorrower: "Naibalik nang maayos. Salamat sa maayos na pagbalik!",
     returnedOkOwner: "Naibalik nang maayos.",
     trustPenalty: (p) => `Trust penalty: -${p}`,
-    messageOwner: "I-message ang owner",
-    messageBorrower: "I-message ang borrower",
+    handoffFormLabel: "Handoff details",
+    handoffFill: "I-fill ang handoff details",
+    handoffUpdate: "I-update ang handoff details",
+    handoffReview: "I-review at i-confirm",
+    handoffView: "Tingnan ang handoff details",
+    changeRequestedNote: "Hininging pagbabago",
+    changeSentNote: "Hiningi mong pagbabago",
+    handoffStatusLabels: {
+      NONE: "Wala pa",
+      SENT: "Ipinadala — hintay ang confirm ng borrower",
+      CONFIRMED: "Kinumpirma ng borrower",
+      CHANGE_REQUESTED: "Humingi ng pagbabago ang borrower",
+    },
     cancel: "Cancel",
     confirmReceived: "Kumpirmahin natanggap ang item",
     markReturnSent: "Mark as naipadala ang return",
@@ -159,12 +177,12 @@ const COPY: Record<Lang, Copy> = {
     },
     steps: {
       bPending: "Hinihintay ang approval ng owner sa request mo.",
-      bApprovedBorrowerCourier: "I-message muna ang owner para makuha ang exact pickup address, sino ang hahanapin ng courier, at pickup time. Tapos mag-book ng Lalamove/J&T at i-confirm dito kapag dumating.",
-      bApprovedOwnerDelivery: "Inaayos ng owner ang delivery. Kapag na-mark na niyang naibigay sa courier ang item, i-confirm dito kapag dumating.",
-      bApprovedMeetHalfway: "Mag-meet halfway sa owner, tapos i-confirm na natanggap mo ang item.",
-      bApprovedPickup: "Kunin ang item sa place ng owner, tapos i-confirm na natanggap mo.",
-      bApprovedDelivery: "Pag-usapan ng owner ang handoff ng item, tapos i-confirm na natanggap mo.",
-      bApprovedMeet: "Magkita sa napag-usapang lugar, tapos i-confirm na natanggap mo ang item.",
+      bApprovedBorrowerCourier: "Tingnan ang handoff details mula sa owner gamit ang Handoff details button, tapos i-confirm kung OK o humingi ng pagbabago. Kapag OK na, mag-book ng Lalamove/J&T gamit ang pickup details, tapos i-confirm dito kapag dumating.",
+      bApprovedOwnerDelivery: "Inaayos ng owner ang delivery. Tingnan ang handoff details at i-confirm kung OK (o humingi ng pagbabago). Kapag na-mark na niyang naibigay sa courier ang item, i-confirm dito kapag dumating.",
+      bApprovedMeetHalfway: "Tingnan ang handoff details ng owner at i-confirm kung OK o humingi ng pagbabago. Mag-meet halfway sa napag-usapang lugar at oras, tapos i-confirm na natanggap mo ang item.",
+      bApprovedPickup: "Tingnan ang handoff details ng owner at i-confirm kung OK o humingi ng pagbabago. Kunin ang item sa pickup address, tapos i-confirm na natanggap mo.",
+      bApprovedDelivery: "Tingnan ang handoff details ng owner at i-confirm kung OK o humingi ng pagbabago. Pagkatapos, i-confirm na natanggap mo ang item.",
+      bApprovedMeet: "Tingnan ang handoff details ng owner at i-confirm kung OK o humingi ng pagbabago. Magkita sa napag-usapang lugar, tapos i-confirm na natanggap mo ang item.",
       bInTransit: "Papadating na ang item. I-confirm kapag dumating.",
       bPickedUpBorrowerCourier: (due) => `Ibalik hanggang ${due}: mag-book ng courier para ipadala pabalik, tapos i-mark na naipadala ang return.`,
       bPickedUpOwnerDelivery: (due) => `Ibalik hanggang ${due}: ayusin sa owner ang return handoff, tapos i-mark na naibigay na.`,
@@ -176,12 +194,12 @@ const COPY: Record<Lang, Copy> = {
       bOverdue: "Overdue na ang return. Ibalik agad ang item, tapos i-mark na naipadala/naibigay.",
       bReturned: "Confirmed ang return. Kung may damage o may nangyaring mali, pwede ka pa mag-file ng report sa baba.",
       oPending: "Tingnan ang request. I-approve para magsimula ang handoff.",
-      oApprovedBorrowerCourier: "I-message ang borrower para ibigay ang exact pickup address, sino ang hahanapin ng courier, at pickup time. Kapag nasa courier na ang item, i-mark na naibigay sa courier.",
-      oApprovedOwnerDelivery: "I-ayos ang delivery kasama ang borrower. Kapag nasa courier na ang item, i-mark na naibigay sa courier.",
-      oApprovedMeetHalfway: "Mag-meet halfway sa borrower, tapos i-mark na naibigay ang item.",
-      oApprovedPickup: "Kukunin ng borrower ang item sa place mo. I-mark na naibigay kapag nakuha na niya.",
-      oApprovedDelivery: "I-ayos ang handoff ng item kasama ang borrower, tapos i-mark na naibigay.",
-      oApprovedMeet: "Magkita sa napag-usapang lugar, tapos i-mark na naibigay ang item.",
+      oApprovedBorrowerCourier: "I-fill ang handoff details (pickup address, contact person, pickup time) at ipadala sa borrower. Hintayin ang confirm niya o kung may hininging pagbabago. Kapag nasa courier na ang item, i-mark na naibigay sa courier.",
+      oApprovedOwnerDelivery: "I-fill ang handoff details (pickup at drop-off address, fee, oras) at ipadala. Kapag kinumpirma ng borrower at nasa courier na ang item, i-mark na naibigay sa courier.",
+      oApprovedMeetHalfway: "I-fill ang handoff details (meetup place at oras) at ipadala. Kapag kinumpirma ng borrower, mag-meet halfway at i-mark na naibigay ang item.",
+      oApprovedPickup: "I-fill ang handoff details (pickup address at oras) at ipadala. Kukunin ng borrower ang item; i-mark na naibigay kapag kinumpirma na niya.",
+      oApprovedDelivery: "I-fill ang handoff details (pickup at drop-off address, fee, oras) at ipadala. Hintayin ang confirm ng borrower, tapos i-mark na naibigay.",
+      oApprovedMeet: "I-fill ang handoff details (meetup place at oras) at ipadala. Kapag kinumpirma ng borrower, magkita sa napag-usapang lugar at i-mark na naibigay ang item.",
       oInTransit: "Papadating na ang item. Hintayin ang borrower na i-confirm na natanggap na.",
       oPickedUp: "Nasa borrower na ang item. I-confirm ang return kapag naibalik na sa iyo.",
       oReturning: "Na-mark ng borrower na naipadala/naibigay ang return. I-confirm ang return kapag natanggap mo na ang item.",
@@ -215,8 +233,19 @@ const COPY: Record<Lang, Copy> = {
     returnedOkBorrower: "Matagumpay na naibalik. Salamat sa maayos na pagbabalik!",
     returnedOkOwner: "Matagumpay na naibalik.",
     trustPenalty: (p) => `Trust penalty: -${p}`,
-    messageOwner: "I-message ang owner",
-    messageBorrower: "I-message ang borrower",
+    handoffFormLabel: "Detalye ng handoff",
+    handoffFill: "Punan ang detalye ng handoff",
+    handoffUpdate: "I-update ang detalye ng handoff",
+    handoffReview: "Suriin at kumpirmahin",
+    handoffView: "Tingnan ang detalye ng handoff",
+    changeRequestedNote: "Hiniling na pagbabago",
+    changeSentNote: "Hiniling mong pagbabago",
+    handoffStatusLabels: {
+      NONE: "Wala pa",
+      SENT: "Ipinadala — hinihintay ang kumpirmasyon ng nanghiram",
+      CONFIRMED: "Kinumpirma ng nanghiram",
+      CHANGE_REQUESTED: "Humingi ng pagbabago ang nanghiram",
+    },
     cancel: "Kanselahin",
     confirmReceived: "Kumpirmahing natanggap ang item",
     markReturnSent: "Markahang naipadala ang return",
@@ -253,12 +282,12 @@ const COPY: Record<Lang, Copy> = {
     },
     steps: {
       bPending: "Hinihintay ang pag-apruba ng owner sa request mo.",
-      bApprovedBorrowerCourier: "I-message muna ang owner para makuha ang eksaktong pickup address, kung sino ang hahanapin ng courier, at oras ng pickup. Pagkatapos ay mag-book ng Lalamove/J&T at kumpirmahin dito kapag dumating.",
-      bApprovedOwnerDelivery: "Inaayos ng owner ang delivery. Kapag na-mark na niyang naibigay sa courier ang item, kumpirmahin dito kapag dumating.",
-      bApprovedMeetHalfway: "Magkita sa gitna kasama ang owner, pagkatapos ay kumpirmahing natanggap mo ang item.",
-      bApprovedPickup: "Kunin ang item sa lugar ng owner, pagkatapos ay kumpirmahing natanggap mo.",
-      bApprovedDelivery: "Pag-usapan ng owner ang pagbibigay ng item, pagkatapos ay kumpirmahing natanggap mo.",
-      bApprovedMeet: "Magkita sa napagkasunduang lugar, pagkatapos ay kumpirmahing natanggap mo ang item.",
+      bApprovedBorrowerCourier: "Tingnan ang mga detalye ng handoff mula sa may-ari gamit ang Handoff details button, saka kumpirmahin kung OK o humingi ng pagbabago. Kapag OK na, mag-book ng Lalamove/J&T gamit ang pickup details, pagkatapos ay kumpirmahin dito kapag dumating.",
+      bApprovedOwnerDelivery: "Inaayos ng may-ari ang delivery. Tingnan ang mga detalye ng handoff at kumpirmahin kung OK (o humingi ng pagbabago). Kapag na-mark na niyang naibigay sa courier ang item, kumpirmahin dito kapag dumating.",
+      bApprovedMeetHalfway: "Tingnan ang mga detalye ng handoff ng may-ari at kumpirmahin kung OK o humingi ng pagbabago. Magkita sa gitna sa napagkasunduang lugar at oras, pagkatapos ay kumpirmahing natanggap mo ang item.",
+      bApprovedPickup: "Tingnan ang mga detalye ng handoff ng may-ari at kumpirmahin kung OK o humingi ng pagbabago. Kunin ang item sa pickup address, pagkatapos ay kumpirmahing natanggap mo.",
+      bApprovedDelivery: "Tingnan ang mga detalye ng handoff ng may-ari at kumpirmahin kung OK o humingi ng pagbabago. Pagkatapos ay kumpirmahing natanggap mo ang item.",
+      bApprovedMeet: "Tingnan ang mga detalye ng handoff ng may-ari at kumpirmahin kung OK o humingi ng pagbabago. Magkita sa napagkasunduang lugar, pagkatapos ay kumpirmahing natanggap mo ang item.",
       bInTransit: "Papdating na ang item. Kumpirmahin kapag dumating.",
       bPickedUpBorrowerCourier: (due) => `Ibalik hanggang ${due}: mag-book ng courier para ipadala pabalik, pagkatapos ay i-mark na naipadala ang return.`,
       bPickedUpOwnerDelivery: (due) => `Ibalik hanggang ${due}: ayusin sa owner ang pagbabalik, pagkatapos ay i-mark na naibigay na.`,
@@ -270,12 +299,12 @@ const COPY: Record<Lang, Copy> = {
       bOverdue: "Lampas na ang oras ng pagbabalik. Ibalik agad ang item, pagkatapos ay i-mark na naipadala/naibigay.",
       bReturned: "Kumpirmado na ang pagbabalik. Kung may damage o may nangyaring mali, pwede ka pa ring mag-file ng report sa ibaba.",
       oPending: "Suriin ang request. I-approve para magsimula ang pagbibigay.",
-      oApprovedBorrowerCourier: "I-message ang borrower para ibigay ang eksaktong pickup address, kung sino ang hahanapin ng courier, at oras ng pickup. Kapag nasa courier na ang item, i-mark na naibigay sa courier.",
-      oApprovedOwnerDelivery: "I-ayos ang delivery kasama ang borrower. Kapag nasa courier na ang item, i-mark na naibigay sa courier.",
-      oApprovedMeetHalfway: "Magkita sa gitna kasama ang borrower, pagkatapos ay i-mark na naibigay ang item.",
-      oApprovedPickup: "Kukunin ng borrower ang item sa lugar mo. I-mark na naibigay kapag nakuha na niya.",
-      oApprovedDelivery: "I-ayos ang pagbibigay ng item kasama ang borrower, pagkatapos ay i-mark na naibigay.",
-      oApprovedMeet: "Magkita sa napagkasunduang lugar, pagkatapos ay i-mark na naibigay ang item.",
+      oApprovedBorrowerCourier: "Punan ang mga detalye ng handoff (pickup address, contact person, oras ng pickup) at ipadala sa nanghiram. Hintayin ang kanyang kumpirmasyon o kung may hiniling na pagbabago. Kapag nasa courier na ang item, i-mark na naibigay sa courier.",
+      oApprovedOwnerDelivery: "Punan ang mga detalye ng handoff (pickup at drop-off address, fee, oras) at ipadala. Kapag nakumpirma ng nanghiram at nasa courier na ang item, i-mark na naibigay sa courier.",
+      oApprovedMeetHalfway: "Punan ang mga detalye ng handoff (lugar at oras ng pagkikita) at ipadala. Kapag nakumpirma ng nanghiram, magkita sa gitna at i-mark na naibigay ang item.",
+      oApprovedPickup: "Punan ang mga detalye ng handoff (pickup address at oras) at ipadala. Kukunin ng nanghiram ang item; i-mark na naibigay kapag nakumpirma na niya.",
+      oApprovedDelivery: "Punan ang mga detalye ng handoff (pickup at drop-off address, fee, oras) at ipadala. Hintayin ang kumpirmasyon ng nanghiram, pagkatapos ay i-mark na naibigay.",
+      oApprovedMeet: "Punan ang mga detalye ng handoff (lugar at oras ng pagkikita) at ipadala. Kapag nakumpirma ng nanghiram, magkita sa napagkasunduang lugar at i-mark na naibigay ang item.",
       oInTransit: "Papdating na ang item. Hintayin ang borrower na kumpirmahing natanggap na.",
       oPickedUp: "Nasa borrower na ang item. Kumpirmahin ang pagbabalik kapag naibalik na sa iyo.",
       oReturning: "Na-mark ng borrower na naipadala/naibigay ang return. Kumpirmahin ang pagbabalik kapag natanggap mo na ang item.",
@@ -309,8 +338,19 @@ const COPY: Record<Lang, Copy> = {
     returnedOkBorrower: "Malampuson nga nauli. Salamat sa maayos nga pag-uli!",
     returnedOkOwner: "Malampuson nga nauli.",
     trustPenalty: (p) => `Trust penalty: -${p}`,
-    messageOwner: "I-message ang owner",
-    messageBorrower: "I-message ang borrower",
+    handoffFormLabel: "Handoff details",
+    handoffFill: "Pun-a ang handoff details",
+    handoffUpdate: "I-update ang handoff details",
+    handoffReview: "Susiha ug kumpirmaha",
+    handoffView: "Tan-awa ang handoff details",
+    changeRequestedNote: "Gipangayo nga pagbag-o",
+    changeSentNote: "Imong gipangayo nga pagbag-o",
+    handoffStatusLabels: {
+      NONE: "Wala pa",
+      SENT: "Gipadala — nagpaabot sa kumpirmasyon sa nanghulam",
+      CONFIRMED: "Gikumpirma sa nanghulam",
+      CHANGE_REQUESTED: "Nangayo og pagbag-o ang nanghulam",
+    },
     cancel: "Kansela",
     confirmReceived: "Kumpirmaha nga nadawat ang item",
     markReturnSent: "Markahi nga napadala na ang return",
@@ -347,12 +387,12 @@ const COPY: Record<Lang, Copy> = {
     },
     steps: {
       bPending: "Nagpaabot sa approval sa owner sa imong request.",
-      bApprovedBorrowerCourier: "I-message una ang owner para makuha ang eksaktong pickup address, kinsa ang pangitaon sa courier, ug oras sa pickup. Dayon mag-book og Lalamove/J&T ug kumpirmaha dinhi kung moabot na.",
-      bApprovedOwnerDelivery: "Gi-arrange na sa owner ang delivery. Kung na-mark na niya nga nahatag sa courier ang item, kumpirmaha dinhi kung moabot na.",
-      bApprovedMeetHalfway: "Magkita mo sa tunga sa owner, dayon kumpirmaha nga nadawat nimo ang item.",
-      bApprovedPickup: "Kuhaa ang item sa balay sa owner, dayon kumpirmaha nga nadawat nimo.",
-      bApprovedDelivery: "Sabota ang owner bahin sa paghatag sa item, dayon kumpirmaha nga nadawat nimo.",
-      bApprovedMeet: "Magkita sa sabot nga lugar, dayon kumpirmaha nga nadawat nimo ang item.",
+      bApprovedBorrowerCourier: "Tan-awa ang handoff details gikan sa owner pinaagi sa Handoff details button, dayon kumpirmaha kung OK o pangayo og pagbag-o. Kung OK na, mag-book og Lalamove/J&T gamit ang pickup details, dayon kumpirmaha dinhi kung moabot na.",
+      bApprovedOwnerDelivery: "Gi-arrange sa owner ang delivery. Tan-awa ang handoff details ug kumpirmaha kung OK (o pangayo og pagbag-o). Kung na-mark na niya nga nahatag sa courier ang item, kumpirmaha dinhi kung moabot na.",
+      bApprovedMeetHalfway: "Tan-awa ang handoff details sa owner ug kumpirmaha kung OK o pangayo og pagbag-o. Magkita mo sa tunga sa sabot nga lugar ug oras, dayon kumpirmaha nga nadawat nimo ang item.",
+      bApprovedPickup: "Tan-awa ang handoff details sa owner ug kumpirmaha kung OK o pangayo og pagbag-o. Kuhaa ang item sa pickup address, dayon kumpirmaha nga nadawat nimo.",
+      bApprovedDelivery: "Tan-awa ang handoff details sa owner ug kumpirmaha kung OK o pangayo og pagbag-o. Pagkahuman, kumpirmaha nga nadawat nimo ang item.",
+      bApprovedMeet: "Tan-awa ang handoff details sa owner ug kumpirmaha kung OK o pangayo og pagbag-o. Magkita sa sabot nga lugar, dayon kumpirmaha nga nadawat nimo ang item.",
       bInTransit: "Padulong na ang item. Kumpirmaha kung moabot na.",
       bPickedUpBorrowerCourier: (due) => `Iuli hangtod ${due}: mag-book og courier para ipadala balik, dayon i-mark nga napadala na ang return.`,
       bPickedUpOwnerDelivery: (due) => `Iuli hangtod ${due}: sabota ang owner para sa pag-uli, dayon i-mark nga nahatag na.`,
@@ -364,12 +404,12 @@ const COPY: Record<Lang, Copy> = {
       bOverdue: "Lapas na ang oras sa pag-uli. Iuli dayon ang item, dayon i-mark nga napadala/nahatag na.",
       bReturned: "Nakumpirma na ang pag-uli. Kung na-damage ang item o naay laing problema, pwede ka pa mag-file og report sa ubos.",
       oPending: "Tan-awa ang request. I-approve para mosugod ang paghatag.",
-      oApprovedBorrowerCourier: "I-message ang borrower para ihatag ang eksaktong pickup address, kinsa ang pangitaon sa courier, ug oras sa pickup. Kung naa na sa courier ang item, i-mark nga nahatag na sa courier.",
-      oApprovedOwnerDelivery: "I-arrange ang delivery uban sa borrower. Kung naa na sa courier ang item, i-mark nga nahatag na sa courier.",
-      oApprovedMeetHalfway: "Magkita mo sa tunga sa borrower, dayon i-mark nga nahatag na ang item.",
-      oApprovedPickup: "Kuhaon sa borrower ang item sa imong balay. I-mark nga nahatag na kung nakuha na niya.",
-      oApprovedDelivery: "I-arrange ang paghatag sa item uban sa borrower, dayon i-mark nga nahatag na.",
-      oApprovedMeet: "Magkita sa sabot nga lugar, dayon i-mark nga nahatag na ang item.",
+      oApprovedBorrowerCourier: "Pun-a ang handoff details (pickup address, contact person, oras sa pickup) ug ipadala sa borrower. Huwata ang iyang kumpirmasyon o kung naay gipangayo nga pagbag-o. Kung naa na sa courier ang item, i-mark nga nahatag na sa courier.",
+      oApprovedOwnerDelivery: "Pun-a ang handoff details (pickup ug drop-off address, fee, oras) ug ipadala. Kung nakumpirma na sa borrower ug naa na sa courier ang item, i-mark nga nahatag na sa courier.",
+      oApprovedMeetHalfway: "Pun-a ang handoff details (lugar ug oras sa pagkita) ug ipadala. Kung nakumpirma na sa borrower, magkita mo sa tunga ug i-mark nga nahatag na ang item.",
+      oApprovedPickup: "Pun-a ang handoff details (pickup address ug oras) ug ipadala. Kuhaon sa borrower ang item; i-mark nga nahatag na kung nakumpirma na niya.",
+      oApprovedDelivery: "Pun-a ang handoff details (pickup ug drop-off address, fee, oras) ug ipadala. Huwata ang kumpirmasyon sa borrower, dayon i-mark nga nahatag na.",
+      oApprovedMeet: "Pun-a ang handoff details (lugar ug oras sa pagkita) ug ipadala. Kung nakumpirma na sa borrower, magkita sa sabot nga lugar ug i-mark nga nahatag na ang item.",
       oInTransit: "Padulong na ang item. Huwata ang borrower nga mukumpirma nga nadawat na.",
       oPickedUp: "Naa na sa borrower ang item. Kumpirmaha ang pag-uli kung nauli na nimo.",
       oReturning: "Gi-mark sa borrower nga napadala/nahatag ang return. Kumpirmaha ang pag-uli kung nadawat na nimo ang item.",
@@ -403,8 +443,19 @@ const COPY: Record<Lang, Copy> = {
     returnedOkBorrower: "Nasayaat a nasubli. Salamat iti nasayaat a panagsubli!",
     returnedOkOwner: "Nasayaat a nasubli.",
     trustPenalty: (p) => `Penalty iti trust: -${p}`,
-    messageOwner: "I-mensahe ti owner",
-    messageBorrower: "I-mensahe ti borrower",
+    handoffFormLabel: "Handoff details",
+    handoffFill: "Punoem dagiti handoff details",
+    handoffUpdate: "I-update dagiti handoff details",
+    handoffReview: "Kitaen ken kumpirmaren",
+    handoffView: "Kitaen dagiti handoff details",
+    changeRequestedNote: "Nagkiddaw a panagbaliw",
+    changeSentNote: "Nagkiddaw mo a panagbaliw",
+    handoffStatusLabels: {
+      NONE: "Awan pay",
+      SENT: "Naipatulod — agur-uray iti kumpirmasion ti agbulbulod",
+      CONFIRMED: "Kinumpirma ti agbulbulod",
+      CHANGE_REQUESTED: "Nagkiddaw ti panagbaliw ti agbulbulod",
+    },
     cancel: "I-cancel",
     confirmReceived: "Kumpirmaren a naawat ti item",
     markReturnSent: "Markaan a naipatulod ti return",
@@ -441,12 +492,12 @@ const COPY: Record<Lang, Copy> = {
     },
     steps: {
       bPending: "Agur-uray iti approval ti owner iti request mo.",
-      bApprovedBorrowerCourier: "I-mensahe nga umuna ti owner tapno maala ti eksakto a pickup address, no sino ti saludsoden ti courier, ken ti pickup time. Kalpasanna ag-book ti Lalamove/J&T ket kumpirmaren ditoy no dumteng.",
-      bApprovedOwnerDelivery: "Ti owner ti mangasikaso ti delivery. Kapag na-markan na a naited iti courier ti item, kumpirmaren ditoy no dumteng.",
-      bApprovedMeetHalfway: "Agkikita iti tengnga ken ti owner, sa kumpirmaren a naawat mo ti item.",
-      bApprovedPickup: "Alaen ti item iti lugar ti owner, sa kumpirmaren a naawat mo.",
-      bApprovedDelivery: "Pagtungtungan ti owner ti handoff ti item, sa kumpirmaren a naawat mo.",
-      bApprovedMeet: "Agkikita iti napagkasunduan a lugar, sa kumpirmaren a naawat mo ti item.",
+      bApprovedBorrowerCourier: "Kitaen dagiti handoff details manipud iti owner babaen ti Handoff details button, sa kumpirmaren no OK wenno agkiddaw ti panagbaliw. No OK, ag-book ti Lalamove/J&T babaen dagiti pickup details, sa kumpirmaren ditoy no dumteng.",
+      bApprovedOwnerDelivery: "Ti owner ti mangasikaso ti delivery. Kitaen dagiti handoff details ket kumpirmaren no OK (wenno agkiddaw ti panagbaliw). Kapag na-markan na a naited iti courier ti item, kumpirmaren ditoy no dumteng.",
+      bApprovedMeetHalfway: "Kitaen dagiti handoff details ti owner ket kumpirmaren no OK wenno agkiddaw ti panagbaliw. Agkikita iti tengnga iti napagkasunduan a lugar ken oras, sa kumpirmaren a naawat mo ti item.",
+      bApprovedPickup: "Kitaen dagiti handoff details ti owner ket kumpirmaren no OK wenno agkiddaw ti panagbaliw. Alaen ti item iti pickup address, sa kumpirmaren a naawat mo.",
+      bApprovedDelivery: "Kitaen dagiti handoff details ti owner ket kumpirmaren no OK wenno agkiddaw ti panagbaliw. Kalpasanna kumpirmaren a naawat mo ti item.",
+      bApprovedMeet: "Kitaen dagiti handoff details ti owner ket kumpirmaren no OK wenno agkiddaw ti panagbaliw. Agkikita iti napagkasunduan a lugar, sa kumpirmaren a naawat mo ti item.",
       bInTransit: "Agpadpadaan ti item. Kumpirmaren no dumteng.",
       bPickedUpBorrowerCourier: (due) => `Isubli agingga ${due}: ag-book ti courier a mangipatulod a pabalik, sa markaan a naipatulod ti return.`,
       bPickedUpOwnerDelivery: (due) => `Isubli agingga ${due}: asikasuen ti owner ti panagsubli, sa markaan a naited.`,
@@ -458,12 +509,12 @@ const COPY: Record<Lang, Copy> = {
       bOverdue: "Nalabasen ti oras ti panagsubli. Isubli dagus ti item, sa markaan a naipatulod/naited.",
       bReturned: "Nakumpirma ti panagsubli. No nadadael ti item wenno adda rason a mali, mabalin pay ti ag-file ti report iti baba.",
       oPending: "Kitaen ti request. I-approve tapno mangrugi ti handoff.",
-      oApprovedBorrowerCourier: "I-mensahe ti borrower tapno maited ti eksakto a pickup address, no sino ti saludsoden ti courier, ken ti pickup time. Kapag addan ti item iti courier, markaan a naited iti courier.",
-      oApprovedOwnerDelivery: "Asikasuen ti delivery a kadua ti borrower. Kapag addan ti item iti courier, markaan a naited iti courier.",
-      oApprovedMeetHalfway: "Agkikita iti tengnga a kadua ti borrower, sa markaan a naited ti item.",
-      oApprovedPickup: "Alaen ti borrower ti item iti lugar mo. Markaan a naited kapag naala nan.",
-      oApprovedDelivery: "Asikasuen ti handoff ti item a kadua ti borrower, sa markaan a naited.",
-      oApprovedMeet: "Agkikita iti napagkasunduan a lugar, sa markaan a naited ti item.",
+      oApprovedBorrowerCourier: "Punoem dagiti handoff details (pickup address, contact person, oras ti pickup) ket ipatulod iti agbulbulod. Urayem ti kumpirmasionna wenno no adda nagkiddaw a panagbaliw. Kapag addan ti item iti courier, markaan a naited iti courier.",
+      oApprovedOwnerDelivery: "Punoem dagiti handoff details (pickup ken drop-off address, fee, oras) ket ipatulod. Kapag kinumpirma ti agbulbulod ken addan ti item iti courier, markaan a naited iti courier.",
+      oApprovedMeetHalfway: "Punoem dagiti handoff details (lugar ken oras ti pagkikita) ket ipatulod. Kapag kinumpirma ti agbulbulod, agkikita iti tengnga ket markaan a naited ti item.",
+      oApprovedPickup: "Punoem dagiti handoff details (pickup address ken oras) ket ipatulod. Alaen ti agbulbulod ti item; markaan a naited kapag kinumpirmannan.",
+      oApprovedDelivery: "Punoem dagiti handoff details (pickup ken drop-off address, fee, oras) ket ipatulod. Urayem ti kumpirmasion ti agbulbulod, sa markaan a naited.",
+      oApprovedMeet: "Punoem dagiti handoff details (lugar ken oras ti pagkikita) ket ipatulod. Kapag kinumpirma ti agbulbulod, agkikita iti napagkasunduan a lugar ket markaan a naited ti item.",
       oInTransit: "Agpadpadaan ti item. Urayem ti borrower a mangkumpirma a naawat nan.",
       oPickedUp: "Addan ti item iti borrower. Kumpirmaren ti panagsubli kapag naisubli nan kenka.",
       oReturning: "Na-markan ti borrower a naipatulod/naited ti return. Kumpirmaren ti panagsubli kapag naawat mon ti item.",
@@ -497,8 +548,19 @@ const COPY: Record<Lang, Copy> = {
     returnedOkBorrower: "Returned successfully. Salamat sa maayos na pagbalik!",
     returnedOkOwner: "Returned successfully.",
     trustPenalty: (p) => `Trust penalty: -${p}`,
-    messageOwner: "Message owner",
-    messageBorrower: "Message borrower",
+    handoffFormLabel: "Handoff details",
+    handoffFill: "Fill handoff details",
+    handoffUpdate: "Update handoff details",
+    handoffReview: "Review & confirm",
+    handoffView: "View handoff details",
+    changeRequestedNote: "Requested change",
+    changeSentNote: "Your change request",
+    handoffStatusLabels: {
+      NONE: "Not sent yet",
+      SENT: "Sent — waiting for borrower to confirm",
+      CONFIRMED: "Confirmed by borrower",
+      CHANGE_REQUESTED: "Borrower requested a change",
+    },
     cancel: "Cancel",
     confirmReceived: "Confirm item received",
     markReturnSent: "Mark return sent",
@@ -535,12 +597,12 @@ const COPY: Record<Lang, Copy> = {
     },
     steps: {
       bPending: "Waiting for the owner to approve your request.",
-      bApprovedBorrowerCourier: "Message the owner first to get the exact pickup address, who the courier should ask for, and the pickup time. Then book Lalamove/J&T and confirm receipt here when it arrives.",
-      bApprovedOwnerDelivery: "The owner is arranging delivery. Once they mark the item as handed to the courier, confirm receipt here when it arrives.",
-      bApprovedMeetHalfway: "Meet the owner halfway, then confirm you received the item.",
-      bApprovedPickup: "Pick up the item from the owner's place, then confirm you received it.",
-      bApprovedDelivery: "Coordinate the item handoff with the owner, then confirm you received it.",
-      bApprovedMeet: "Meet the owner at the agreed place, then confirm you received the item.",
+      bApprovedBorrowerCourier: "Open Handoff details to check the owner's pickup address, contact person, and pickup time, then confirm if they are OK or request a change. Once OK, book Lalamove/J&T using those details, then confirm receipt here when it arrives.",
+      bApprovedOwnerDelivery: "The owner is arranging delivery. Open Handoff details and confirm if they are OK (or request a change). Once the owner marks the item as handed to the courier, confirm receipt here when it arrives.",
+      bApprovedMeetHalfway: "Open Handoff details and confirm the meetup place and time, or request a change. Meet halfway at the agreed place and time, then confirm you received the item.",
+      bApprovedPickup: "Open Handoff details and confirm the pickup address and time, or request a change. Pick up the item, then confirm you received it.",
+      bApprovedDelivery: "Open Handoff details and confirm them, or request a change. Then confirm you received the item.",
+      bApprovedMeet: "Open Handoff details and confirm the meetup place and time, or request a change. Meet at the agreed place, then confirm you received the item.",
       bInTransit: "The item is on the way. Confirm receipt when it arrives.",
       bPickedUpBorrowerCourier: (due) => `Return it by ${due}: book a courier to send it back, then mark the return as sent.`,
       bPickedUpOwnerDelivery: (due) => `Return it by ${due}: arrange the return handoff with the owner, then mark it as handed over.`,
@@ -552,12 +614,12 @@ const COPY: Record<Lang, Copy> = {
       bOverdue: "This return is overdue. Return the item now, then mark it as sent/handed over.",
       bReturned: "Return confirmed. If the item was damaged or something went wrong, you can still file a report below.",
       oPending: "Review the request. Approve it to start the handoff.",
-      oApprovedBorrowerCourier: "Message the borrower with the exact pickup address, who the courier should ask for, and the pickup time. Once the courier has the item, mark it as handed to the courier.",
-      oApprovedOwnerDelivery: "Arrange the delivery with the borrower. Once the courier has the item, mark it as handed to the courier.",
-      oApprovedMeetHalfway: "Meet the borrower halfway, then mark the item as handed over.",
-      oApprovedPickup: "The borrower will pick up the item from your place. Mark it as handed over once they have it.",
-      oApprovedDelivery: "Arrange the item handoff with the borrower, then mark it as handed over.",
-      oApprovedMeet: "Meet the borrower at the agreed place, then mark the item as handed over.",
+      oApprovedBorrowerCourier: "Fill in the Handoff details form (pickup address, contact person, pickup time) and send it to the borrower. Wait for their confirmation or change request. Once the courier has the item, mark it as handed to the courier.",
+      oApprovedOwnerDelivery: "Fill in the Handoff details form (pickup and drop-off address, fee, time) and send it. Once the borrower confirms and the courier has the item, mark it as handed to the courier.",
+      oApprovedMeetHalfway: "Fill in the Handoff details form (meetup place and time) and send it. Once the borrower confirms, meet halfway and mark the item as handed over.",
+      oApprovedPickup: "Fill in the Handoff details form (pickup address and time) and send it. The borrower will pick up the item; mark it as handed over once they confirm.",
+      oApprovedDelivery: "Fill in the Handoff details form (pickup and drop-off address, fee, time) and send it. Wait for the borrower to confirm, then mark it as handed over.",
+      oApprovedMeet: "Fill in the Handoff details form (meetup place and time) and send it. Once the borrower confirms, meet at the agreed place and mark the item as handed over.",
       oInTransit: "The item is on the way. Wait for the borrower to confirm receipt.",
       oPickedUp: "The borrower has the item. Confirm the return once you receive it back.",
       oReturning: "The borrower marked the return as sent/handed over. Confirm the return once you receive the item.",
@@ -579,11 +641,53 @@ const REPORTABLE_STATUSES = ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING",
 function canReport(status: string): boolean {
   return REPORTABLE_STATUSES.includes(status);
 }
-function canMessage(status: string): boolean {
-  return !["CANCELLED", "DECLINED"].includes(status);
-}
 function isCourierDelivery(b: Booking): boolean {
   return b.handoffMethod === "DELIVERY" && (b.deliveryPlan === "BORROWER_COURIER" || b.deliveryPlan === "OWNER_DELIVERY");
+}
+
+type HandoffAction = "fill" | "update" | "review" | "view";
+
+function handoffActionFor(b: Booking, role: "borrower" | "owner"): HandoffAction | null {
+  if (["CANCELLED", "DECLINED"].includes(b.status)) return null;
+  const detailsStatus = b.handoffDetailsStatus ?? "NONE";
+  const active = b.status === "APPROVED" || b.status === "IN_TRANSIT";
+  if (role === "owner" && active) {
+    if (detailsStatus === "NONE") return "fill";
+    return "update";
+  }
+  if (role === "borrower" && active && detailsStatus === "SENT") return "review";
+  return "view";
+}
+
+function handoffActionLabel(t: Copy, action: HandoffAction): string {
+  switch (action) {
+    case "fill":
+      return t.handoffFill;
+    case "update":
+      return t.handoffUpdate;
+    case "review":
+      return t.handoffReview;
+    default:
+      return t.handoffView;
+  }
+}
+
+function HandoffStatusRow({ t, b, role }: { t: Copy; b: Booking; role: "borrower" | "owner" }) {
+  const detailsStatus = b.handoffDetailsStatus ?? "NONE";
+  if (detailsStatus === "NONE") return null;
+  const tone = detailsStatus === "CONFIRMED" ? styles.handoffStatusOk : styles.handoffStatusWarn;
+  return (
+    <>
+      <Text style={[styles.handoffStatus, tone]}>
+        {t.handoffFormLabel}: {t.handoffStatusLabels[detailsStatus] ?? detailsStatus}
+      </Text>
+      {detailsStatus === "CHANGE_REQUESTED" && b.handoffDetailsChangeNote ? (
+        <Text style={styles.warnText}>
+          {role === "owner" ? t.changeRequestedNote : t.changeSentNote}: {b.handoffDetailsChangeNote}
+        </Text>
+      ) : null}
+    </>
+  );
 }
 
 function nextStepText(t: Copy, b: Booking, role: "borrower" | "owner"): string | null {
@@ -706,17 +810,8 @@ export default function MyBookingsScreen() {
     });
   }
 
-  function openMessages(b: Booking, role: "borrower" | "owner") {
-    const other = role === "borrower" ? b.tool.owner : b.borrower;
-    router.push({
-      pathname: "/messages-thread",
-      params: {
-        bookingId: b.id,
-        item: b.tool.title,
-        other: other?.name ?? "",
-        role,
-      },
-    });
+  function openHandoff(b: Booking) {
+    router.push({ pathname: "/handoff", params: { bookingId: b.id } });
   }
 
   if (!auth) {
@@ -740,6 +835,7 @@ export default function MyBookingsScreen() {
           <Text style={styles.sectionTitle}>{t.myRequests}</Text>
           {mine.length === 0 ? <Text style={styles.muted}>{t.noRequests}</Text> : mine.map((b) => {
             const step = nextStepText(t, b, "borrower");
+            const handoffAction = handoffActionFor(b, "borrower");
             return (
               <View key={b.id} style={styles.row}>
                 <Text style={styles.itemTitle}>{b.tool.title}</Text>
@@ -747,6 +843,7 @@ export default function MyBookingsScreen() {
                 <Text style={styles.muted}>{t.useLabel}: {b.intendedUse}</Text>
                 <Text style={styles.muted}>{t.ownerLabel}: {b.tool.owner?.name ?? t.ownerLabel}{b.tool.owner?.area ? ` · ${b.tool.owner.area}` : ""}</Text>
                 <Text style={styles.muted}>{handoffDetail(t, b)}</Text>
+                <HandoffStatusRow t={t} b={b} role="borrower" />
                 {step ? (
                   <View style={styles.nextStepBox}>
                     <Text style={styles.nextStepLabel}>{t.nextStep}</Text>
@@ -756,7 +853,7 @@ export default function MyBookingsScreen() {
                 {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? t.returnedPenalty(b.trustPenalty) : t.returnedOkBorrower}</Text> : null}
                 {b.trustPenalty ? <Text style={styles.penalty}>{t.trustPenalty(b.trustPenalty)}</Text> : null}
                 <View style={styles.actions}>
-                  {canMessage(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => openMessages(b, "borrower")}><Text style={styles.smallBtnAltText}>{t.messageOwner}</Text></HoverPressable>}
+                  {handoffAction && <HoverPressable style={[styles.smallBtnAlt, handoffAction === "review" && styles.smallBtn]} disabled={busyId===b.id} onPress={() => openHandoff(b)}><Text style={handoffAction === "review" ? styles.smallBtnText : styles.smallBtnAltText}>{handoffActionLabel(t, handoffAction)}</Text></HoverPressable>}
                   {["PENDING", "APPROVED"].includes(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>{t.cancel}</Text></HoverPressable>}
                   {((isCourierDelivery(b) && b.status === "IN_TRANSIT") || (!isCourierDelivery(b) && b.status === "APPROVED")) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>{t.confirmReceived}</Text></HoverPressable>}
                   {["PICKED_UP", "OVERDUE"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returning")}><Text style={styles.smallBtnText}>{b.deliveryPlan === "BORROWER_COURIER" ? t.markReturnSent : t.markReturnHanded}</Text></HoverPressable>}
@@ -771,6 +868,7 @@ export default function MyBookingsScreen() {
           <Text style={styles.sectionTitle}>{t.incomingRequests}</Text>
           {incoming.length === 0 ? <Text style={styles.muted}>{t.noIncoming}</Text> : incoming.map((b) => {
             const step = nextStepText(t, b, "owner");
+            const handoffAction = handoffActionFor(b, "owner");
             return (
               <View key={b.id} style={styles.row}>
                 <Text style={styles.itemTitle}>{b.tool.title}</Text>
@@ -781,6 +879,7 @@ export default function MyBookingsScreen() {
                 {typeof b.borrower?.trustScore === "number" && b.borrower.trustScore < 70 ? <Text style={styles.warnText}>{t.lowTrust}</Text> : null}
                 <Text style={styles.muted}>{t.useLabel}: {b.intendedUse} · {b.borrowDays} {t.dayUnit} · {t.due} {fmt(b.returnDueAt)}</Text>
                 <Text style={styles.muted}>{handoffDetail(t, b)}</Text>
+                <HandoffStatusRow t={t} b={b} role="owner" />
                 {step ? (
                   <View style={styles.nextStepBox}>
                     <Text style={styles.nextStepLabel}>{t.nextStep}</Text>
@@ -789,7 +888,7 @@ export default function MyBookingsScreen() {
                 ) : null}
                 {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? t.returnedPenalty(b.trustPenalty) : t.returnedOkOwner}</Text> : null}
                 <View style={styles.actions}>
-                  {canMessage(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => openMessages(b, "owner")}><Text style={styles.smallBtnAltText}>{t.messageBorrower}</Text></HoverPressable>}
+                  {handoffAction && <HoverPressable style={[styles.smallBtnAlt, (handoffAction === "fill" || handoffAction === "update") && styles.smallBtn]} disabled={busyId===b.id} onPress={() => openHandoff(b)}><Text style={handoffAction === "fill" || handoffAction === "update" ? styles.smallBtnText : styles.smallBtnAltText}>{handoffActionLabel(t, handoffAction)}</Text></HoverPressable>}
                   {b.status === "PENDING" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>{t.approve}</Text></HoverPressable>}
                   {b.status === "PENDING" && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>{t.decline}</Text></HoverPressable>}
                   {b.status === "APPROVED" && isCourierDelivery(b) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "in_transit")}><Text style={styles.smallBtnText}>{t.markHandedToCourier}</Text></HoverPressable>}
@@ -828,6 +927,9 @@ const styles = StyleSheet.create({
   warnText: { fontSize: 12, color: "#A14A1A", fontWeight: "700", marginTop: 2 },
   successText: { fontSize: 12, color: "#1E7A45", fontWeight: "700", marginTop: 2 },
   msg: { fontSize: 13, color: "#5B3A1A", paddingHorizontal: 4 },
+  handoffStatus: { fontSize: 12, fontWeight: "700", lineHeight: 18 },
+  handoffStatusOk: { color: "#1E7A45" },
+  handoffStatusWarn: { color: "#A14A1A" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   btn: { backgroundColor: "#F2B94B", paddingVertical: 12, borderRadius: 10, alignItems: "center", marginTop: 6 },
   btnText: { color: "#3D2A10", fontWeight: "800" },

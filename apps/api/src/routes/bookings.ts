@@ -523,16 +523,73 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
   });
 });
 
-const messageSchema = z.object({
-  body: z.string().trim().min(1, "Message is required").max(1000, "Message is too long"),
+const handoffRateLimit = simpleRateLimit({ windowMs: 60 * 1000, max: 40, keyPrefix: "handoff-form" });
+
+function optionalHandoffText(max: number) {
+  return z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().max(max).optional(),
+  );
+}
+
+const handoffDateSchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+const handoffTimeSchema = z.string().trim().min(2, "Time is required").max(60, "Time is too long");
+
+function handoffDetailsSchemaFor(handoffMethod: string, deliveryPlan: string | null) {
+  const base = {
+    contactPerson: z.string().trim().min(2, "Contact person is required").max(80),
+    contactNumber: optionalHandoffText(30),
+    instructions: optionalHandoffText(500),
+  };
+  const pickup = {
+    pickupAddress: z.string().trim().min(3, "Pickup address is required").max(200),
+    pickupDate: handoffDateSchema,
+    pickupTime: handoffTimeSchema,
+  };
+  const meetup = {
+    meetupPlace: z.string().trim().min(3, "Meetup place is required").max(200),
+    meetupDate: handoffDateSchema,
+    meetupTime: handoffTimeSchema,
+  };
+  if (handoffMethod === "PICKUP") return z.object({ ...base, ...pickup });
+  if (handoffMethod === "MEETUP") return z.object({ ...base, ...meetup });
+  if (deliveryPlan === "OWNER_DELIVERY") {
+    return z.object({
+      ...base,
+      ...pickup,
+      dropoffAddress: z.string().trim().min(3, "Drop-off address is required").max(200),
+      fee: optionalHandoffText(60),
+    });
+  }
+  if (deliveryPlan === "MEET_HALFWAY") {
+    return z.object({ ...base, ...meetup, fare: optionalHandoffText(60) });
+  }
+  return z.object({ ...base, ...pickup });
+}
+
+const handoffChangeSchema = z.object({
+  note: z.string().trim().min(3, "Please say what should change").max(300, "Note is too long"),
 });
 
-async function loadBookingThread(bookingId: string, userId: string) {
+function parseHandoffDetails(raw: string | null): Record<string, string> | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === "string" && value.trim()) out[key] = value;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+async function loadParticipantBooking(bookingId: string, userId: string) {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: {
-      id: true,
-      borrowerId: true,
+    include: {
       tool: { select: { title: true, ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
       borrower: { select: { id: true, name: true, area: true } },
     },
@@ -541,125 +598,260 @@ async function loadBookingThread(bookingId: string, userId: string) {
   const isBorrower = booking.borrowerId === userId;
   const isOwner = booking.tool.ownerId === userId;
   if (!isBorrower && !isOwner) return { error: "FORBIDDEN" as const };
+  return { booking, isBorrower, isOwner };
+}
+
+type ParticipantBooking = Extract<Awaited<ReturnType<typeof loadParticipantBooking>>, { booking: unknown }>["booking"];
+
+function serializeHandoffBooking(booking: ParticipantBooking, userId: string) {
+  const isBorrower = booking.borrowerId === userId;
+  const other = isBorrower ? booking.tool.owner : booking.borrower;
   return {
-    booking,
-    me: isBorrower ? booking.borrower : booking.tool.owner,
-    other: isBorrower ? booking.tool.owner : booking.borrower,
+    id: booking.id,
+    status: booking.status,
+    role: isBorrower ? "borrower" : "owner",
+    toolTitle: booking.tool.title,
+    other: { id: other.id, name: other.name, area: other.area },
+    handoffMethod: booking.handoffMethod,
+    deliveryPlan: booking.deliveryPlan,
+    handoffNote: booking.handoffNote,
+    handoffDetails: parseHandoffDetails(booking.handoffDetails),
+    handoffDetailsStatus: booking.handoffDetailsStatus,
+    handoffDetailsFilledAt: booking.handoffDetailsFilledAt,
+    handoffDetailsConfirmedAt: booking.handoffDetailsConfirmedAt,
+    handoffDetailsChangeNote: booking.handoffDetailsChangeNote,
   };
 }
 
-bookingsRouter.get("/messages/threads", requireAuth, async (req, res) => {
+function handoffBookingInclude() {
+  return {
+    tool: { select: { title: true, ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
+    borrower: { select: { id: true, name: true, area: true } },
+  } as const;
+}
+
+function handoffError(res: import("express").Response, error: "NOT_FOUND" | "FORBIDDEN") {
+  if (error === "NOT_FOUND") return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+  return res.status(403).json({ error: { code: "FORBIDDEN", message: "You can only view handoff details for bookings you are part of" } });
+}
+
+bookingsRouter.get("/handoff-updates", requireAuth, async (req, res) => {
   const userId = req.auth!.userId;
-  const bookings = await prisma.booking.findMany({
-    where: { OR: [{ borrowerId: userId }, { tool: { ownerId: userId } }] },
-    select: {
-      id: true,
-      status: true,
-      borrowerId: true,
-      createdAt: true,
-      tool: { select: { title: true, ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
-      borrower: { select: { id: true, name: true, area: true } },
-    },
+  const updates = await prisma.handoffUpdate.findMany({
+    where: { recipientId: userId },
     orderBy: { createdAt: "desc" },
+    take: 60,
   });
-  if (bookings.length === 0) return res.json({ threads: [], unreadTotal: 0 });
+  if (updates.length === 0) return res.json({ updates: [], unreadTotal: 0 });
 
-  const bookingIds = bookings.map((b) => b.id);
-  const messages = await prisma.message.findMany({
-    where: {
-      bookingId: { in: bookingIds },
-      OR: [{ senderId: userId }, { receiverId: userId }],
-    },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, bookingId: true, senderId: true, receiverId: true, body: true, createdAt: true, readAt: true },
+  const bookingIds = [...new Set(updates.map((u) => u.bookingId))];
+  const actorIds = [...new Set(updates.map((u) => u.actorId))];
+  const [bookings, actors] = await Promise.all([
+    prisma.booking.findMany({
+      where: { id: { in: bookingIds } },
+      select: {
+        id: true,
+        status: true,
+        borrowerId: true,
+        handoffDetailsStatus: true,
+        tool: { select: { title: true, ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
+        borrower: { select: { id: true, name: true, area: true } },
+      },
+    }),
+    prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }),
+  ]);
+  const bookingMap = new Map(bookings.map((b) => [b.id, b]));
+  const actorMap = new Map(actors.map((a) => [a.id, a.name]));
+
+  const items = updates.flatMap((u) => {
+    const b = bookingMap.get(u.bookingId);
+    if (!b) return [];
+    const isBorrower = b.borrowerId === userId;
+    if (!isBorrower && b.tool.ownerId !== userId) return [];
+    const other = isBorrower ? b.tool.owner : b.borrower;
+    return [{
+      id: u.id,
+      bookingId: u.bookingId,
+      type: u.type,
+      body: u.body,
+      createdAt: u.createdAt,
+      readAt: u.readAt,
+      actor: { id: u.actorId, name: actorMap.get(u.actorId) ?? "" },
+      toolTitle: b.tool.title,
+      status: b.status,
+      handoffDetailsStatus: b.handoffDetailsStatus,
+      role: isBorrower ? "borrower" : "owner",
+      other: { id: other.id, name: other.name, area: other.area },
+    }];
   });
 
-  const byBooking = new Map<string, { last?: (typeof messages)[number]; unreadCount: number }>();
-  for (const m of messages) {
-    if (!m.bookingId) continue;
-    const entry = byBooking.get(m.bookingId) ?? { unreadCount: 0 };
-    if (!entry.last) entry.last = m;
-    if (m.receiverId === userId && !m.readAt) entry.unreadCount += 1;
-    byBooking.set(m.bookingId, entry);
-  }
-
-  const threads = bookings
-    .filter((b) => byBooking.has(b.id) || !["CANCELLED", "DECLINED"].includes(b.status))
-    .map((b) => {
-      const entry = byBooking.get(b.id);
-      const isBorrower = b.borrowerId === userId;
-      const other = isBorrower ? b.tool.owner : b.borrower;
-      const last = entry?.last;
-      return {
-        bookingId: b.id,
-        status: b.status,
-        toolTitle: b.tool.title,
-        role: isBorrower ? "borrower" : "owner",
-        other: { id: other.id, name: other.name, area: other.area },
-        lastMessage: last
-          ? {
-              id: last.id,
-              body: last.body,
-              createdAt: last.createdAt,
-              senderId: last.senderId,
-              mine: last.senderId === userId,
-            }
-          : null,
-        unreadCount: entry?.unreadCount ?? 0,
-        sortAt: last?.createdAt ?? b.createdAt,
-      };
-    })
-    .sort((a, b) => b.sortAt.getTime() - a.sortAt.getTime())
-    .map(({ sortAt: _sortAt, ...thread }) => thread);
-
-  const unreadTotal = threads.reduce((sum, t) => sum + t.unreadCount, 0);
-  return res.json({ threads, unreadTotal });
+  const unreadTotal = items.reduce((sum, item) => sum + (item.readAt ? 0 : 1), 0);
+  return res.json({ updates: items, unreadTotal });
 });
 
-bookingsRouter.get("/:id/messages", requireAuth, async (req, res) => {
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const thread = await loadBookingThread(id, req.auth!.userId);
-  if ("error" in thread) {
-    if (thread.error === "NOT_FOUND") return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
-    return res.status(403).json({ error: { code: "FORBIDDEN", message: "You can only message bookings you are part of" } });
-  }
+bookingsRouter.get("/:id/handoff-details", requireAuth, async (req, res) => {
+  const bookingId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const userId = req.auth!.userId;
+  const loaded = await loadParticipantBooking(bookingId, userId);
+  if (loaded.error) return handoffError(res, loaded.error);
 
-  const messages = await prisma.message.findMany({
-    where: {
-      bookingId: id,
-      OR: [
-        { senderId: req.auth!.userId, receiverId: thread.other.id },
-        { senderId: thread.other.id, receiverId: req.auth!.userId },
-      ],
-    },
-    orderBy: { createdAt: "asc" },
-    take: 200,
-  });
-  await prisma.message.updateMany({
-    where: { bookingId: id, receiverId: req.auth!.userId, readAt: null },
+  await prisma.handoffUpdate.updateMany({
+    where: { bookingId, recipientId: userId, readAt: null },
     data: { readAt: new Date() },
   });
-  return res.json({ messages, other: thread.other, me: { id: thread.me.id, name: thread.me.name } });
+  return res.json({ booking: serializeHandoffBooking(loaded.booking, userId) });
 });
 
-bookingsRouter.post("/:id/messages", requireAuth, simpleRateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "booking-messages" }), async (req, res) => {
-  const parsed = messageSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Message is required (1-1000 characters).", details: parsed.error.flatten() } });
-  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const thread = await loadBookingThread(id, req.auth!.userId);
-  if ("error" in thread) {
-    if (thread.error === "NOT_FOUND") return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
-    return res.status(403).json({ error: { code: "FORBIDDEN", message: "You can only message bookings you are part of" } });
+bookingsRouter.put("/:id/handoff-details", requireAuth, handoffRateLimit, async (req, res) => {
+  const bookingId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const userId = req.auth!.userId;
+  const loaded = await loadParticipantBooking(bookingId, userId);
+  if (loaded.error) return handoffError(res, loaded.error);
+  const { booking, isOwner } = loaded;
+  if (!isOwner) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "Only the lender can fill the handoff details" } });
+  }
+  if (!["APPROVED", "IN_TRANSIT"].includes(booking.status)) {
+    return res.status(400).json({
+      error: { code: "INVALID_STATUS", message: "Handoff details can only be filled after the request is approved and before pickup is complete" },
+    });
+  }
+  const parsed = handoffDetailsSchemaFor(booking.handoffMethod, booking.deliveryPlan).safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
   }
 
-  const message = await prisma.message.create({
-    data: { bookingId: id, senderId: req.auth!.userId, receiverId: thread.other.id, body: parsed.data.body },
+  const wasSent = booking.handoffDetailsStatus !== "NONE";
+  const now = new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        handoffDetails: JSON.stringify(parsed.data),
+        handoffDetailsStatus: "SENT",
+        handoffDetailsFilledAt: now,
+        handoffDetailsConfirmedAt: null,
+        handoffDetailsChangeNote: null,
+      },
+      include: handoffBookingInclude(),
+    });
+    await tx.handoffUpdate.create({
+      data: {
+        bookingId,
+        recipientId: booking.borrowerId,
+        actorId: userId,
+        type: wasSent ? "FORM_UPDATED" : "FORM_SENT",
+      },
+    });
+    return next;
   });
+
+  // Push bodies stay generic so exact addresses never appear on the lock screen.
   void pushToUser(
-    thread.other.id,
-    `New message · ${thread.booking.tool.title}`,
-    `${thread.me.name}: ${parsed.data.body.slice(0, 120)}`,
-    { bookingId: id, url: `/messages-thread?bookingId=${encodeURIComponent(id)}` },
+    booking.borrowerId,
+    wasSent ? "Handoff details updated" : "Handoff details ready",
+    `${booking.tool.title}: ${wasSent ? "the handoff details were updated" : "the handoff details are ready"}. Open the app to review and confirm.`,
+    { bookingId, url: `/handoff?bookingId=${encodeURIComponent(bookingId)}` },
   ).catch(() => {});
-  return res.status(201).json({ message });
+  return res.json({ booking: serializeHandoffBooking(updated, userId) });
+});
+
+bookingsRouter.post("/:id/handoff-details/confirm", requireAuth, handoffRateLimit, async (req, res) => {
+  const bookingId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const userId = req.auth!.userId;
+  const loaded = await loadParticipantBooking(bookingId, userId);
+  if (loaded.error) return handoffError(res, loaded.error);
+  const { booking, isBorrower } = loaded;
+  if (!isBorrower) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "Only the borrower can confirm the handoff details" } });
+  }
+  if (!["APPROVED", "IN_TRANSIT"].includes(booking.status)) {
+    return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Handoff details can only be confirmed before pickup is complete" } });
+  }
+  if (booking.handoffDetailsStatus !== "SENT") {
+    return res.status(400).json({ error: { code: "INVALID_HANDOFF_STATUS", message: "Handoff details are not waiting for confirmation" } });
+  }
+
+  const now = new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        handoffDetailsStatus: "CONFIRMED",
+        handoffDetailsConfirmedAt: now,
+        handoffDetailsChangeNote: null,
+      },
+      include: handoffBookingInclude(),
+    });
+    await tx.handoffUpdate.create({
+      data: {
+        bookingId,
+        recipientId: booking.tool.ownerId,
+        actorId: userId,
+        type: "CONFIRMED",
+      },
+    });
+    return next;
+  });
+
+  void pushToUser(
+    booking.tool.ownerId,
+    "Handoff details confirmed",
+    `${booking.tool.title}: the borrower confirmed the handoff details.`,
+    { bookingId, url: `/handoff?bookingId=${encodeURIComponent(bookingId)}` },
+  ).catch(() => {});
+  return res.json({ booking: serializeHandoffBooking(updated, userId) });
+});
+
+bookingsRouter.post("/:id/handoff-details/request-change", requireAuth, handoffRateLimit, async (req, res) => {
+  const parsed = handoffChangeSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+  const bookingId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const userId = req.auth!.userId;
+  const loaded = await loadParticipantBooking(bookingId, userId);
+  if (loaded.error) return handoffError(res, loaded.error);
+  const { booking, isBorrower } = loaded;
+  if (!isBorrower) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "Only the borrower can request a change to the handoff details" } });
+  }
+  if (!["APPROVED", "IN_TRANSIT"].includes(booking.status)) {
+    return res.status(400).json({ error: { code: "INVALID_STATUS", message: "Handoff details can only be changed before pickup is complete" } });
+  }
+  if (!["SENT", "CONFIRMED"].includes(booking.handoffDetailsStatus)) {
+    return res.status(400).json({ error: { code: "INVALID_HANDOFF_STATUS", message: "There are no handoff details to change right now" } });
+  }
+
+  const note = parsed.data.note;
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        handoffDetailsStatus: "CHANGE_REQUESTED",
+        handoffDetailsConfirmedAt: null,
+        handoffDetailsChangeNote: note,
+      },
+      include: handoffBookingInclude(),
+    });
+    await tx.handoffUpdate.create({
+      data: {
+        bookingId,
+        recipientId: booking.tool.ownerId,
+        actorId: userId,
+        type: "CHANGE_REQUESTED",
+        body: note,
+      },
+    });
+    return next;
+  });
+
+  // The change note and address stay out of the push body; the owner reads them in the app.
+  void pushToUser(
+    booking.tool.ownerId,
+    "Handoff change requested",
+    `${booking.tool.title}: the borrower asked to change the handoff details. Open the app to review and update.`,
+    { bookingId, url: `/handoff?bookingId=${encodeURIComponent(bookingId)}` },
+  ).catch(() => {});
+  return res.json({ booking: serializeHandoffBooking(updated, userId) });
 });

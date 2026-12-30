@@ -1,0 +1,1098 @@
+import { useCallback, useRef, useState } from "react";
+import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Link, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useAuth } from "../lib/auth";
+import { useMessages } from "../lib/messages";
+import { HoverPressable } from "../components/HoverPressable";
+import { useLang, type Lang } from "../lib/lang";
+
+type HandoffDetails = {
+  contactPerson?: string;
+  contactNumber?: string;
+  instructions?: string;
+  pickupAddress?: string;
+  pickupDate?: string;
+  pickupTime?: string;
+  dropoffAddress?: string;
+  fee?: string;
+  meetupPlace?: string;
+  meetupDate?: string;
+  meetupTime?: string;
+  fare?: string;
+};
+
+type HandoffBooking = {
+  id: string;
+  status: string;
+  role: "borrower" | "owner";
+  toolTitle: string;
+  other: { id: string; name: string; area?: string | null };
+  handoffMethod: string;
+  deliveryPlan: string | null;
+  handoffNote: string | null;
+  handoffDetails: HandoffDetails | null;
+  handoffDetailsStatus: string;
+  handoffDetailsFilledAt: string | null;
+  handoffDetailsConfirmedAt: string | null;
+  handoffDetailsChangeNote: string | null;
+};
+
+type Variant = "PICKUP" | "MEETUP" | "BORROWER_COURIER" | "OWNER_DELIVERY" | "MEET_HALFWAY";
+type FieldKey =
+  | "contactPerson" | "contactNumber" | "instructions"
+  | "pickupAddress" | "pickupDate" | "pickupTime"
+  | "dropoffAddress" | "fee"
+  | "meetupPlace" | "meetupDate" | "meetupTime" | "fare";
+
+type FormState = Record<FieldKey, string>;
+
+const EMPTY_FORM: FormState = {
+  contactPerson: "", contactNumber: "", instructions: "",
+  pickupAddress: "", pickupDate: "", pickupTime: "",
+  dropoffAddress: "", fee: "",
+  meetupPlace: "", meetupDate: "", meetupTime: "", fare: "",
+};
+
+type FieldDef = { key: FieldKey; required?: boolean; multiline?: boolean };
+
+const PICKUP_FIELDS: FieldDef[] = [
+  { key: "contactPerson", required: true },
+  { key: "contactNumber" },
+  { key: "pickupAddress", required: true },
+  { key: "pickupDate", required: true },
+  { key: "pickupTime", required: true },
+  { key: "instructions", multiline: true },
+];
+
+const MEETUP_FIELDS: FieldDef[] = [
+  { key: "contactPerson", required: true },
+  { key: "contactNumber" },
+  { key: "meetupPlace", required: true },
+  { key: "meetupDate", required: true },
+  { key: "meetupTime", required: true },
+  { key: "instructions", multiline: true },
+];
+
+const VARIANT_FIELDS: Record<Variant, FieldDef[]> = {
+  PICKUP: PICKUP_FIELDS,
+  BORROWER_COURIER: PICKUP_FIELDS,
+  MEETUP: MEETUP_FIELDS,
+  MEET_HALFWAY: [
+    { key: "contactPerson", required: true },
+    { key: "contactNumber" },
+    { key: "meetupPlace", required: true },
+    { key: "meetupDate", required: true },
+    { key: "meetupTime", required: true },
+    { key: "fare" },
+    { key: "instructions", multiline: true },
+  ],
+  OWNER_DELIVERY: [
+    { key: "contactPerson", required: true },
+    { key: "contactNumber" },
+    { key: "pickupAddress", required: true },
+    { key: "pickupDate", required: true },
+    { key: "pickupTime", required: true },
+    { key: "dropoffAddress", required: true },
+    { key: "fee" },
+    { key: "instructions", multiline: true },
+  ],
+};
+
+function variantOf(booking: { handoffMethod: string; deliveryPlan: string | null }): Variant {
+  if (booking.handoffMethod === "PICKUP") return "PICKUP";
+  if (booking.handoffMethod === "MEETUP") return "MEETUP";
+  if (booking.deliveryPlan === "OWNER_DELIVERY") return "OWNER_DELIVERY";
+  if (booking.deliveryPlan === "MEET_HALFWAY") return "MEET_HALFWAY";
+  return "BORROWER_COURIER";
+}
+
+function formFromDetails(details: HandoffDetails | null): FormState {
+  const out: FormState = { ...EMPTY_FORM };
+  if (!details) return out;
+  (Object.keys(EMPTY_FORM) as FieldKey[]).forEach((key) => {
+    const value = details[key];
+    if (typeof value === "string") out[key] = value;
+  });
+  return out;
+}
+
+type Copy = {
+  headerTitle: string;
+  signInBody: string;
+  goAccount: string;
+  missingBooking: string;
+  openMessages: string;
+  openBookings: string;
+  loading: string;
+  loadError: string;
+  networkError: string;
+  heroEyebrow: string;
+  withPerson: (name: string) => string;
+  summaryTitle: string;
+  handoffMethod: string;
+  handoffMethodLabels: Record<string, string>;
+  deliveryPlan: string;
+  deliveryPlanLabels: Record<string, string>;
+  requestNote: string;
+  safetyTitle: string;
+  safetyBody: string;
+  statusTitle: string;
+  statusLabels: Record<string, string>;
+  hintNoneOwner: string;
+  hintNoneBorrower: string;
+  hintPendingBorrower: string;
+  hintPendingOwner: string;
+  hintSentOwner: string;
+  hintSentBorrower: string;
+  hintConfirmedOwner: string;
+  hintConfirmedBorrower: string;
+  hintChangeOwner: string;
+  hintChangeBorrower: string;
+  hintClosed: string;
+  changeNoteTitle: string;
+  filledAt: (when: string) => string;
+  confirmedAt: (when: string) => string;
+  formTitleNew: string;
+  formTitleUpdate: string;
+  formSubtitle: string;
+  resendWarning: string;
+  detailsTitle: string;
+  noDetailsBorrower: string;
+  ownerPendingNote: string;
+  saveBtn: string;
+  updateBtn: string;
+  saving: string;
+  savedOk: string;
+  confirmBtn: string;
+  confirming: string;
+  confirmedOk: string;
+  requestChangeBtn: string;
+  cancelChangeBtn: string;
+  changeNotePlaceholder: string;
+  changeSubmitBtn: string;
+  changeSubmitting: string;
+  changeRequestedOk: string;
+  waitingForUpdate: string;
+  errRequired: (label: string) => string;
+  errDate: string;
+  errChangeNote: string;
+  errSave: string;
+  errConfirm: string;
+  errChange: string;
+  fields: Record<FieldKey, { label: string; placeholder: string }>;
+};
+
+const COPY: Record<Lang, Copy> = {
+  taglish: {
+    headerTitle: "Handoff details",
+    signInBody: "Mag-log in para makita at ma-confirm ang handoff details ng booking.",
+    goAccount: "Pumunta sa Account",
+    missingBooking: "Kulang ng booking ang link na ito. Buksan ang Mensahe o My Bookings at subukan ulit.",
+    openMessages: "Buksan ang Mensahe",
+    openBookings: "Buksan ang My Bookings",
+    loading: "Kinukuha ang handoff details...",
+    loadError: "Hindi ma-load ang handoff details.",
+    networkError: "May network error. Subukan ulit.",
+    heroEyebrow: "Handoff form",
+    withPerson: (name) => `Kasama si ${name}`,
+    summaryTitle: "Buod ng booking",
+    handoffMethod: "Handoff method",
+    handoffMethodLabels: { MEETUP: "Meet up", PICKUP: "Pick up sa owner", DELIVERY: "Delivery" },
+    deliveryPlan: "Delivery plan",
+    deliveryPlanLabels: {
+      BORROWER_COURIER: "Borrower ang mag-book ng courier at magbabayad",
+      OWNER_DELIVERY: "Owner ang mag-aayos ng delivery; magkasundo sa fee",
+      MEET_HALFWAY: "Meet halfway; sagot ng borrower ang pamasahe",
+    },
+    requestNote: "Note mula sa request",
+    safetyTitle: "Paalala sa kaligtasan",
+    safetyBody: "Huwag ibahagi ang password, OTP, o bank details. Magkita sa ligtas at public na lugar at i-check ang item bago mag-borrow. Ang exact address ay makikita lang dito sa loob ng HiramBayan, hindi sa notification.",
+    statusTitle: "Status ng handoff details",
+    statusLabels: {
+      NONE: "Hindi pa nasend",
+      SENT: "Hinihintay ang confirm ng borrower",
+      CONFIRMED: "Kinumpirma ng borrower",
+      CHANGE_REQUESTED: "Hiningan ng pagbabago",
+    },
+    hintNoneOwner: "I-fill ang form sa ibaba para ma-review at ma-confirm ng borrower.",
+    hintNoneBorrower: "Wala pang handoff details na ipinadala ang lender.",
+    hintPendingBorrower: "Hintayin munang ma-approve ang request. Pag na-approve, ipapadala ng lender ang handoff details dito.",
+    hintPendingOwner: "I-approve muna ang request sa My Bookings bago i-fill ang handoff details.",
+    hintSentOwner: "Naipadala na sa borrower. Hintayin ang confirm niya o kung may hiningi siyang pagbabago.",
+    hintSentBorrower: "Tingnan kung tama ang details. I-confirm kung OK, o humingi ng pagbabago.",
+    hintConfirmedOwner: "Kinumpirma ng borrower ang mga detalye. Pwede mo pa i-update, pero kailangan niyang i-confirm ulit.",
+    hintConfirmedBorrower: "Kinumpirma mo ang handoff details. Pwede ka pang humingi ng pagbabago kung may mali.",
+    hintChangeOwner: "Humingi ng pagbabago ang borrower. I-update ang details sa ibaba at ipadala ulit.",
+    hintChangeBorrower: "Hiningan mo ng pagbabago ang details. Hintayin ang update ng lender.",
+    hintClosed: "Sarado na ang booking na ito, kaya view-only na lang ang handoff details.",
+    changeNoteTitle: "Hininging pagbabago ng borrower",
+    filledAt: (when) => `Naipadala: ${when}`,
+    confirmedAt: (when) => `Kinumpirma: ${when}`,
+    formTitleNew: "I-fill ang handoff details",
+    formTitleUpdate: "I-update ang handoff details",
+    formSubtitle: "Ang address dito ay makikita lang ng borrower sa loob ng app.",
+    resendWarning: "Kapag nag-update ka, kailangan ulit i-confirm ng borrower ang bagong details.",
+    detailsTitle: "Handoff details",
+    noDetailsBorrower: "Wala pang handoff details na ipinadala ang lender.",
+    ownerPendingNote: "I-approve muna ang request para makapag-fill ng handoff details.",
+    saveBtn: "Ipadala ang handoff details",
+    updateBtn: "I-update at ipadala ulit",
+    saving: "Sending...",
+    savedOk: "Naipadala ang handoff details. Hintayin ang confirm ng borrower.",
+    confirmBtn: "Oo, tama ang details",
+    confirming: "Kinukumpirma...",
+    confirmedOk: "Kinumpirma mo na ang handoff details.",
+    requestChangeBtn: "Humingi ng pagbabago",
+    cancelChangeBtn: "Cancel",
+    changeNotePlaceholder: "Ano ang dapat baguhin? (hal. ibang oras o lugar)",
+    changeSubmitBtn: "Ipadala ang request",
+    changeSubmitting: "Sending...",
+    changeRequestedOk: "Naipadala ang request mo. Hintayin ang update ng lender.",
+    waitingForUpdate: "Nag-aantay ng update mula sa lender...",
+    errRequired: (label) => `Kailangan ang ${label}.`,
+    errDate: "Gamitin ang format na YYYY-MM-DD para sa petsa (hal. 2026-12-31).",
+    errChangeNote: "Sabihin kung ano ang dapat baguhin (at least 3 characters).",
+    errSave: "Hindi maipadala ang handoff details.",
+    errConfirm: "Hindi ma-confirm ang handoff details.",
+    errChange: "Hindi maipadala ang change request.",
+    fields: {
+      contactPerson: { label: "Contact person", placeholder: "Sino ang hahanapin o kausapin" },
+      contactNumber: { label: "Contact number (optional)", placeholder: "hal. 09171234567" },
+      pickupAddress: { label: "Pickup address", placeholder: "Exact address at landmark" },
+      pickupDate: { label: "Pickup date", placeholder: "YYYY-MM-DD" },
+      pickupTime: { label: "Pickup time window", placeholder: "hal. 2pm-4pm" },
+      dropoffAddress: { label: "Drop-off address", placeholder: "Saan ihahatid ang item (address at landmark)" },
+      fee: { label: "Delivery fee (optional)", placeholder: "hal. PHP 100 o libre" },
+      meetupPlace: { label: "Meetup place", placeholder: "Ligtas at public na lugar (hal. Barangay hall)" },
+      meetupDate: { label: "Meetup date", placeholder: "YYYY-MM-DD" },
+      meetupTime: { label: "Meetup time", placeholder: "hal. 5pm" },
+      fare: { label: "Fare share (optional)", placeholder: "hal. PHP 50" },
+      instructions: { label: "Notes o instructions (optional)", placeholder: "Gate color, landmarks, paalala sa courier" },
+    },
+  },
+  tagalog: {
+    headerTitle: "Detalye ng handoff",
+    signInBody: "Mag-log in para makita at kumpirmahin ang mga detalye ng handoff ng booking.",
+    goAccount: "Pumunta sa Account",
+    missingBooking: "Kulang ng booking ang link na ito. Buksan ang Mensahe o My Bookings at subukan muli.",
+    openMessages: "Buksan ang Mensahe",
+    openBookings: "Buksan ang My Bookings",
+    loading: "Kinukuha ang mga detalye ng handoff...",
+    loadError: "Hindi ma-load ang mga detalye ng handoff.",
+    networkError: "May network error. Subukan muli.",
+    heroEyebrow: "Handoff form",
+    withPerson: (name) => `Kasama si ${name}`,
+    summaryTitle: "Buod ng booking",
+    handoffMethod: "Paraan ng handoff",
+    handoffMethodLabels: { MEETUP: "Magkita", PICKUP: "Pick up sa owner", DELIVERY: "Delivery" },
+    deliveryPlan: "Plano ng delivery",
+    deliveryPlanLabels: {
+      BORROWER_COURIER: "Borrower ang mag-book ng courier at siya ang magbabayad",
+      OWNER_DELIVERY: "Owner ang mag-aayos ng delivery; magkasunduan ang fee",
+      MEET_HALFWAY: "Magkita sa gitna; sagot ng borrower ang pamasahe",
+    },
+    requestNote: "Note mula sa request",
+    safetyTitle: "Paalala sa kaligtasan",
+    safetyBody: "Huwag ibahagi ang password, OTP, o detalye ng bank account. Magkita sa ligtas at pampublikong lugar at suriin ang item bago humiram. Ang eksaktong address ay makikita lang dito sa loob ng HiramBayan, hindi sa notification.",
+    statusTitle: "Status ng handoff details",
+    statusLabels: {
+      NONE: "Hindi pa naipapadala",
+      SENT: "Hinihintay ang kumpirmasyon ng borrower",
+      CONFIRMED: "Kinumpirma ng borrower",
+      CHANGE_REQUESTED: "Humingi ng pagbabago",
+    },
+    hintNoneOwner: "Punan ang form sa ibaba para masuri at makumpirma ito ng borrower.",
+    hintNoneBorrower: "Wala pang ipinadalang detalye ng handoff ang lender.",
+    hintPendingBorrower: "Hintayin munang maaprubahan ang request. Kapag aprubado na, ipapadala ng lender ang mga detalye ng handoff dito.",
+    hintPendingOwner: "Aprubahan muna ang request sa My Bookings bago punan ang mga detalye ng handoff.",
+    hintSentOwner: "Ipinadala na sa borrower. Hintayin ang kumpirmasyon niya o kung may hiniling siyang pagbabago.",
+    hintSentBorrower: "Suriin kung tama ang mga detalye. Kumpirmahin kung OK, o humingi ng pagbabago.",
+    hintConfirmedOwner: "Kinumpirma ng borrower ang mga detalye. Pwede mo pang i-update, pero kailangan niyang kumpirmahin muli.",
+    hintConfirmedBorrower: "Kinumpirma mo ang mga detalye ng handoff. Pwede ka pang humingi ng pagbabago kung may mali.",
+    hintChangeOwner: "Humingi ng pagbabago ang borrower. I-update ang mga detalye sa ibaba at ipadala muli.",
+    hintChangeBorrower: "Humingi ka ng pagbabago sa mga detalye. Hintayin ang update ng lender.",
+    hintClosed: "Sarado na ang booking na ito, kaya view-only na lang ang mga detalye ng handoff.",
+    changeNoteTitle: "Hiniling na pagbabago ng borrower",
+    filledAt: (when) => `Naipadala: ${when}`,
+    confirmedAt: (when) => `Kinumpirma: ${when}`,
+    formTitleNew: "Punan ang mga detalye ng handoff",
+    formTitleUpdate: "I-update ang mga detalye ng handoff",
+    formSubtitle: "Ang address dito ay makikita lang ng borrower sa loob ng app.",
+    resendWarning: "Kapag nag-update ka, kailangan ulit kumpirmahin ng borrower ang bagong detalye.",
+    detailsTitle: "Mga detalye ng handoff",
+    noDetailsBorrower: "Wala pang ipinadalang detalye ng handoff ang lender.",
+    ownerPendingNote: "Aprubahan muna ang request para mapunan ang mga detalye ng handoff.",
+    saveBtn: "Ipadala ang mga detalye ng handoff",
+    updateBtn: "I-update at ipadala muli",
+    saving: "Ipinapadala...",
+    savedOk: "Naipadala na ang mga detalye ng handoff. Hintayin ang kumpirmasyon ng borrower.",
+    confirmBtn: "Oo, tama ang mga detalye",
+    confirming: "Kinukumpirma...",
+    confirmedOk: "Kinumpirma mo na ang mga detalye ng handoff.",
+    requestChangeBtn: "Humingi ng pagbabago",
+    cancelChangeBtn: "Cancel",
+    changeNotePlaceholder: "Ano ang dapat baguhin? (hal. ibang oras o lugar)",
+    changeSubmitBtn: "Ipadala ang request",
+    changeSubmitting: "Ipinapadala...",
+    changeRequestedOk: "Naipadala na ang request mo. Hintayin ang update ng lender.",
+    waitingForUpdate: "Naghihintay ng update mula sa lender...",
+    errRequired: (label) => `Kailangan ang ${label}.`,
+    errDate: "Gamitin ang format na YYYY-MM-DD para sa petsa (hal. 2026-12-31).",
+    errChangeNote: "Sabihin kung ano ang dapat baguhin (at least 3 characters).",
+    errSave: "Hindi maipadala ang mga detalye ng handoff.",
+    errConfirm: "Hindi makumpirma ang mga detalye ng handoff.",
+    errChange: "Hindi maipadala ang change request.",
+    fields: {
+      contactPerson: { label: "Contact person", placeholder: "Sino ang hahanapin o kausapin" },
+      contactNumber: { label: "Contact number (opsyonal)", placeholder: "hal. 09171234567" },
+      pickupAddress: { label: "Pickup address", placeholder: "Eksaktong address at landmark" },
+      pickupDate: { label: "Petsa ng pickup", placeholder: "YYYY-MM-DD" },
+      pickupTime: { label: "Oras ng pickup", placeholder: "hal. 2pm-4pm" },
+      dropoffAddress: { label: "Drop-off address", placeholder: "Saan ihahatid ang item (address at landmark)" },
+      fee: { label: "Bayad sa delivery (opsyonal)", placeholder: "hal. PHP 100 o libre" },
+      meetupPlace: { label: "Lugar ng pagkikita", placeholder: "Ligtas at pampublikong lugar (hal. Barangay hall)" },
+      meetupDate: { label: "Petsa ng pagkikita", placeholder: "YYYY-MM-DD" },
+      meetupTime: { label: "Oras ng pagkikita", placeholder: "hal. 5pm" },
+      fare: { label: "Bahagi sa pamasahe (opsyonal)", placeholder: "hal. PHP 50" },
+      instructions: { label: "Notes o instructions (opsyonal)", placeholder: "Kulay ng gate, landmarks, paalala sa courier" },
+    },
+  },
+  bisaya: {
+    headerTitle: "Detalye sa handoff",
+    signInBody: "Mag-log in para makita ug makumpirma ang handoff details sa booking.",
+    goAccount: "Adto sa Account",
+    missingBooking: "Kulang og booking ang link. Ablihi ang Mensahe o My Bookings ug sulayi pag-usab.",
+    openMessages: "Ablihi ang Mensahe",
+    openBookings: "Ablihi ang My Bookings",
+    loading: "Gikuha ang handoff details...",
+    loadError: "Dili ma-load ang handoff details.",
+    networkError: "Naay network error. Sulayi pag-usab.",
+    heroEyebrow: "Handoff form",
+    withPerson: (name) => `Kauban si ${name}`,
+    summaryTitle: "Sumaryo sa booking",
+    handoffMethod: "Paagi sa handoff",
+    handoffMethodLabels: { MEETUP: "Magkita", PICKUP: "Pick up sa owner", DELIVERY: "Delivery" },
+    deliveryPlan: "Plano sa delivery",
+    deliveryPlanLabels: {
+      BORROWER_COURIER: "Borrower ang mag-book og courier ug siya ang mobayad",
+      OWNER_DELIVERY: "Owner ang mo-arrange sa delivery; magsabot sa fee",
+      MEET_HALFWAY: "Magkita sa tunga; ang borrower ang mobayad sa plete",
+    },
+    requestNote: "Note gikan sa request",
+    safetyTitle: "Pahimangno sa kaluwasan",
+    safetyBody: "Ayaw ihatag ang password, OTP, o bank details. Magkita sa luwas ug publikong lugar ug susiha ang item bago mag-hulam. Ang eksaktong address makita ra dinhi sa sulod sa HiramBayan, dili sa notification.",
+    statusTitle: "Status sa handoff details",
+    statusLabels: {
+      NONE: "Wala pa gipadala",
+      SENT: "Nagpaabot sa kumpirmasyon sa borrower",
+      CONFIRMED: "Gikumpirma sa borrower",
+      CHANGE_REQUESTED: "Nangayo og pagbag-o",
+    },
+    hintNoneOwner: "Pun-a ang form sa ubos para masusi ug makumpirma kini sa borrower.",
+    hintNoneBorrower: "Wala pay handoff details nga gipadala ang lender.",
+    hintPendingBorrower: "Huwata una nga ma-approve ang request. Kung na-approve na, ipadala sa lender ang handoff details dinhi.",
+    hintPendingOwner: "I-approve una ang request sa My Bookings bago pun-an ang handoff details.",
+    hintSentOwner: "Gipadala na sa borrower. Huwata ang iyang kumpirmasyon o kung naay gipangayo nga pagbag-o.",
+    hintSentBorrower: "Susiha kung tama ang mga detalye. Kumpirmaha kung OK, o pangayo og pagbag-o.",
+    hintConfirmedOwner: "Gikumpirma sa borrower ang mga detalye. Pwede pa nimo i-update, pero kinahanglan niya kumpirmahon pag-usab.",
+    hintConfirmedBorrower: "Gikumpirma na nimo ang handoff details. Pwede pa ka mangayo og pagbag-o kung naay mali.",
+    hintChangeOwner: "Nangayo og pagbag-o ang borrower. I-update ang mga detalye sa ubos ug ipadala pag-usab.",
+    hintChangeBorrower: "Nangayo ka og pagbag-o sa mga detalye. Huwata ang update sa lender.",
+    hintClosed: "Sirado na kini nga booking, mao nga view-only na lang ang handoff details.",
+    changeNoteTitle: "Gipangayo nga pagbag-o sa borrower",
+    filledAt: (when) => `Gipadala: ${when}`,
+    confirmedAt: (when) => `Gikumpirma: ${when}`,
+    formTitleNew: "Pun-a ang handoff details",
+    formTitleUpdate: "I-update ang handoff details",
+    formSubtitle: "Ang address dinhi makita ra sa borrower sulod sa app.",
+    resendWarning: "Kung mag-update ka, kinahanglan kumpirmahon pag-usab sa borrower ang bag-ong detalye.",
+    detailsTitle: "Handoff details",
+    noDetailsBorrower: "Wala pay handoff details nga gipadala ang lender.",
+    ownerPendingNote: "I-approve una ang request para mapun-an ang handoff details.",
+    saveBtn: "Ipadala ang handoff details",
+    updateBtn: "I-update ug ipadala pag-usab",
+    saving: "Ginapadala...",
+    savedOk: "Gipadala na ang handoff details. Huwata ang kumpirmasyon sa borrower.",
+    confirmBtn: "Oo, tama ang mga detalye",
+    confirming: "Gikumpirma...",
+    confirmedOk: "Gikumpirma na nimo ang handoff details.",
+    requestChangeBtn: "Pangayo og pagbag-o",
+    cancelChangeBtn: "Cancel",
+    changeNotePlaceholder: "Unsa ang dapat usbon? (hal. laing oras o lugar)",
+    changeSubmitBtn: "Ipadala ang request",
+    changeSubmitting: "Ginapadala...",
+    changeRequestedOk: "Gipadala na ang imong request. Huwata ang update sa lender.",
+    waitingForUpdate: "Nagpaabot sa update gikan sa lender...",
+    errRequired: (label) => `Kinahanglan ang ${label}.`,
+    errDate: "Gamita ang format nga YYYY-MM-DD para sa petsa (hal. 2026-12-31).",
+    errChangeNote: "Isulti kung unsa ang dapat usbon (at least 3 characters).",
+    errSave: "Dili maipadala ang handoff details.",
+    errConfirm: "Dili makumpirma ang handoff details.",
+    errChange: "Dili maipadala ang change request.",
+    fields: {
+      contactPerson: { label: "Contact person", placeholder: "Kinsa ang pangitaon o kaistoryahon" },
+      contactNumber: { label: "Contact number (opsyonal)", placeholder: "hal. 09171234567" },
+      pickupAddress: { label: "Pickup address", placeholder: "Eksaktong address ug landmark" },
+      pickupDate: { label: "Petsa sa pickup", placeholder: "YYYY-MM-DD" },
+      pickupTime: { label: "Oras sa pickup", placeholder: "hal. 2pm-4pm" },
+      dropoffAddress: { label: "Drop-off address", placeholder: "Asa ihahatod ang item (address ug landmark)" },
+      fee: { label: "Bayad sa delivery (opsyonal)", placeholder: "hal. PHP 100 o libre" },
+      meetupPlace: { label: "Lugar sa pagkita", placeholder: "Luwas ug publikong lugar (hal. Barangay hall)" },
+      meetupDate: { label: "Petsa sa pagkita", placeholder: "YYYY-MM-DD" },
+      meetupTime: { label: "Oras sa pagkita", placeholder: "hal. 5pm" },
+      fare: { label: "Bahin sa plete (opsyonal)", placeholder: "hal. PHP 50" },
+      instructions: { label: "Notes o instructions (opsyonal)", placeholder: "Kolor sa gate, landmarks, pahinumdom sa courier" },
+    },
+  },
+  ilocano: {
+    headerTitle: "Dagiti detalye ti handoff",
+    signInBody: "Mag-log in tapno makita ken makumpirma dagiti handoff details ti booking.",
+    goAccount: "Mapan iti Account",
+    missingBooking: "Awan booking iti daytoy a link. Lukat ti Mensahe wenno My Bookings ket subukan manen.",
+    openMessages: "Lukat ti Mensahe",
+    openBookings: "Lukat ti My Bookings",
+    loading: "Agkalkarga dagiti handoff details...",
+    loadError: "Saan a ma-load dagiti handoff details.",
+    networkError: "Adda network error. Subukan manen.",
+    heroEyebrow: "Handoff form",
+    withPerson: (name) => `Kadua ni ${name}`,
+    summaryTitle: "Buod ti booking",
+    handoffMethod: "Paagi ti handoff",
+    handoffMethodLabels: { MEETUP: "Agkita", PICKUP: "Pick up iti owner", DELIVERY: "Delivery" },
+    deliveryPlan: "Plano ti delivery",
+    deliveryPlanLabels: {
+      BORROWER_COURIER: "Ti agbulod ti ag-book ti courier ken agbayad",
+      OWNER_DELIVERY: "Ti owner ti mangasikaso ti delivery; agkasundua ti fee",
+      MEET_HALFWAY: "Agkikita iti tengnga; ti agbulod ti agbayad ti plete",
+    },
+    requestNote: "Note manipud iti request",
+    safetyTitle: "Paalala para iti kaligtasan",
+    safetyBody: "Saan nga ibahagi dagiti password, OTP, wenno bank details. Agkikita iti natalged ken pampubliko a lugar ket usisaen ti item bago agbulod. Ti eksakto a address makita laeng ditoy uneg ti HiramBayan, saan a iti notification.",
+    statusTitle: "Status dagiti handoff details",
+    statusLabels: {
+      NONE: "Saan pay a naipatulod",
+      SENT: "Agur-uray iti kumpirmasion ti agbulbulod",
+      CONFIRMED: "Kinumpirma ti agbulbulod",
+      CHANGE_REQUESTED: "Nagkiddaw ti panagbaliw",
+    },
+    hintNoneOwner: "Punoem ti form iti baba tapno makita ken makumpirma dayta ti agbulbulod.",
+    hintNoneBorrower: "Awan pay handoff details a naipatulod ti lender.",
+    hintPendingBorrower: "Urayem nga ma-approve ti request. No na-approve, ipatulod ti lender dagiti handoff details ditoy.",
+    hintPendingOwner: "I-approve umuna ti request iti My Bookings bago punoen dagiti handoff details.",
+    hintSentOwner: "Naipatulod iti agbulbulod. Urayem ti kumpirmasionna wenno no adda nagkiddaw a panagbaliw.",
+    hintSentBorrower: "Kitaen no tama dagiti detalye. Kumpirmaren no OK, wenno agkiddaw ti panagbaliw.",
+    hintConfirmedOwner: "Kinumpirma ti agbulbulod dagiti detalye. Mabalin pay a ma-update, ngem masapul a kumpirmarenna manen.",
+    hintConfirmedBorrower: "Kinumpirmam dagiti handoff details. Mabalin pay ti agkiddaw ti panagbaliw no adda mali.",
+    hintChangeOwner: "Nagkiddaw ti panagbaliw ti agbulbulod. I-update dagiti detalye iti baba ket ipatulod manen.",
+    hintChangeBorrower: "Nagkiddaw ka ti panagbaliw kadagiti detalye. Urayem ti update ti lender.",
+    hintClosed: "Nakaserra daytoy a booking, isu a view-only na laeng dagiti handoff details.",
+    changeNoteTitle: "Nagkiddaw a panagbaliw ti agbulbulod",
+    filledAt: (when) => `Naipatulod: ${when}`,
+    confirmedAt: (when) => `Nakumpirma: ${when}`,
+    formTitleNew: "Punoem dagiti handoff details",
+    formTitleUpdate: "I-update dagiti handoff details",
+    formSubtitle: "Ti address ditoy makita laeng ti agbulbulod iti uneg ti app.",
+    resendWarning: "No ag-update ka, masapul a kumpirmaren manen ti agbulbulod dagiti baro a detalye.",
+    detailsTitle: "Dagiti handoff details",
+    noDetailsBorrower: "Awan pay handoff details a naipatulod ti lender.",
+    ownerPendingNote: "I-approve umuna ti request tapno mapunuan dagiti handoff details.",
+    saveBtn: "Ipatulod dagiti handoff details",
+    updateBtn: "I-update ket ipatulod manen",
+    saving: "Agipatulod...",
+    savedOk: "Naipatulod dagiti handoff details. Urayem ti kumpirmasion ti agbulbulod.",
+    confirmBtn: "Wen, tama dagiti detalye",
+    confirming: "Agkumpirma...",
+    confirmedOk: "Kinumpirmam dagiti handoff details.",
+    requestChangeBtn: "Agkiddaw ti panagbaliw",
+    cancelChangeBtn: "Cancel",
+    changeNotePlaceholder: "Ania ti masapul a balbaliwan? (hal. sabali a oras wenno lugar)",
+    changeSubmitBtn: "Ipatulod ti request",
+    changeSubmitting: "Agipatulod...",
+    changeRequestedOk: "Naipatulod ti request mo. Urayem ti update ti lender.",
+    waitingForUpdate: "Agur-uray iti update manipud iti lender...",
+    errRequired: (label) => `Masapul ti ${label}.`,
+    errDate: "Usaren ti format a YYYY-MM-DD para iti petsa (hal. 2026-12-31).",
+    errChangeNote: "Ibaga no ania ti masapul a balbaliwan (at least 3 characters).",
+    errSave: "Saan a maipatulod dagiti handoff details.",
+    errConfirm: "Saan a makumpirma dagiti handoff details.",
+    errChange: "Saan a maipatulod ti change request.",
+    fields: {
+      contactPerson: { label: "Contact person", placeholder: "Sino ti saludsoden wenno kausapen" },
+      contactNumber: { label: "Contact number (opsyonal)", placeholder: "hal. 09171234567" },
+      pickupAddress: { label: "Pickup address", placeholder: "Eksakto a address ken landmark" },
+      pickupDate: { label: "Petsa ti pickup", placeholder: "YYYY-MM-DD" },
+      pickupTime: { label: "Oras ti pickup", placeholder: "hal. 2pm-4pm" },
+      dropoffAddress: { label: "Drop-off address", placeholder: "Sadino ti pagipatulodan ti item (address ken landmark)" },
+      fee: { label: "Bayad ti delivery (opsyonal)", placeholder: "hal. PHP 100 wenno libre" },
+      meetupPlace: { label: "Lugar ti pagkikita", placeholder: "Natalged ken pampubliko a lugar (hal. Barangay hall)" },
+      meetupDate: { label: "Petsa ti pagkikita", placeholder: "YYYY-MM-DD" },
+      meetupTime: { label: "Oras ti pagkikita", placeholder: "hal. 5pm" },
+      fare: { label: "Bingay iti plete (opsyonal)", placeholder: "hal. PHP 50" },
+      instructions: { label: "Notes wenno instructions (opsyonal)", placeholder: "Kolor ti gate, landmarks, paalala iti courier" },
+    },
+  },
+  english: {
+    headerTitle: "Handoff details",
+    signInBody: "Log in to view and confirm the handoff details for this booking.",
+    goAccount: "Go to Account",
+    missingBooking: "This link is missing a booking. Open Messages or My Bookings and try again.",
+    openMessages: "Open Messages",
+    openBookings: "Open My Bookings",
+    loading: "Loading handoff details...",
+    loadError: "Could not load the handoff details.",
+    networkError: "Network error. Please try again.",
+    heroEyebrow: "Handoff form",
+    withPerson: (name) => `With ${name}`,
+    summaryTitle: "Booking summary",
+    handoffMethod: "Handoff method",
+    handoffMethodLabels: { MEETUP: "Meet up", PICKUP: "Pick up at owner", DELIVERY: "Delivery" },
+    deliveryPlan: "Delivery plan",
+    deliveryPlanLabels: {
+      BORROWER_COURIER: "Borrower books courier and pays",
+      OWNER_DELIVERY: "Owner arranges delivery; fee agreed",
+      MEET_HALFWAY: "Meet halfway; borrower covers fare",
+    },
+    requestNote: "Note from request",
+    safetyTitle: "Safety reminder",
+    safetyBody: "Never share passwords, OTPs, or bank details. Meet in a safe public place and inspect the item before borrowing. The exact address is only shown here inside HiramBayan, never in notifications.",
+    statusTitle: "Handoff details status",
+    statusLabels: {
+      NONE: "Not sent yet",
+      SENT: "Waiting for borrower to confirm",
+      CONFIRMED: "Confirmed by borrower",
+      CHANGE_REQUESTED: "Change requested",
+    },
+    hintNoneOwner: "Fill in the form below so the borrower can review and confirm the details.",
+    hintNoneBorrower: "The lender hasn't sent the handoff details yet.",
+    hintPendingBorrower: "Wait for the request to be approved. Once approved, the lender sends the handoff details here.",
+    hintPendingOwner: "Approve the request in My Bookings first, then fill in the handoff details.",
+    hintSentOwner: "Sent to the borrower. Wait for their confirmation or for a change request.",
+    hintSentBorrower: "Check that the details are correct. Confirm if they are OK, or request a change.",
+    hintConfirmedOwner: "The borrower confirmed the details. You can still update them, but they will need to confirm again.",
+    hintConfirmedBorrower: "You confirmed the handoff details. You can still request a change if something is wrong.",
+    hintChangeOwner: "The borrower requested a change. Update the details below and send them again.",
+    hintChangeBorrower: "You requested a change. Wait for the lender to update the details.",
+    hintClosed: "This booking is closed, so the handoff details are view-only.",
+    changeNoteTitle: "Borrower's change request",
+    filledAt: (when) => `Sent: ${when}`,
+    confirmedAt: (when) => `Confirmed: ${when}`,
+    formTitleNew: "Fill in the handoff details",
+    formTitleUpdate: "Update the handoff details",
+    formSubtitle: "The address here is only shown to the borrower inside the app.",
+    resendWarning: "If you update the details, the borrower will need to confirm the new details again.",
+    detailsTitle: "Handoff details",
+    noDetailsBorrower: "The lender hasn't sent the handoff details yet.",
+    ownerPendingNote: "Approve the request first to fill in the handoff details.",
+    saveBtn: "Send handoff details",
+    updateBtn: "Update and resend",
+    saving: "Sending...",
+    savedOk: "Handoff details sent. Waiting for the borrower to confirm.",
+    confirmBtn: "Yes, details are correct",
+    confirming: "Confirming...",
+    confirmedOk: "You confirmed the handoff details.",
+    requestChangeBtn: "Request a change",
+    cancelChangeBtn: "Cancel",
+    changeNotePlaceholder: "What should change? (e.g. different time or place)",
+    changeSubmitBtn: "Send request",
+    changeSubmitting: "Sending...",
+    changeRequestedOk: "Request sent. Waiting for the lender to update the details.",
+    waitingForUpdate: "Waiting for the lender to update...",
+    errRequired: (label) => `${label} is required.`,
+    errDate: "Use YYYY-MM-DD for dates (e.g. 2026-12-31).",
+    errChangeNote: "Say what should change (at least 3 characters).",
+    errSave: "Could not send the handoff details.",
+    errConfirm: "Could not confirm the handoff details.",
+    errChange: "Could not send the change request.",
+    fields: {
+      contactPerson: { label: "Contact person", placeholder: "Who to look for or ask for" },
+      contactNumber: { label: "Contact number (optional)", placeholder: "e.g. 09171234567" },
+      pickupAddress: { label: "Pickup address", placeholder: "Exact address and landmark" },
+      pickupDate: { label: "Pickup date", placeholder: "YYYY-MM-DD" },
+      pickupTime: { label: "Pickup time window", placeholder: "e.g. 2pm-4pm" },
+      dropoffAddress: { label: "Drop-off address", placeholder: "Where to deliver the item (address and landmark)" },
+      fee: { label: "Delivery fee (optional)", placeholder: "e.g. PHP 100 or free" },
+      meetupPlace: { label: "Meetup place", placeholder: "Safe public place (e.g. Barangay hall)" },
+      meetupDate: { label: "Meetup date", placeholder: "YYYY-MM-DD" },
+      meetupTime: { label: "Meetup time", placeholder: "e.g. 5pm" },
+      fare: { label: "Fare share (optional)", placeholder: "e.g. PHP 50" },
+      instructions: { label: "Notes or instructions (optional)", placeholder: "Gate color, landmarks, notes for the courier" },
+    },
+  },
+};
+
+function param(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+function fmtWhen(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+const ACTIVE_STATUSES = ["APPROVED", "IN_TRANSIT"];
+
+function statusHint(t: Copy, b: HandoffBooking): string {
+  const isOwner = b.role === "owner";
+  if (b.status === "PENDING") return isOwner ? t.hintPendingOwner : t.hintPendingBorrower;
+  if (!ACTIVE_STATUSES.includes(b.status)) return t.hintClosed;
+  switch (b.handoffDetailsStatus) {
+    case "SENT":
+      return isOwner ? t.hintSentOwner : t.hintSentBorrower;
+    case "CONFIRMED":
+      return isOwner ? t.hintConfirmedOwner : t.hintConfirmedBorrower;
+    case "CHANGE_REQUESTED":
+      return isOwner ? t.hintChangeOwner : t.hintChangeBorrower;
+    default:
+      return isOwner ? t.hintNoneOwner : t.hintNoneBorrower;
+  }
+}
+
+export default function HandoffScreen() {
+  const { auth, authFetch } = useAuth();
+  const { refresh } = useMessages();
+  const params = useLocalSearchParams<{ bookingId?: string }>();
+  const bookingId = param(params.bookingId);
+  const lang = useLang();
+  const t = COPY[lang];
+
+  const [booking, setBooking] = useState<HandoffBooking | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"" | "save" | "confirm" | "change">("");
+  const [showChange, setShowChange] = useState(false);
+  const [changeNote, setChangeNote] = useState("");
+  const formBookingRef = useRef("");
+
+  const load = useCallback(async (quiet = false) => {
+    if (!auth || !bookingId) return;
+    if (!quiet) setLoading(true);
+    try {
+      const res = await authFetch(`/bookings/${encodeURIComponent(bookingId)}/handoff-details`);
+      const data = (await res.json().catch(() => ({}))) as { booking?: HandoffBooking; error?: { message?: string } };
+      if (!res.ok || !data.booking) {
+        if (!quiet) setErr(t.loadError);
+        return;
+      }
+      setBooking(data.booking);
+      if (formBookingRef.current !== bookingId) {
+        formBookingRef.current = bookingId;
+        setForm(formFromDetails(data.booking.handoffDetails));
+      }
+      setErr(null);
+      void refresh(true);
+    } catch {
+      if (!quiet) setErr(t.networkError);
+    } finally {
+      if (!quiet) setLoading(false);
+    }
+  }, [auth, authFetch, bookingId, refresh, t]);
+
+  useFocusEffect(useCallback(() => {
+    void load();
+    const timer = setInterval(() => { void load(true); }, 10_000);
+    return () => clearInterval(timer);
+  }, [load]));
+
+  async function saveDetails() {
+    if (!booking || busy) return;
+    const defs = VARIANT_FIELDS[variantOf(booking)];
+    for (const def of defs) {
+      if (def.required && !form[def.key].trim()) {
+        setMsg(null);
+        setErr(t.errRequired(t.fields[def.key].label));
+        return;
+      }
+    }
+    for (const dateKey of ["pickupDate", "meetupDate"] as const) {
+      const value = form[dateKey].trim();
+      if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        setMsg(null);
+        setErr(t.errDate);
+        return;
+      }
+    }
+    const payload: Record<string, string> = {};
+    for (const def of defs) {
+      const value = form[def.key].trim();
+      if (value) payload[def.key] = value;
+    }
+    setBusy("save");
+    setErr(null);
+    setMsg(null);
+    try {
+      const res = await authFetch(`/bookings/${encodeURIComponent(booking.id)}/handoff-details`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        booking?: HandoffBooking;
+        error?: { message?: string; details?: { fieldErrors?: Record<string, string[]> } };
+      };
+      if (!res.ok || !data.booking) {
+        const fieldErrors = data.error?.details?.fieldErrors;
+        const firstField = fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined;
+        setErr(firstField || data.error?.message || t.errSave);
+        return;
+      }
+      setBooking(data.booking);
+      setForm(formFromDetails(data.booking.handoffDetails));
+      setMsg(t.savedOk);
+      void refresh(true);
+    } catch {
+      setErr(t.networkError);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function confirmDetails() {
+    if (!booking || busy) return;
+    setBusy("confirm");
+    setErr(null);
+    setMsg(null);
+    try {
+      const res = await authFetch(`/bookings/${encodeURIComponent(booking.id)}/handoff-details/confirm`, { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { booking?: HandoffBooking; error?: { message?: string } };
+      if (!res.ok || !data.booking) {
+        setErr(data.error?.message || t.errConfirm);
+        return;
+      }
+      setBooking(data.booking);
+      setShowChange(false);
+      setMsg(t.confirmedOk);
+      void refresh(true);
+    } catch {
+      setErr(t.networkError);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function submitChange() {
+    if (!booking || busy) return;
+    const note = changeNote.trim();
+    if (note.length < 3) {
+      setMsg(null);
+      setErr(t.errChangeNote);
+      return;
+    }
+    setBusy("change");
+    setErr(null);
+    setMsg(null);
+    try {
+      const res = await authFetch(`/bookings/${encodeURIComponent(booking.id)}/handoff-details/request-change`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        booking?: HandoffBooking;
+        error?: { message?: string; details?: { fieldErrors?: Record<string, string[]> } };
+      };
+      if (!res.ok || !data.booking) {
+        const fieldErrors = data.error?.details?.fieldErrors;
+        const firstField = fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined;
+        setErr(firstField || data.error?.message || t.errChange);
+        return;
+      }
+      setBooking(data.booking);
+      setChangeNote("");
+      setShowChange(false);
+      setMsg(t.changeRequestedOk);
+      void refresh(true);
+    } catch {
+      setErr(t.networkError);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  if (!auth) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <Stack.Screen options={{ title: t.headerTitle }} />
+        <ScrollView contentContainerStyle={styles.container}>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t.headerTitle}</Text>
+            <Text style={styles.muted}>{t.signInBody}</Text>
+            <Link href="/account" asChild><HoverPressable style={styles.primaryButton}><Text style={styles.primaryButtonText}>{t.goAccount}</Text></HoverPressable></Link>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (!bookingId) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <Stack.Screen options={{ title: t.headerTitle }} />
+        <ScrollView contentContainerStyle={styles.container}>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t.headerTitle}</Text>
+            <Text style={styles.muted}>{t.missingBooking}</Text>
+            <Link href="/messages" asChild><HoverPressable style={styles.primaryButton}><Text style={styles.primaryButtonText}>{t.openMessages}</Text></HoverPressable></Link>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (!booking) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <Stack.Screen options={{ title: t.headerTitle }} />
+        <ScrollView contentContainerStyle={styles.container}>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t.headerTitle}</Text>
+            {loading ? <Text style={styles.muted}>{t.loading}</Text> : null}
+            {err ? <Text style={styles.error}>{err}</Text> : null}
+            {!loading && err ? (
+              <Link href="/my-bookings" asChild><HoverPressable style={styles.primaryButton}><Text style={styles.primaryButtonText}>{t.openBookings}</Text></HoverPressable></Link>
+            ) : null}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  const variant = variantOf(booking);
+  const defs = VARIANT_FIELDS[variant];
+  const isOwner = booking.role === "owner";
+  const canAct = ACTIVE_STATUSES.includes(booking.status);
+  const methodLabel = t.handoffMethodLabels[booking.handoffMethod] ?? booking.handoffMethod;
+  const planLabel = booking.handoffMethod === "DELIVERY" && booking.deliveryPlan
+    ? t.deliveryPlanLabels[booking.deliveryPlan] ?? booking.deliveryPlan
+    : null;
+  const details = booking.handoffDetails;
+  const hasDetails = !!details && Object.values(details).some((v) => typeof v === "string" && v.trim().length > 0);
+  const statusTone = booking.handoffDetailsStatus === "CONFIRMED"
+    ? styles.statusConfirmed
+    : booking.handoffDetailsStatus === "CHANGE_REQUESTED"
+      ? styles.statusChange
+      : booking.handoffDetailsStatus === "SENT"
+        ? styles.statusSent
+        : styles.statusNone;
+
+  const detailRows = hasDetails ? defs.map((def) => {
+    const value = details?.[def.key];
+    if (!value) return null;
+    return (
+      <View key={def.key} style={styles.detailRow}>
+        <Text style={styles.detailLabel}>{t.fields[def.key].label}</Text>
+        <Text style={styles.detailValue}>{value}</Text>
+      </View>
+    );
+  }) : null;
+
+  const changeRequestForm = (
+    <View style={styles.changeForm}>
+      <TextInput
+        style={[styles.input, styles.inputMultiline]}
+        value={changeNote}
+        onChangeText={setChangeNote}
+        placeholder={t.changeNotePlaceholder}
+        multiline
+        maxLength={300}
+        editable={!busy}
+      />
+      <View style={styles.actions}>
+        <HoverPressable style={[styles.primaryButton, styles.actionGrow]} onPress={() => void submitChange()} disabled={!!busy}>
+          <Text style={styles.primaryButtonText}>{busy === "change" ? t.changeSubmitting : t.changeSubmitBtn}</Text>
+        </HoverPressable>
+        <HoverPressable style={styles.secondaryButton} onPress={() => { setShowChange(false); setErr(null); }} disabled={!!busy}>
+          <Text style={styles.secondaryButtonText}>{t.cancelChangeBtn}</Text>
+        </HoverPressable>
+      </View>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <Stack.Screen options={{ title: t.headerTitle }} />
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <View style={styles.hero}>
+          <Text style={styles.eyebrow}>{t.heroEyebrow}</Text>
+          <Text style={styles.heroTitle}>{booking.toolTitle}</Text>
+          <Text style={styles.heroSub}>
+            {t.withPerson(booking.other.name)}{booking.other.area ? ` · ${booking.other.area}` : ""}
+          </Text>
+        </View>
+
+        <View style={styles.precaution}>
+          <Text style={styles.precautionTitle}>{t.safetyTitle}</Text>
+          <Text style={styles.precautionText}>{t.safetyBody}</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>{t.summaryTitle}</Text>
+          <Text style={styles.muted}>{t.handoffMethod}: {methodLabel}</Text>
+          {planLabel ? <Text style={styles.muted}>{t.deliveryPlan}: {planLabel}</Text> : null}
+          {booking.handoffNote ? <Text style={styles.muted}>{t.requestNote}: {booking.handoffNote}</Text> : null}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>{t.statusTitle}</Text>
+          <View style={[styles.statusBadge, statusTone]}>
+            <Text style={styles.statusBadgeText}>{t.statusLabels[booking.handoffDetailsStatus] ?? booking.handoffDetailsStatus}</Text>
+          </View>
+          <Text style={styles.muted}>{statusHint(t, booking)}</Text>
+          {booking.handoffDetailsStatus === "CHANGE_REQUESTED" && booking.handoffDetailsChangeNote ? (
+            <View style={styles.changeBox}>
+              <Text style={styles.changeLabel}>{t.changeNoteTitle}</Text>
+              <Text style={styles.changeText}>{booking.handoffDetailsChangeNote}</Text>
+            </View>
+          ) : null}
+          {booking.handoffDetailsFilledAt ? <Text style={styles.timestamp}>{t.filledAt(fmtWhen(booking.handoffDetailsFilledAt))}</Text> : null}
+          {booking.handoffDetailsConfirmedAt ? <Text style={styles.timestamp}>{t.confirmedAt(fmtWhen(booking.handoffDetailsConfirmedAt))}</Text> : null}
+        </View>
+
+        {msg ? <Text style={styles.success}>{msg}</Text> : null}
+        {err ? <Text style={styles.error}>{err}</Text> : null}
+
+        {isOwner && booking.status === "PENDING" ? (
+          <View style={styles.card}>
+            <Text style={styles.muted}>{t.ownerPendingNote}</Text>
+            <Link href="/my-bookings" asChild>
+              <HoverPressable style={styles.primaryButton}><Text style={styles.primaryButtonText}>{t.openBookings}</Text></HoverPressable>
+            </Link>
+          </View>
+        ) : null}
+
+        {isOwner && canAct ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>
+              {booking.handoffDetailsStatus === "NONE" ? t.formTitleNew : t.formTitleUpdate}
+            </Text>
+            <Text style={styles.hint}>{t.formSubtitle}</Text>
+            {booking.handoffDetailsStatus !== "NONE" && booking.handoffDetailsStatus !== "CHANGE_REQUESTED" ? (
+              <View style={styles.warnBox}><Text style={styles.warnText}>{t.resendWarning}</Text></View>
+            ) : null}
+            {defs.map((def) => (
+              <View key={def.key} style={styles.field}>
+                <Text style={styles.label}>{t.fields[def.key].label}{def.required ? " *" : ""}</Text>
+                <TextInput
+                  style={[styles.input, def.multiline && styles.inputMultiline]}
+                  value={form[def.key]}
+                  onChangeText={(value) => setForm((prev) => ({ ...prev, [def.key]: value }))}
+                  placeholder={t.fields[def.key].placeholder}
+                  multiline={def.multiline}
+                  maxLength={def.multiline ? 500 : 200}
+                  editable={!busy}
+                />
+              </View>
+            ))}
+            <HoverPressable style={[styles.primaryButton, busy === "save" && styles.buttonDisabled]} onPress={() => void saveDetails()} disabled={!!busy}>
+              <Text style={styles.primaryButtonText}>
+                {busy === "save" ? t.saving : booking.handoffDetailsStatus === "NONE" ? t.saveBtn : t.updateBtn}
+              </Text>
+            </HoverPressable>
+          </View>
+        ) : null}
+
+        {isOwner && !canAct && booking.status !== "PENDING" && hasDetails ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
+            {detailRows}
+          </View>
+        ) : null}
+
+        {!isOwner ? (
+          <>
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
+              {hasDetails ? detailRows : <Text style={styles.muted}>{t.noDetailsBorrower}</Text>}
+            </View>
+
+            {canAct && booking.handoffDetailsStatus === "SENT" ? (
+              <View style={styles.card}>
+                <HoverPressable style={[styles.primaryButton, busy === "confirm" && styles.buttonDisabled]} onPress={() => void confirmDetails()} disabled={!!busy}>
+                  <Text style={styles.primaryButtonText}>{busy === "confirm" ? t.confirming : t.confirmBtn}</Text>
+                </HoverPressable>
+                {showChange ? changeRequestForm : (
+                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); }} disabled={!!busy}>
+                    <Text style={styles.secondaryButtonText}>{t.requestChangeBtn}</Text>
+                  </HoverPressable>
+                )}
+              </View>
+            ) : null}
+
+            {canAct && booking.handoffDetailsStatus === "CONFIRMED" ? (
+              <View style={styles.card}>
+                {showChange ? changeRequestForm : (
+                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); }} disabled={!!busy}>
+                    <Text style={styles.secondaryButtonText}>{t.requestChangeBtn}</Text>
+                  </HoverPressable>
+                )}
+              </View>
+            ) : null}
+
+            {canAct && booking.handoffDetailsStatus === "CHANGE_REQUESTED" ? (
+              <View style={styles.card}>
+                <Text style={styles.muted}>{t.waitingForUpdate}</Text>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+
+        <View style={styles.footerLinks}>
+          <Link href="/my-bookings" asChild>
+            <HoverPressable style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{t.openBookings}</Text></HoverPressable>
+          </Link>
+          <Link href="/messages" asChild>
+            <HoverPressable style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{t.openMessages}</Text></HoverPressable>
+          </Link>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#F6F1E8" },
+  container: { padding: 20, gap: 14, paddingBottom: 40 },
+  hero: { backgroundColor: "#1E5B3F", borderRadius: 22, padding: 22, gap: 6, borderWidth: 1, borderColor: "#2A6A4C" },
+  eyebrow: { color: "#F9D77E", fontWeight: "800", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.6 },
+  heroTitle: { color: "#FFFDF7", fontSize: 26, lineHeight: 32, fontWeight: "900" },
+  heroSub: { color: "#EAF4EC", fontSize: 14, lineHeight: 20 },
+  card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
+  sectionTitle: { fontSize: 16, fontWeight: "800", color: "#2D241C" },
+  muted: { fontSize: 13, color: "#6A5A45", lineHeight: 19 },
+  hint: { fontSize: 12, color: "#6A5A45", lineHeight: 18 },
+  error: { fontSize: 13, color: "#B33A2B", fontWeight: "700", paddingHorizontal: 4 },
+  success: { fontSize: 13, color: "#1E7A45", fontWeight: "700", paddingHorizontal: 4 },
+  timestamp: { fontSize: 11, color: "#8A7A63" },
+  statusBadge: { alignSelf: "flex-start", paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999 },
+  statusNone: { backgroundColor: "#8A7A63" },
+  statusSent: { backgroundColor: "#B7791F" },
+  statusConfirmed: { backgroundColor: "#1E7A45" },
+  statusChange: { backgroundColor: "#B33A2B" },
+  statusBadgeText: { color: "#FFFDF7", fontWeight: "900", fontSize: 12 },
+  changeBox: { backgroundColor: "#FFF7E0", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 3, borderWidth: 1, borderColor: "#EBD39B" },
+  changeLabel: { fontSize: 11, fontWeight: "800", color: "#7A4A10", textTransform: "uppercase", letterSpacing: 0.4 },
+  changeText: { fontSize: 13, lineHeight: 19, color: "#5B3A1A" },
+  warnBox: { backgroundColor: "#FFF7E0", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: "#EBD39B" },
+  warnText: { fontSize: 12, lineHeight: 18, color: "#7A4A10" },
+  field: { gap: 4 },
+  label: { fontSize: 12, fontWeight: "800", color: "#2D241C" },
+  input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C", fontSize: 14 },
+  inputMultiline: { minHeight: 76, textAlignVertical: "top" },
+  detailRow: { gap: 2, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#F0E6D2" },
+  detailLabel: { fontSize: 11, fontWeight: "800", color: "#1E5B3F", textTransform: "uppercase", letterSpacing: 0.4 },
+  detailValue: { fontSize: 14, color: "#2D241C", lineHeight: 20, fontWeight: "600" },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  actionGrow: { flexGrow: 1 },
+  changeForm: { gap: 8 },
+  primaryButton: { backgroundColor: "#F2B94B", paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10, alignItems: "center" },
+  primaryButtonText: { color: "#3D2A10", fontWeight: "900", fontSize: 14, textAlign: "center" },
+  buttonDisabled: { opacity: 0.6 },
+  secondaryButton: { backgroundColor: "#FFF1D6", paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8", alignItems: "center" },
+  secondaryButtonText: { color: "#6A4A1E", fontWeight: "800", fontSize: 13, textAlign: "center" },
+  footerLinks: { gap: 8, marginTop: 4 },
+  precaution: { backgroundColor: "#FFF7E0", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 3, borderWidth: 1, borderColor: "#EBD39B" },
+  precautionTitle: { fontSize: 12, fontWeight: "800", color: "#7A4A10", textTransform: "uppercase", letterSpacing: 0.4 },
+  precautionText: { fontSize: 12, lineHeight: 18, color: "#6A4A1E" },
+});
