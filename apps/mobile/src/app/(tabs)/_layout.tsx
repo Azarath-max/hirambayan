@@ -2,20 +2,25 @@ import { Tabs } from "expo-router";
 import { BrandTitle } from "../../components/BrandTitle";
 import { TabIcon } from "../../components/TabIcon";
 import { useMessages } from "../../lib/messages";
+import { useLandingGate } from "../../lib/landingGate";
 import { colors } from "../../theme";
 
 export default function TabsLayout() {
   const { unreadTotal } = useMessages();
+  const landingGate = useLandingGate();
 
   return (
     <Tabs
       screenOptions={{
+        headerShown: !landingGate,
         headerStyle: { backgroundColor: colors.canvas },
         headerShadowVisible: false,
         headerTintColor: colors.primary,
         headerTitleStyle: { color: colors.ink, fontWeight: "800", fontSize: 17 },
         sceneStyle: { backgroundColor: colors.canvas },
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line },
+        tabBarStyle: landingGate
+          ? { display: "none" }
+          : { backgroundColor: colors.surface, borderTopColor: colors.line },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.inkMuted,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "800" },

@@ -8,6 +8,7 @@ import { TrustScoreText } from "../../components/TrustScoreText";
 import { ScrollTopButton, useScrollToTop } from "../../components/ScrollToTop";
 import { getPref } from "../../lib/prefs";
 import { cardHeroStyle, resolveCardTheme, prefsKey } from "../../lib/cardTheme";
+import { setLandingGate } from "../../lib/landingGate";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -156,6 +157,11 @@ export default function HomeScreen() {
     if (saved) { setLang(saved); setNeedsLang(false); } else { setNeedsLang(true); }
     setLangReady(true);
   }, []));
+
+  useFocusEffect(useCallback(() => {
+    setLandingGate(langReady && needsLang);
+    return () => setLandingGate(false);
+  }, [langReady, needsLang]));
 
   useFocusEffect(useCallback(() => {
     let alive = true;
