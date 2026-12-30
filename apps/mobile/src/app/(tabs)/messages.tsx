@@ -263,6 +263,21 @@ export default function MessagesInboxScreen() {
 
   useFocusEffect(useCallback(() => { void refresh(false); }, [refresh]));
 
+  const grouped = Array.from(
+    updates.reduce((map, u) => {
+      const key = u.bookingId;
+      const arr = map.get(key) ?? [];
+      arr.push(u);
+      map.set(key, arr);
+      return map;
+    }, new Map<string, typeof updates>()).values()
+  ).map((items) => {
+    const sorted = [...items].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+    const latest = sorted[0];
+    const unreadCount = sorted.filter((x) => !x.readAt).length;
+    return { latest, items: sorted, unreadCount };
+  });
+
   if (!auth) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -291,7 +306,7 @@ export default function MessagesInboxScreen() {
         {error ? <Text style={styles.error}>{t.loadError}</Text> : null}
         {loading && updates.length === 0 ? <Text style={styles.muted}>{t.loading}</Text> : null}
 
-        {!loading && updates.length === 0 ? (
+        {!loading && grouped.length === 0 ? (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t.emptyTitle}</Text>
             <Text style={styles.muted}>{t.emptyBody}</Text>
@@ -301,37 +316,50 @@ export default function MessagesInboxScreen() {
           </View>
         ) : null}
 
-        {updates.map((u) => {
-          const unread = !u.readAt;
+        {grouped.map(({ latest: u, items, unreadCount }) => {
+          const unread = unreadCount > 0;
           const actorRole = u.role === "borrower" ? t.owner : t.borrower;
+          const logItems = [...items].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
           return (
             <HoverPressable
-              key={u.id}
+              key={u.bookingId}
               onPress={() => router.push({ pathname: "/handoff", params: { bookingId: u.bookingId } })}
               style={[styles.updateCard, unread && styles.updateCardUnread]}
               accessibilityRole="button"
-              accessibilityLabel={`${t.typeLabels[u.type] ?? u.type}, ${u.toolTitle}, ${u.actor.name}${unread ? `, ${t.newBadge}` : ""}`}
+              accessibilityLabel={`${t.typeLabels[u.type] ?? u.type}, ${u.toolTitle}, ${u.other.name}${unread ? `, ${t.newBadge}` : ""}`}
             >
               <View style={styles.updateTop}>
                 <View style={styles.updateWho}>
-                  <Text style={styles.updateName} numberOfLines={1}>{u.actor.name}</Text>
+                  <Text style={styles.updateName} numberOfLines={1}>{u.other.name}</Text>
                   <Text style={styles.updateMeta} numberOfLines={1}>
-                    {actorRole} · {u.toolTitle} · {t.statusLabels[u.status] ?? u.status}
+                    {actorRole} - {u.toolTitle} - {t.statusLabels[u.status] ?? u.status}
                   </Text>
                 </View>
                 {unread ? (
                   <View style={styles.unreadPill}>
-                    <Text style={styles.unreadPillText}>{t.newBadge}</Text>
+                    <Text style={styles.unreadPillText}>{unreadCount > 1 ? String(unreadCount) : t.newBadge}</Text>
                   </View>
                 ) : null}
               </View>
               <Text style={[styles.updateTitle, unread && styles.updateTitleUnread]} numberOfLines={2}>
                 {t.typeLabels[u.type] ?? u.type}
               </Text>
-              <Text style={styles.preview} numberOfLines={2}>{t.typeBodies[u.type] ?? ""}</Text>
-              {u.type === "CHANGE_REQUESTED" && u.body ? (
-                <Text style={styles.changeNote} numberOfLines={3}>{t.changeNoteLabel}{u.body}</Text>
-              ) : null}
+              <View style={styles.logBox}>
+                {logItems.map((item) => (
+                  <View key={item.id} style={styles.logRow}>
+                    <Text style={styles.logDot}>-</Text>
+                    <View style={styles.logBody}>
+                      <Text style={styles.logText}>
+                        <Text style={styles.logActor}>{item.actor.name}: </Text>
+                        {t.typeLabels[item.type] ?? item.type}
+                      </Text>
+                      {item.type === "CHANGE_REQUESTED" && item.body ? (
+                        <Text style={styles.logNote} numberOfLines={2}>{t.changeNoteLabel}{item.body}</Text>
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+              </View>
               <View style={styles.updateBottom}>
                 <Text style={styles.time}>{new Date(u.createdAt).toLocaleString()}</Text>
                 <Text style={styles.openHint}>{t.openDetails}</Text>
@@ -368,6 +396,13 @@ const styles = StyleSheet.create({
   updateTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
   updateTitleUnread: { color: "#1A1A14" },
   preview: { fontSize: 13, lineHeight: 19, color: "#6A5A45" },
+  logBox: { gap: 6, marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: "#F0E6D2" },
+  logRow: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
+  logDot: { fontSize: 12, color: "#1E5B3F", lineHeight: 18, fontWeight: "900" },
+  logBody: { flex: 1, gap: 2 },
+  logText: { fontSize: 12, lineHeight: 18, color: "#4A3F31" },
+  logActor: { fontWeight: "800", color: "#2D241C" },
+  logNote: { fontSize: 11, lineHeight: 16, color: "#7A4A10" },
   changeNote: { fontSize: 12, lineHeight: 18, color: "#7A4A10", backgroundColor: "#FFF7E0", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6, borderWidth: 1, borderColor: "#EBD39B" },
   updateBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 2 },
   time: { fontSize: 11, color: "#8A7A63" },
