@@ -291,10 +291,6 @@ export default function HomeScreen() {
           {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust <TrustScoreText score={auth.user.trustScore ?? 100} /></Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
           <View style={styles.heroActions}>
             <Link href="/list-item" asChild><HoverPressable style={styles.heroButton}><Text style={styles.heroButtonText}>{t.postCta}</Text></HoverPressable></Link>
-            <View style={styles.heroRow}>
-              <Link href="/account" asChild><HoverPressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>Account</Text></HoverPressable></Link>
-              <Link href="/my-bookings" asChild><HoverPressable style={styles.heroButtonAlt}><Text style={styles.heroButtonAltText}>My Bookings</Text></HoverPressable></Link>
-            </View>
           </View>
         </View>
 
@@ -401,11 +397,8 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 15, lineHeight: 23, color: "#EAF4EC" },
   signedIn: { fontSize: 12, color: "#DCEFE3", marginTop: 2 },
   heroActions: { gap: 10, marginTop: 6 },
-  heroRow: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
   heroButton: { alignSelf: "flex-start", backgroundColor: "#F2B94B", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
   heroButtonText: { color: "#3D2A10", fontWeight: "800" },
-  heroButtonAlt: { alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,249,239,0.35)" },
-  heroButtonAltText: { color: "#FFF9EF", fontWeight: "700", fontSize: 13 },
   card: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: "#ECDDC2" },
   cardLabel: { fontSize: 12, fontWeight: "800", textTransform: "uppercase", color: "#7A5A3A" },
   cardValue: { fontSize: 16, fontWeight: "700", color: "#2D241C" },

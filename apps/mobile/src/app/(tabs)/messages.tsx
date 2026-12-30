@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Link, useFocusEffect } from "expo-router";
+import { Link, useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../../lib/auth";
 import { useMessages, type ThreadSummary } from "../../lib/messages";
 import { HoverPressable } from "../../components/HoverPressable";
@@ -13,6 +13,7 @@ function threadMeta(t: ThreadSummary): string {
 
 export default function MessagesInboxScreen() {
   const { auth } = useAuth();
+  const router = useRouter();
   const { threads, unreadTotal, loading, error, refresh } = useMessages();
 
   useFocusEffect(useCallback(() => { void refresh(false); }, [refresh]));
@@ -60,44 +61,40 @@ export default function MessagesInboxScreen() {
         ) : null}
 
         {threads.map((t) => (
-          <Link
+          <HoverPressable
             key={t.bookingId}
-            href={{
+            onPress={() => router.push({
               pathname: "/messages-thread",
               params: { bookingId: t.bookingId, item: t.toolTitle, other: t.other.name, role: t.role },
-            }}
-            asChild
+            })}
+            style={[styles.threadCard, t.unreadCount > 0 && styles.threadCardUnread]}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.other.name}, ${t.toolTitle}${t.unreadCount > 0 ? `, ${t.unreadCount} unread` : ""}`}
           >
-            <HoverPressable
-              style={[styles.threadCard, t.unreadCount > 0 && styles.threadCardUnread]}
-              accessibilityRole="button"
-              accessibilityLabel={`${t.other.name}, ${t.toolTitle}${t.unreadCount > 0 ? `, ${t.unreadCount} unread` : ""}`}
-            >
-              <View style={styles.threadTop}>
-                <View style={styles.threadWho}>
-                  <Text style={styles.threadName} numberOfLines={1}>{t.other.name}</Text>
-                  <Text style={styles.threadMeta} numberOfLines={1}>{threadMeta(t)}</Text>
+            <View style={styles.threadTop}>
+              <View style={styles.threadWho}>
+                <Text style={styles.threadName} numberOfLines={1}>{t.other.name}</Text>
+                <Text style={styles.threadMeta} numberOfLines={1}>{threadMeta(t)}</Text>
+              </View>
+              {t.unreadCount > 0 ? (
+                <View style={styles.unreadPill}>
+                  <Text style={styles.unreadPillText}>{t.unreadCount > 99 ? "99+" : t.unreadCount}</Text>
                 </View>
-                {t.unreadCount > 0 ? (
-                  <View style={styles.unreadPill}>
-                    <Text style={styles.unreadPillText}>{t.unreadCount > 99 ? "99+" : t.unreadCount}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.threadItem} numberOfLines={1}>{t.toolTitle} · {t.status}</Text>
-              <Text style={[styles.preview, t.unreadCount > 0 && styles.previewUnread]} numberOfLines={2}>
-                {t.lastMessage
-                  ? `${t.lastMessage.mine ? "You: " : ""}${t.lastMessage.body}`
-                  : `No messages yet — say hello to ${t.other.name}.`}
+              ) : null}
+            </View>
+            <Text style={styles.threadItem} numberOfLines={1}>{t.toolTitle} · {t.status}</Text>
+            <Text style={[styles.preview, t.unreadCount > 0 && styles.previewUnread]} numberOfLines={2}>
+              {t.lastMessage
+                ? `${t.lastMessage.mine ? "You: " : ""}${t.lastMessage.body}`
+                : `No messages yet — say hello to ${t.other.name}.`}
+            </Text>
+            <View style={styles.threadBottom}>
+              <Text style={styles.time}>
+                {t.lastMessage ? new Date(t.lastMessage.createdAt).toLocaleString() : "New conversation"}
               </Text>
-              <View style={styles.threadBottom}>
-                <Text style={styles.time}>
-                  {t.lastMessage ? new Date(t.lastMessage.createdAt).toLocaleString() : "New conversation"}
-                </Text>
-                <Text style={styles.openHint}>Open chat ›</Text>
-              </View>
-            </HoverPressable>
-          </Link>
+              <Text style={styles.openHint}>Open chat ›</Text>
+            </View>
+          </HoverPressable>
         ))}
 
         <Text style={styles.autoNote}>Updates automatically. New messages also send a notification.</Text>
