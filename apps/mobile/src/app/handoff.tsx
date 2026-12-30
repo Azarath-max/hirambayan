@@ -99,6 +99,40 @@ const VARIANT_FIELDS: Record<Variant, FieldDef[]> = {
 };
 
 const DATE_KEYS = new Set<FieldKey>(["pickupDate", "meetupDate"]);
+const TIME_KEYS = new Set<FieldKey>(["pickupTime", "meetupTime"]);
+
+type TimeParts = { h: number; m: number; ap: "AM" | "PM" };
+type TimeWindow = { from: TimeParts; to: TimeParts };
+
+const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
+const MINUTES = [0, 15, 30, 45] as const;
+
+function fmtTime(t: TimeParts): string {
+  return `${t.h}:${pad2(t.m)} ${t.ap}`;
+}
+function parseTimePart(s: string): TimeParts | null {
+  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(s.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mm = Number(m[2]);
+  const ap = m[3].toUpperCase() as "AM" | "PM";
+  if (h < 1 || h > 12 || !MINUTES.includes(mm as (typeof MINUTES)[number])) {
+    // allow any minute 0-59
+    if (h < 1 || h > 12 || mm < 0 || mm > 59) return null;
+  }
+  return { h, m: mm, ap };
+}
+function parseTimeWindow(v: string): TimeWindow | null {
+  const parts = v.split("-").map((p) => p.trim());
+  if (parts.length !== 2) return null;
+  const from = parseTimePart(parts[0]);
+  const to = parseTimePart(parts[1]);
+  if (!from || !to) return null;
+  return { from, to };
+}
+function fmtTimeWindow(w: TimeWindow): string {
+  return `${fmtTime(w.from)} - ${fmtTime(w.to)}`;
+}
 
 function pad2(n: number) {
   return String(n).padStart(2, "0");
@@ -209,6 +243,103 @@ function CalendarModal({
   );
 }
 
+type TimeCopy = { chooseTime: string; from: string; to: string; ok: string; clear: string; cancel: string; hour: string; minute: string; ampm: string; };
+
+const TIME_COPY: Record<Lang, TimeCopy> = {
+  taglish: { chooseTime: "Pumili ng oras", from: "Mula", to: "Hanggang", ok: "OK", clear: "I-clear", cancel: "Cancel", hour: "Oras", minute: "Minuto", ampm: "AM/PM" },
+  tagalog: { chooseTime: "Pumili ng oras", from: "Mula", to: "Hanggang", ok: "OK", clear: "I-clear", cancel: "Kanselahin", hour: "Oras", minute: "Minuto", ampm: "AM/PM" },
+  bisaya: { chooseTime: "Pilia ang oras", from: "Gikan", to: "Hangtod", ok: "OK", clear: "I-clear", cancel: "Cancel", hour: "Oras", minute: "Minuto", ampm: "AM/PM" },
+  ilocano: { chooseTime: "Agpili ti oras", from: "Manipud", to: "Agingga", ok: "OK", clear: "I-clear", cancel: "Cancel", hour: "Oras", minute: "Minuto", ampm: "AM/PM" },
+  english: { chooseTime: "Choose time", from: "From", to: "To", ok: "OK", clear: "Clear", cancel: "Cancel", hour: "Hour", minute: "Minute", ampm: "AM/PM" },
+};
+
+function stepHour(h: number, dir: 1 | -1): number {
+  const idx = HOURS.indexOf(h as (typeof HOURS)[number]);
+  const safe = idx === -1 ? 0 : idx;
+  return HOURS[(safe + dir + HOURS.length) % HOURS.length];
+}
+function stepMinute(m: number, dir: 1 | -1): number {
+  const idx = MINUTES.indexOf(m as (typeof MINUTES)[number]);
+  const safe = idx === -1 ? 0 : idx;
+  return MINUTES[(safe + dir + MINUTES.length) % MINUTES.length];
+}
+function toggleAmPm(ap: "AM" | "PM"): "AM" | "PM" { return ap === "AM" ? "PM" : "AM"; }
+
+function TimePartPicker({ label, value, onChange, copy }: { label: string; value: TimeParts; onChange: (v: TimeParts) => void; copy: TimeCopy }) {
+  return (
+    <View style={styles.timePart}>
+      <Text style={styles.timePartLabel}>{label}</Text>
+      <View style={styles.timeRow}>
+        <View style={styles.timeCol}>
+          <Text style={styles.timeColLabel}>{copy.hour}</Text>
+          <Pressable style={styles.timeBtn} onPress={() => onChange({ ...value, h: stepHour(value.h, 1) })} accessibilityRole="button"><Text style={styles.timeBtnText}>▲</Text></Pressable>
+          <Text style={styles.timeValue}>{value.h}</Text>
+          <Pressable style={styles.timeBtn} onPress={() => onChange({ ...value, h: stepHour(value.h, -1) })} accessibilityRole="button"><Text style={styles.timeBtnText}>▼</Text></Pressable>
+        </View>
+        <Text style={styles.timeSep}>:</Text>
+        <View style={styles.timeCol}>
+          <Text style={styles.timeColLabel}>{copy.minute}</Text>
+          <Pressable style={styles.timeBtn} onPress={() => onChange({ ...value, m: stepMinute(value.m, 1) })} accessibilityRole="button"><Text style={styles.timeBtnText}>▲</Text></Pressable>
+          <Text style={styles.timeValue}>{pad2(value.m)}</Text>
+          <Pressable style={styles.timeBtn} onPress={() => onChange({ ...value, m: stepMinute(value.m, -1) })} accessibilityRole="button"><Text style={styles.timeBtnText}>▼</Text></Pressable>
+        </View>
+        <View style={styles.timeCol}>
+          <Text style={styles.timeColLabel}>{copy.ampm}</Text>
+          <Pressable style={styles.timeBtn} onPress={() => onChange({ ...value, ap: toggleAmPm(value.ap) })} accessibilityRole="button"><Text style={styles.timeBtnText}>▲</Text></Pressable>
+          <Text style={styles.timeValue}>{value.ap}</Text>
+          <Pressable style={styles.timeBtn} onPress={() => onChange({ ...value, ap: toggleAmPm(value.ap) })} accessibilityRole="button"><Text style={styles.timeBtnText}>▼</Text></Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function TimeWindowModal({
+  visible,
+  value,
+  onSelect,
+  onClose,
+  title,
+  copy,
+}: {
+  visible: boolean;
+  value: string;
+  onSelect: (value: string) => void;
+  onClose: () => void;
+  title: string;
+  copy: TimeCopy;
+}) {
+  const parsed = parseTimeWindow(value);
+  const [from, setFrom] = useState<TimeParts>(parsed?.from ?? { h: 9, m: 0, ap: "AM" });
+  const [to, setTo] = useState<TimeParts>(parsed?.to ?? { h: 5, m: 0, ap: "PM" });
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.calBackdrop} onPress={onClose}>
+        <Pressable style={styles.calCard} onPress={(e) => e.stopPropagation()}>
+          <Text style={styles.calTitle}>{title}</Text>
+          <TimePartPicker label={copy.from} value={from} onChange={setFrom} copy={copy} />
+          <View style={styles.timeDivider} />
+          <TimePartPicker label={copy.to} value={to} onChange={setTo} copy={copy} />
+          <View style={styles.calActions}>
+            <Pressable onPress={() => onSelect("")} style={styles.calActionBtn} accessibilityRole="button">
+              <Text style={styles.calActionText}>{copy.clear}</Text>
+            </Pressable>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable onPress={onClose} style={styles.calActionBtn} accessibilityRole="button">
+                <Text style={styles.calActionText}>{copy.cancel}</Text>
+              </Pressable>
+              <Pressable onPress={() => onSelect(fmtTimeWindow({ from, to }))} style={[styles.calActionBtn, styles.timeOkBtn]} accessibilityRole="button">
+                <Text style={[styles.calActionText, styles.timeOkText]}>{copy.ok}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 function variantOf(booking: { handoffMethod: string; deliveryPlan: string | null }): Variant {
   if (booking.handoffMethod === "PICKUP") return "PICKUP";
   if (booking.handoffMethod === "MEETUP") return "MEETUP";
@@ -228,12 +359,18 @@ function formFromDetails(details: HandoffDetails | null): FormState {
   return out;
 }
 
+const SYS_NOTE_RE = /^(What changed|Changed|Binago ng system|Giilisan sa system|Binaliwan ti system):\s*/i;
+
+function extractSystemNote(value: string): { note: string | null; rest: string } {
+  const trimmed = value.trim();
+  if (!SYS_NOTE_RE.test(trimmed)) return { note: null, rest: trimmed };
+  const split = trimmed.indexOf("\n\n");
+  if (split === -1) return { note: trimmed, rest: "" };
+  return { note: trimmed.slice(0, split).trim(), rest: trimmed.slice(split + 2).trim() };
+}
+
 function stripPrevUpdateNote(value: string): string {
-  // Remove a previous system-generated "what changed" note (supports old and new prefixes).
-  const m = /^(What changed|Changed|Binago ng system|Giilisan sa system|Binaliwan ti system):\s*[\s\S]*?\n\n/i.exec(value);
-  if (m) return value.slice(m[0].length).trim();
-  if (/^(What changed|Changed|Binago ng system|Giilisan sa system|Binaliwan ti system):\s*/i.test(value) && !value.includes("\n\n")) return "";
-  return value;
+  return extractSystemNote(value).rest;
 }
 
 function buildChangedNote(
@@ -911,6 +1048,7 @@ export default function HandoffScreen() {
   const lang = useLang();
   const t = COPY[lang];
   const cal = CAL[lang];
+  const timeCopy = TIME_COPY[lang];
 
   const [booking, setBooking] = useState<HandoffBooking | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -922,6 +1060,8 @@ export default function HandoffScreen() {
   const [changeNote, setChangeNote] = useState("");
   const [calOpen, setCalOpen] = useState(false);
   const [calKey, setCalKey] = useState<FieldKey | null>(null);
+  const [timeOpen, setTimeOpen] = useState(false);
+  const [timeKey, setTimeKey] = useState<FieldKey | null>(null);
   const [confirmSend, setConfirmSend] = useState(false);
   const [confirmAgree, setConfirmAgree] = useState(false);
   const [ownerEditing, setOwnerEditing] = useState(false);
@@ -1154,10 +1294,14 @@ export default function HandoffScreen() {
         ? styles.statusSent
         : styles.statusNone;
 
-  const showOwnerForm = isOwner && canAct && (booking.handoffDetailsStatus !== "CONFIRMED" || ownerEditing);
+  const showOwnerForm = isOwner && canAct && (booking.handoffDetailsStatus === "NONE" || ownerEditing);
 
+  const systemNote = details?.instructions ? extractSystemNote(details.instructions).note : null;
   const detailRows = hasDetails ? defs.map((def) => {
-    const value = details?.[def.key];
+    let value = details?.[def.key];
+    if (def.key === "instructions" && typeof value === "string") {
+      value = extractSystemNote(value).rest;
+    }
     if (!value) return null;
     return (
       <View key={def.key} style={styles.detailRow}>
@@ -1226,6 +1370,11 @@ export default function HandoffScreen() {
               <Text style={styles.changeText}>{booking.handoffDetailsChangeNote}</Text>
             </View>
           ) : null}
+          {systemNote ? (
+            <View style={styles.systemNoteBox}>
+              <Text style={styles.systemNoteText}>{systemNote}</Text>
+            </View>
+          ) : null}
           {booking.handoffDetailsFilledAt ? <Text style={styles.timestamp}>{t.filledAt(fmtWhen(booking.handoffDetailsFilledAt))}</Text> : null}
           {booking.handoffDetailsConfirmedAt ? <Text style={styles.timestamp}>{t.confirmedAt(fmtWhen(booking.handoffDetailsConfirmedAt))}</Text> : null}
         </View>
@@ -1254,6 +1403,7 @@ export default function HandoffScreen() {
               ) : null}
               {defs.map((def) => {
                 const isDate = DATE_KEYS.has(def.key);
+                const isTime = TIME_KEYS.has(def.key);
                 return (
                   <View key={def.key} style={styles.field}>
                     <Text style={styles.label}>{t.fields[def.key].label}{def.required ? " *" : ""}</Text>
@@ -1274,6 +1424,24 @@ export default function HandoffScreen() {
                           disabled={!!busy}
                         >
                           <Text style={styles.calButtonText}>{cal.chooseDate}</Text>
+                        </Pressable>
+                      </>
+                    ) : isTime ? (
+                      <>
+                        <TextInput
+                          style={styles.input}
+                          value={form[def.key]}
+                          editable={false}
+                          placeholder={t.fields[def.key].placeholder}
+                          maxLength={60}
+                        />
+                        <Pressable
+                          style={styles.calButton}
+                          onPress={() => { setTimeKey(def.key); setTimeOpen(true); }}
+                          accessibilityRole="button"
+                          disabled={!!busy}
+                        >
+                          <Text style={styles.calButtonText}>{timeCopy.chooseTime}</Text>
                         </Pressable>
                       </>
                     ) : (
@@ -1324,7 +1492,7 @@ export default function HandoffScreen() {
               <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
               {detailRows}
               {canAct ? (
-                <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); setFieldErr(null); }} disabled={!!busy}>
+                <HoverPressable style={[styles.secondaryButton, styles.editDetailsBtn]} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); setFieldErr(null); }} disabled={!!busy}>
                   <Text style={styles.secondaryButtonText}>{t.editDetailsBtn}</Text>
                 </HoverPressable>
               ) : null}
@@ -1409,6 +1577,15 @@ export default function HandoffScreen() {
           title={calKey ? t.fields[calKey].label : ""}
           cal={cal}
         />
+        <TimeWindowModal
+          key={`${timeKey ?? "none"}-${timeOpen ? "open" : "closed"}-${timeKey ? form[timeKey] : ""}`}
+          visible={timeOpen}
+          value={timeKey ? form[timeKey] : ""}
+          onSelect={(v) => { if (timeKey) setForm((prev) => ({ ...prev, [timeKey]: v })); setTimeOpen(false); }}
+          onClose={() => setTimeOpen(false)}
+          title={timeKey ? t.fields[timeKey].label : ""}
+          copy={timeCopy}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -1457,6 +1634,7 @@ const styles = StyleSheet.create({
   buttonDisabled: { opacity: 0.6 },
   secondaryButton: { backgroundColor: "#FFF1D6", paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8", alignItems: "center" },
   secondaryButtonText: { color: "#6A4A1E", fontWeight: "800", fontSize: 13, textAlign: "center" },
+  editDetailsBtn: { alignSelf: "flex-start", paddingHorizontal: 16 },
   footerLinks: { gap: 8, marginTop: 4 },
   precaution: { backgroundColor: "#FFF7E0", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 3, borderWidth: 1, borderColor: "#EBD39B" },
   precautionTitle: { fontSize: 12, fontWeight: "800", color: "#7A4A10", textTransform: "uppercase", letterSpacing: 0.4 },
@@ -1481,4 +1659,18 @@ const styles = StyleSheet.create({
   calActionText: { color: "#6A4A1E", fontWeight: "800", fontSize: 13 },
   calButton: { alignSelf: "flex-start", backgroundColor: "#FFF1D6", paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: "#E6D6B8" },
   calButtonText: { color: "#6A4A1E", fontWeight: "800", fontSize: 12 },
+  systemNoteBox: { backgroundColor: "#F3F7FF", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: "#D6E3F5" },
+  systemNoteText: { fontSize: 12, lineHeight: 18, color: "#35506F", fontWeight: "700" },
+  timePart: { gap: 8 },
+  timePartLabel: { fontSize: 13, fontWeight: "800", color: "#2D241C" },
+  timeRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 10 },
+  timeCol: { alignItems: "center", gap: 4, minWidth: 56 },
+  timeColLabel: { fontSize: 10, fontWeight: "700", color: "#6A5A45", textTransform: "uppercase" },
+  timeBtn: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8, backgroundColor: "#FFF7E0", borderWidth: 1, borderColor: "#ECDDC2" },
+  timeBtnText: { fontSize: 12, fontWeight: "900", color: "#7A4A10" },
+  timeValue: { fontSize: 18, fontWeight: "900", color: "#2D241C", minWidth: 40, textAlign: "center" },
+  timeSep: { fontSize: 20, fontWeight: "900", color: "#6A5A45", paddingBottom: 8 },
+  timeDivider: { height: 1, backgroundColor: "#ECDDC2", marginVertical: 4 },
+  timeOkBtn: { backgroundColor: "#1E5B3F" },
+  timeOkText: { color: "#FFFFFF" },
 });
