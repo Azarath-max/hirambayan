@@ -926,6 +926,7 @@ export default function HandoffScreen() {
   const [confirmAgree, setConfirmAgree] = useState(false);
   const [ownerEditing, setOwnerEditing] = useState(false);
   const [editNote, setEditNote] = useState("");
+  const [fieldErr, setFieldErr] = useState<{ field: string; message: string } | null>(null);
   const formBookingRef = useRef("");
 
   const load = useCallback(async (quiet = false) => {
@@ -964,7 +965,8 @@ export default function HandoffScreen() {
     for (const def of defs) {
       if (def.required && !form[def.key].trim()) {
         setMsg(null);
-        setErr(t.errRequired(t.fields[def.key].label));
+        setErr(null);
+        setFieldErr({ field: def.key, message: t.errRequired(t.fields[def.key].label) });
         return;
       }
     }
@@ -972,13 +974,15 @@ export default function HandoffScreen() {
       const value = form[dateKey].trim();
       if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         setMsg(null);
-        setErr(t.errDate);
+        setErr(null);
+        setFieldErr({ field: dateKey, message: t.errDate });
         return;
       }
     }
     if (booking.handoffDetailsStatus === "CONFIRMED" && !editNote.trim()) {
       setMsg(null);
-      setErr(t.errRequired(t.editNoteLabel));
+      setErr(null);
+      setFieldErr({ field: "editNote", message: t.errRequired(t.editNoteLabel) });
       return;
     }
     const payload: Record<string, string> = {};
@@ -1018,6 +1022,7 @@ export default function HandoffScreen() {
       setBooking(data.booking);
       setForm(formFromDetails(data.booking.handoffDetails));
       setMsg(t.savedOk);
+      setFieldErr(null);
       setConfirmSend(false);
       setOwnerEditing(false);
       setEditNote("");
@@ -1058,7 +1063,8 @@ export default function HandoffScreen() {
     const note = changeNote.trim();
     if (note.length < 3) {
       setMsg(null);
-      setErr(t.errChangeNote);
+      setErr(null);
+      setFieldErr({ field: "changeNote", message: t.errChangeNote });
       return;
     }
     setBusy("change");
@@ -1173,10 +1179,11 @@ export default function HandoffScreen() {
 
   const changeRequestForm = (
     <View style={styles.changeForm}>
+      {fieldErr && fieldErr.field === "changeNote" ? <Text style={styles.hint}>{fieldErr.message}</Text> : null}
       <TextInput
         style={[styles.input, styles.inputMultiline]}
         value={changeNote}
-        onChangeText={setChangeNote}
+        onChangeText={(value) => { setChangeNote(value); if (fieldErr && fieldErr.field === "changeNote") setFieldErr(null); }}
         placeholder={t.changeNotePlaceholder}
         multiline
         maxLength={300}
@@ -1186,7 +1193,7 @@ export default function HandoffScreen() {
         <HoverPressable style={[styles.primaryButton, styles.actionGrow]} onPress={() => void submitChange()} disabled={!!busy}>
           <Text style={styles.primaryButtonText}>{busy === "change" ? t.changeSubmitting : t.changeSubmitBtn}</Text>
         </HoverPressable>
-        <HoverPressable style={styles.secondaryButton} onPress={() => { setShowChange(false); setErr(null); }} disabled={!!busy}>
+        <HoverPressable style={styles.secondaryButton} onPress={() => { setShowChange(false); setErr(null); setFieldErr(null); }} disabled={!!busy}>
           <Text style={styles.secondaryButtonText}>{t.cancelChangeBtn}</Text>
         </HoverPressable>
       </View>
@@ -1260,6 +1267,7 @@ export default function HandoffScreen() {
                 return (
                   <View key={def.key} style={styles.field}>
                     <Text style={styles.label}>{t.fields[def.key].label}{def.required ? " *" : ""}</Text>
+                    {fieldErr && fieldErr.field === def.key ? <Text style={styles.hint}>{fieldErr.message}</Text> : null}
                     {isDate ? (
                       <>
                         <TextInput
@@ -1282,7 +1290,7 @@ export default function HandoffScreen() {
                       <TextInput
                         style={[styles.input, def.multiline && styles.inputMultiline]}
                         value={form[def.key]}
-                        onChangeText={(value) => setForm((prev) => ({ ...prev, [def.key]: value }))}
+                        onChangeText={(value) => { setForm((prev) => ({ ...prev, [def.key]: value })); if (fieldErr && fieldErr.field === def.key) setFieldErr(null); }}
                         placeholder={t.fields[def.key].placeholder}
                         multiline={def.multiline}
                         maxLength={def.multiline ? 500 : 200}
@@ -1295,10 +1303,11 @@ export default function HandoffScreen() {
               {booking.handoffDetailsStatus !== "NONE" ? (
                 <View style={styles.field}>
                   <Text style={styles.label}>{t.editNoteLabel}{booking.handoffDetailsStatus === "CONFIRMED" ? " *" : ""}</Text>
+                  {fieldErr && fieldErr.field === "editNote" ? <Text style={styles.hint}>{fieldErr.message}</Text> : null}
                   <TextInput
                     style={[styles.input, styles.inputMultiline]}
                     value={editNote}
-                    onChangeText={setEditNote}
+                    onChangeText={(value) => { setEditNote(value); if (fieldErr && fieldErr.field === "editNote") setFieldErr(null); }}
                     placeholder={t.editNotePlaceholder}
                     multiline
                     maxLength={200}
@@ -1340,7 +1349,7 @@ export default function HandoffScreen() {
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
               {detailRows}
-              <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); }} disabled={!!busy}>
+              <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); setFieldErr(null); }} disabled={!!busy}>
                 <Text style={styles.secondaryButtonText}>{t.editDetailsBtn}</Text>
               </HoverPressable>
             </View>
@@ -1382,7 +1391,7 @@ export default function HandoffScreen() {
                   </HoverPressable>
                 )}
                 {showChange ? changeRequestForm : (
-                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); setConfirmAgree(false); }} disabled={!!busy}>
+                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); setConfirmAgree(false); setFieldErr(null); }} disabled={!!busy}>
                     <Text style={styles.secondaryButtonText}>{t.requestChangeBtn}</Text>
                   </HoverPressable>
                 )}
@@ -1392,7 +1401,7 @@ export default function HandoffScreen() {
             {canAct && booking.handoffDetailsStatus === "CONFIRMED" ? (
               <View style={styles.card}>
                 {showChange ? changeRequestForm : (
-                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); }} disabled={!!busy}>
+                  <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); setFieldErr(null); }} disabled={!!busy}>
                     <Text style={styles.secondaryButtonText}>{t.requestChangeBtn}</Text>
                   </HoverPressable>
                 )}
