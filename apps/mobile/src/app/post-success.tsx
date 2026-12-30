@@ -3,13 +3,13 @@ import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { HoverPressable } from "../components/HoverPressable";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 const LANG_KEY = "hirambayan_lang";
 
 function readSavedLang(): Lang {
   try {
     const v = (globalThis as any).localStorage?.getItem(LANG_KEY);
-    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v;
+    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "ilocano" || v === "english") return v;
   } catch {}
   return "taglish";
 }
@@ -47,30 +47,43 @@ const COPY: Record<Lang, Copy> = {
     missingTitle: "Your item",
   },
   tagalog: {
-    eyebrow: "Matagumpay ang pag-post",
+    eyebrow: "Matagumpay ang post",
     title: "Naipost na ang item mo!",
-    body: "Nasa home feed na ito at handa nang makita ng mga kapitbahay. Salamat sa pagbabahagi!",
+    body: "Nasa home feed na ito at puwede nang makita ng mga kapitbahay. Salamat sa pag-share!",
     live: "Live na sa feed",
     itemLabel: "Item",
     typeLabel: "Uri ng post",
-    categoryLabel: "Kategorya",
+    categoryLabel: "Category",
     idLabel: "Listing ID",
     viewFeed: "Tingnan ang home feed",
     postAnother: "Mag-post ng isa pa",
     missingTitle: "Ang item",
   },
   bisaya: {
-    eyebrow: "Malampuson ang pag-post",
+    eyebrow: "Malampuson ang post",
     title: "Napost na ang imong item!",
-    body: "Naa na kini sa home feed ug andam nang makita sa imong mga silingan. Salamat sa pagpaambit!",
+    body: "Nasa home feed na kini ug puwede nang makita sa imong mga silingan. Salamat sa pag-share!",
     live: "Live na sa feed",
     itemLabel: "Item",
     typeLabel: "Uri sa post",
-    categoryLabel: "Kategorya",
+    categoryLabel: "Category",
     idLabel: "Listing ID",
     viewFeed: "Tan-awa ang home feed",
     postAnother: "Mag-post og laing item",
     missingTitle: "Imong item",
+  },
+  ilocano: {
+    eyebrow: "Nagballigi ti post",
+    title: "Naipost na ti item mo!",
+    body: "Nasa home feed na daytoy ken ready a makita dagiti karruba. Salamat ti panag-share!",
+    live: "Live iti feed",
+    itemLabel: "Item",
+    typeLabel: "Uri ti post",
+    categoryLabel: "Category",
+    idLabel: "Listing ID",
+    viewFeed: "Kitaen ti home feed",
+    postAnother: "Ag-post ti sabali nga item",
+    missingTitle: "Ti item",
   },
   english: {
     eyebrow: "Post successful",
@@ -90,14 +103,16 @@ const COPY: Record<Lang, Copy> = {
 const TYPE_LABELS: Record<Lang, Record<string, string>> = {
   taglish: { LEND: "Pahiram", NEED: "Kailangan", GIVE: "Libre" },
   tagalog: { LEND: "Pahiram", NEED: "Kailangan", GIVE: "Libre" },
-  bisaya: { LEND: "Pahulam", NEED: "Gikinahanglan", GIVE: "Libre" },
+  bisaya: { LEND: "Pahulam", NEED: "Kailangan", GIVE: "Libre" },
+  ilocano: { LEND: "Pabulod", NEED: "Kailangan", GIVE: "Libre" },
   english: { LEND: "Lend", NEED: "Need", GIVE: "Give away" },
 };
 
 const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
   taglish: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
-  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglilinis", gardening: "Paghahardin", carpentry: "Karpintero", painting: "Pagpipinta", automotive: "Sasakyan", cooking: "Pagluluto", events: "Okasyon", electronics: "Elektroniks", other: "Iba pa" },
-  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglimpyo", gardening: "Pananom", carpentry: "Karpintero", painting: "Pintal", automotive: "Sakyanan", cooking: "Pagluto", events: "Okasyon", electronics: "Elektroniks", other: "Uban pa" },
+  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
+  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Uban pa" },
+  ilocano: { plumbing: "Plumbing", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Sabali" },
   english: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Cleaning", gardening: "Gardening", carpentry: "Carpentry", painting: "Painting", automotive: "Automotive", cooking: "Cooking", events: "Events", electronics: "Electronics", other: "Other" },
 };
 

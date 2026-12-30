@@ -3,13 +3,13 @@ import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { HoverPressable } from "../components/HoverPressable";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 const LANG_KEY = "hirambayan_lang";
 
 function readSavedLang(): Lang {
   try {
     const v = (globalThis as any).localStorage?.getItem(LANG_KEY);
-    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v;
+    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "ilocano" || v === "english") return v;
   } catch {}
   return "taglish";
 }
@@ -50,31 +50,45 @@ const COPY: Record<Lang, Copy> = {
   },
   tagalog: {
     eyebrow: "Matagumpay ang request",
-    title: "Naipadala ang hiling na hiramin!",
-    body: "Nasa PENDING status ito ngayon. Hintayin ang pag-apruba ng may-ari at i-track sa My Bookings.",
-    pendingHint: "Hinihintay ang pag-apruba ng may-ari",
+    title: "Naipadala ang hiram request!",
+    body: "PENDING pa ito ngayon. Hintayin ang approval ng owner at i-track sa My Bookings.",
+    pendingHint: "Hinihintay ang approval ng owner",
     itemLabel: "Item",
-    dueLabel: "Takdang petsa ng pagsasauli",
-    handoffLabel: "Paraan ng pag-abot",
-    planLabel: "Plano sa delivery",
+    dueLabel: "Due date ng pagbabalik",
+    handoffLabel: "Pag-abot",
+    planLabel: "Delivery plan",
     idLabel: "Booking ID",
-    viewBookings: "Tingnan ang aking bookings",
+    viewBookings: "Tingnan ang bookings ko",
     backHome: "Bumalik sa home",
     missingItem: "Ang item",
   },
   bisaya: {
     eyebrow: "Malampuson ang request",
-    title: "Napadala na ang hiram request!",
-    body: "Naa na kini sa PENDING status karon. Huwata ang approval sa tag-iya ug i-track sa My Bookings.",
-    pendingHint: "Gihuwat ang approval sa tag-iya",
+    title: "Napadala na ang hulam request!",
+    body: "PENDING pa kini karon. Huwata ang approval sa owner ug i-track sa My Bookings.",
+    pendingHint: "Gihuwat ang approval sa owner",
     itemLabel: "Item",
-    dueLabel: "Takdang petsa sa pagbalik",
-    handoffLabel: "Paagi sa pag-abot",
-    planLabel: "Plano sa delivery",
+    dueLabel: "Due date sa pagbalik",
+    handoffLabel: "Pag-abot",
+    planLabel: "Delivery plan",
     idLabel: "Booking ID",
     viewBookings: "Tan-awa akong bookings",
     backHome: "Balik sa home",
     missingItem: "Imong item",
+  },
+  ilocano: {
+    eyebrow: "Nagballigi ti request",
+    title: "Naipatulod ti bulod request!",
+    body: "PENDING ita ti status na. Urayem ti approval ti owner ken i-track iti My Bookings.",
+    pendingHint: "Urayem ti approval ti owner",
+    itemLabel: "Item",
+    dueLabel: "Due date ti panagsubli",
+    handoffLabel: "Handoff",
+    planLabel: "Delivery plan",
+    idLabel: "Booking ID",
+    viewBookings: "Kitaen dagiti bookings ko",
+    backHome: "Agsublim iti home",
+    missingItem: "Ti item",
   },
   english: {
     eyebrow: "Request sent",

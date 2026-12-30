@@ -15,7 +15,7 @@ const API_BASE_URL =
   (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ||
   "http://localhost:4000";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 type ToolItem = { id: string; title: string; category: string; listingType?: string; description: string; imageUrl?: string | null; createdAt?: string; availability?: "AVAILABLE" | "BORROWED"; owner?: { name?: string; area?: string | null } };
 
 function timeAgo(dateStr?: string) {
@@ -30,12 +30,13 @@ function timeAgo(dateStr?: string) {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-const LANG_LABELS: Record<Lang, string> = { taglish: "Taglish", bisaya: "Bisaya", tagalog: "Tagalog", english: "English" };
+const LANG_LABELS: Record<Lang, string> = { taglish: "Taglish", bisaya: "Bisaya", tagalog: "Tagalog", ilocano: "Ilocano", english: "English" };
 
 const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
   taglish: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
-  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglilinis", gardening: "Paghahardin", carpentry: "Karpintero", painting: "Pagpipinta", automotive: "Sasakyan", cooking: "Pagluluto", events: "Okasyon", electronics: "Elektroniks", other: "Iba pa" },
-  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglimpyo", gardening: "Pananom", carpentry: "Karpintero", painting: "Pintal", automotive: "Sakyanan", cooking: "Pagluto", events: "Okasyon", electronics: "Elektroniks", other: "Uban pa" },
+  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
+  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Uban pa" },
+  ilocano: { plumbing: "Plumbing", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Sabali" },
   english: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Cleaning", gardening: "Gardening", carpentry: "Carpentry", painting: "Painting", automotive: "Automotive", cooking: "Cooking", events: "Events", electronics: "Electronics", other: "Other" },
 };
 const CATEGORY_KEYS = ["plumbing","electrical","cleaning","gardening","carpentry","painting","automotive","cooking","events","electronics","other"] as const;
@@ -57,23 +58,33 @@ const COPY: Record<Lang, {
   },
   tagalog: {
     eyebrow: "Para sa bawat komunidad",
-    tagline: "Hiram ng gamit, tulong sa kapwa.",
-    subtitle: "Magbahagi ng kagamitan saan mang komunidad — humiram, magpahiram, o mag-post ng kailangan. May larawan, malinaw na usapan, at kasunduan.",
+    tagline: "Hiram ng gamit, tulong sa kapitbahay.",
+    subtitle: "Share ng gamit saan man sa komunidad — humiram, magpahiram, o mag-post ng kailangan. May photo, malinaw na usapan, at kasunduan.",
     browse: "Hanap ayon sa gamit",
-    browseHint: "Pumili ng gamit para lumabas ang tamang mga kagamitan (hal. Plumbing).",
-    all: "Lahat", noTools: "Wala pang item sa kategoryang ito.", borrowCta: "Gumawa ng Hiling na Hiramin", postCta: "Mag-post ng item (Pahiram / Kailangan / Libre)",
+    browseHint: "Pumili ng gamit para lumabas ang mga items (hal. Plumbing).",
+    all: "Lahat", noTools: "Wala pang item sa category na ito.", borrowCta: "Gumawa ng Hiram Request", postCta: "Mag-post ng item (Pahiram / Kailangan / Libre)",
     langLabel: "Pumili ng wika",
-    agreement: "May kasunduan", agreementText: "Bawat hiram ay may one-tap na kasunduan at takdang petsa ng pagsasauli.",
+    agreement: "May kasunduan", agreementText: "Bawat hiram may one-tap na kasunduan at due date ng pagbabalik.",
   },
   bisaya: {
     eyebrow: "Para sa matag komunidad",
-    tagline: "Hiram og gamit, tabang sa silingan.",
-    subtitle: "Pag-ambit og gamit bisan asa sa imong komunidad — manghulam, magpahulam, o mag-post sa imong gikinahanglan. Naay litrato, klaro nga sabot, ug kasabutan.",
+    tagline: "Hulam og gamit, tabang sa silingan.",
+    subtitle: "Share og gamit bisan asa sa imong komunidad — mag-hulam, magpahulam, o mag-post sa imong kailangan. Naay photo, klaro nga sabot, ug kasabutan.",
     browse: "Pangita base sa gamit",
-    browseHint: "Pilia ang gamit para mogawas ang saktong tools (pananglitan Plumbing).",
-    all: "Tanan", noTools: "Wala pay item ani nga kategorya.", borrowCta: "Himo og Hiram Request", postCta: "Post og item (Pahulam / Kailangan / Libre)",
-    langLabel: "Pilia ang pinulongan",
-    agreement: "Naay kasabutan", agreementText: "Matag hiram naay one-tap agreement ug return due date para klaro ug patas.",
+    browseHint: "Pili og gamit para mogawas ang mga items (hal. Plumbing).",
+    all: "Tanan", noTools: "Wala pay item ani nga category.", borrowCta: "Himo og Hiram Request", postCta: "Post og item (Pahulam / Kailangan / Libre)",
+    langLabel: "Pili og language",
+    agreement: "Naay kasabutan", agreementText: "Matag hulam naay one-tap agreement ug due date sa pagbalik para klaro ug patas.",
+  },
+  ilocano: {
+    eyebrow: "Para iti tunggal komunidad",
+    tagline: "Agbulod ti gamit, tulong kadagiti karruba.",
+    subtitle: "Share ti gamit iti komunidad — agbulod, agpabulod, wenno ag-post ti kailangan. Adda photo, klaro a usapan, ken kasunduan.",
+    browse: "Hanapen babaen ti gamit",
+    browseHint: "Pilien ti gamit tapno lumgaw dagiti items (hal. Plumbing).",
+    all: "Amin", noTools: "Awan pay item iti daytoy a category.", borrowCta: "Agkiddaw ti Bulod", postCta: "Ag-post ti item (Pabulod / Kailangan / Libre)",
+    langLabel: "Pilien ti pagsasao",
+    agreement: "Adda kasunduan", agreementText: "Tunggal bulod adda one-tap a kasunduan ken due date ti panagsubli para klaro ken patas.",
   },
   english: {
     eyebrow: "For every community",
@@ -217,7 +228,7 @@ export default function HomeScreen() {
             <Text style={styles.langPromptTitle}>Choose your language</Text>
             <Text style={styles.muted}>You can change this anytime in Settings.</Text>
             <View style={{ gap: 10, marginTop: 8 }}>
-              {(["taglish", "tagalog", "bisaya", "english"] as Lang[]).map((key) => (
+              {(["taglish", "tagalog", "bisaya", "ilocano", "english"] as Lang[]).map((key) => (
                 <HoverPressable key={key} style={styles.langOption} onPress={() => chooseLang(key)}>
                   <Text style={styles.langOptionText}>{LANG_LABELS[key]}</Text>
                 </HoverPressable>
@@ -326,15 +337,15 @@ export default function HomeScreen() {
                     <Text style={styles.toolTitle}>{item.title}</Text>
                     {item.availability === "BORROWED" ? <Text style={styles.badgeBorrowed}>Borrowed</Text> : item.listingType === "GIVE" ? <Text style={styles.badgeGive}>Free</Text> : <Text style={styles.badgeAvailable}>Available</Text>}
                   </View>
-                  <Text style={styles.toolMeta}>{(() => { const lt = item.listingType ?? "LEND"; const labels = { taglish: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, tagalog: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, bisaya: {LEND:"Pahulam", NEED:"Gikinahanglan", GIVE:"Libre"}, english: {LEND:"Lend", NEED:"Need", GIVE:"Give away"} } as const; return (labels[lang] as any)[lt] || lt; })()} · {CATEGORY_LABELS[lang][item.category] ?? item.category}{item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ""}</Text>
+                  <Text style={styles.toolMeta}>{(() => { const lt = item.listingType ?? "LEND"; const labels = { taglish: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, tagalog: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, bisaya: {LEND:"Pahulam", NEED:"Kailangan", GIVE:"Libre"}, ilocano: {LEND:"Pabulod", NEED:"Kailangan", GIVE:"Libre"}, english: {LEND:"Lend", NEED:"Need", GIVE:"Give away"} } as const; return (labels[lang] as any)[lt] || lt; })()} · {CATEGORY_LABELS[lang][item.category] ?? item.category}{item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ""}</Text>
                   <Text style={styles.muted}>{item.owner?.name ?? "Neighbor"}{item.owner?.area ? ` · ${item.owner.area}` : ""}{auth?.user?.area && item.owner?.area && auth.user.area.trim().toLowerCase() === item.owner.area.trim().toLowerCase() ? " · Same area" : ""}</Text>
                   <Text style={styles.toolDesc} numberOfLines={2}>{item.description}</Text>
                   {(item.listingType ?? "LEND") === "LEND" && item.availability !== "BORROWED" ? (
                     <Link href={{ pathname: "/borrow", params: { toolId: item.id } }} asChild>
-                      <HoverPressable style={styles.borrowBtn}><Text style={styles.borrowBtnText}>{lang === "english" ? "Borrow" : lang === "bisaya" ? "Hulama" : "Hiramin"}</Text></HoverPressable>
+                      <HoverPressable style={styles.borrowBtn}><Text style={styles.borrowBtnText}>{lang === "english" ? "Borrow" : lang === "bisaya" ? "Hulama" : lang === "ilocano" ? "Agbulod" : "Hiramin"}</Text></HoverPressable>
                     </Link>
                   ) : null}
-                  {item.availability === "BORROWED" ? <Text style={styles.muted}>{lang === "english" ? "Currently borrowed." : lang === "bisaya" ? "Gihulam na karon." : "Nakahiram na ngayon."}</Text> : null}
+                  {item.availability === "BORROWED" ? <Text style={styles.muted}>{lang === "english" ? "Currently borrowed." : lang === "bisaya" ? "Gihulam na karon." : lang === "ilocano" ? "Nabubulod ita." : "Nakahiram na ngayon."}</Text> : null}
                 </View>
               </View>
             ))}

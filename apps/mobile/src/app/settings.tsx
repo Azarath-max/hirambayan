@@ -3,11 +3,12 @@ import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { HoverPressable } from "../components/HoverPressable";
 import { useAuth } from "../lib/auth";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 const LANGS: { key: Lang; label: string; sample: string }[] = [
   { key: "taglish", label: "Taglish", sample: "Hiram ng gamit, tulong sa kapitbahay." },
-  { key: "tagalog", label: "Tagalog", sample: "Hiram ng gamit, tulong sa kapwa." },
-  { key: "bisaya", label: "Bisaya", sample: "Hiram og gamit, tabang sa silingan." },
+  { key: "tagalog", label: "Tagalog", sample: "Hiram ng gamit, tulong sa kapitbahay." },
+  { key: "bisaya", label: "Bisaya", sample: "Hulam og gamit, tabang sa silingan." },
+  { key: "ilocano", label: "Ilocano", sample: "Agbulod ti gamit, tulong kadagiti karruba." },
   { key: "english", label: "English", sample: "Borrow tools, help your neighbor." },
 ];
 const KEY = "hirambayan_lang";

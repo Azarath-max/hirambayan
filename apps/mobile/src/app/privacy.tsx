@@ -1,13 +1,13 @@
 import { Stack } from "expo-router";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 const LANG_KEY = "hirambayan_lang";
 
 function readSavedLang(): Lang {
   try {
     const v = (globalThis as any).localStorage?.getItem(LANG_KEY);
-    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v;
+    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "ilocano" || v === "english") return v;
   } catch {}
   return "taglish";
 }
@@ -45,31 +45,45 @@ const COPY: Record<Lang, Copy> = {
     ],
   },
   tagalog: {
-    header: "Patakaran sa Privacy",
-    title: "Patakaran sa Privacy",
-    updated: "Huling na-update: 2026-12-24",
+    header: "Privacy Policy",
+    title: "Privacy Policy",
+    updated: "Huling update: 2026-12-24",
     sections: [
-      { h: "Ano ang kinokolekta namin", p: "Account alias, password hash, opsyonal na area/lungsod, opsyonal na bio/avatar, mga listing, booking requests, mga kasunduan, reviews, at mga report na isinusumite mo, kasama ang naka-hash na device/installation ID para sa kaligtasan at anti-abuse na pagsusuri." },
-      { h: "Paano namin ito ginagamit", p: "Upang patakbuhin ang app: ipakita ang mga listing, ikonekta ang mga borrower/owner, itala ang mga kasunduan, kalkulahin ang trust score, at pangasiwaan ang mga report/safety issue." },
-      { h: "Ano ang nakikita ng iba", p: "Ang iyong alias, area (kung ibinigay), mga detalye ng profile na idinagdag mo, trust score, at mga listing ay nakikita ng ibang user. Huwag mag-post ng sensitibong personal na impormasyon." },
-      { h: "Mga larawan", p: "Ang mga larawang ia-upload mo ay iniimbak ng naka-configure na storage provider at ipinapakita sa pamamagitan ng URL. Iwasang mag-upload ng larawang may sensitibong personal na data." },
-      { h: "Seguridad", p: "Ang mga password ay naka-hash. Panatilihing pribado ang iyong password at recovery code. Walang sistemang ganap na ligtas." },
-      { h: "Pag-delete", p: "Maaari kang humiling ng pag-delete ng account sa Account screen. Ang ilang rekord ay maaaring panatilihin/i-anonymize kung kailangan para sa kaligtasan, paglutas ng hindi pagkakasunduan, o legal na obligasyon." },
-      { h: "Kontak", p: "Para sa mga alalahanin sa privacy o kaligtasan, makipag-ugnayan sa administrator ng app sa pamamagitan ng opisyal na channel ng proyekto." },
+      { h: "Ano ang kinokolekta namin", p: "Account alias, password hash, opsyonal na area/lungsod, opsyonal na bio/avatar, mga listing, booking requests, mga kasunduan, reviews, at mga report na isinusubmit mo, pati naka-hash na device/installation ID para sa safety at anti-abuse checks." },
+      { h: "Paano namin ito ginagamit", p: "Para mapatakbo ang app: ipakita ang listings, i-connect ang borrowers/owners, i-record ang agreements, i-compute ang trust score, at i-handle ang reports/safety issues." },
+      { h: "Ano ang nakikita ng iba", p: "Makikita ng ibang users ang alias mo, area (kung meron), profile details na inilagay mo, trust score, at listings. Huwag mag-post ng sensitive personal info." },
+      { h: "Mga image", p: "Ang mga image na ina-upload mo ay naka-store sa storage provider at pinapakita sa URL. Iwasan mag-upload ng image na may sensitive personal data." },
+      { h: "Security", p: "Naka-hash ang mga password. Itago nang private ang password at recovery code mo. Walang system na 100% safe." },
+      { h: "Pag-delete", p: "Puwede kang mag-request ng account deletion sa Account screen. May mga record na puwedeng itago/i-anonymize kung kailangan para sa safety, dispute handling, o legal obligations." },
+      { h: "Kontak", p: "Para sa privacy o safety concerns, kontakin ang app administrator sa official channel ng project." },
     ],
   },
   bisaya: {
-    header: "Polisiya sa Privacy",
-    title: "Polisiya sa Privacy",
-    updated: "Kataposang update: 2026-12-24",
+    header: "Privacy Policy",
+    title: "Privacy Policy",
+    updated: "Last update: 2026-12-24",
     sections: [
-      { h: "Unsa ang among kolektahon", p: "Account alias, password hash, opsyonal nga area/siyudad, opsyonal nga bio/avatar, mga listing, booking requests, mga kasabutan, reviews, ug mga report nga imong isumite, lakip ang naka-hash nga device/installation ID alang sa kaluwasan ug anti-abuse nga pagsusi." },
-      { h: "Giunsa namo kini paggamit", p: "Aron mapadagan ang app: ipakita ang mga listing, ikonektar ang mga borrower/owner, irekord ang mga kasabutan, kuwentahon ang trust score, ug dumalahon ang mga report/safety isyu." },
-      { h: "Unsa ang makita sa uban", p: "Ang imong alias, area (kung gihatag), mga detalye sa profile nga imong gidugang, trust score, ug mga listing makita sa ubang user. Ayaw pag-post og sensitibo nga personal nga impormasyon." },
-      { h: "Mga hulagway", p: "Ang mga hulagway nga imong i-upload gisudlan sa naka-configure nga storage provider ug gipakita pinaagi sa URL. Likayi ang pag-upload og hulagway nga adunay sensitibo nga personal nga datos." },
-      { h: "Seguridad", p: "Ang mga password naka-hash. Protektahan ang imong password ug recovery code. Walay sistema nga hingpit nga luwas." },
-      { h: "Pag-delete", p: "Mahimo kang mangayo nga idelete ang account sa Account screen. Ang pipila ka rekord mahimong tipigan/i-anonymize kung gikinahanglan alang sa kaluwasan, pagsulbad sa panagsumpaki, o legal nga obligasyon." },
-      { h: "Kontak", p: "Alang sa mga kabalaka sa privacy o kaluwasan, kontaka ang administrator sa app pinaagi sa opisyal nga channel sa proyekto." },
+      { h: "Unsa ang among kolektahon", p: "Account alias, password hash, opsyonal nga area/siyudad, opsyonal nga bio/avatar, mga listing, booking requests, mga kasabutan, reviews, ug mga report nga imong isumite, apil ang naka-hash nga device/installation ID para sa safety ug anti-abuse checks." },
+      { h: "Giunsa namo kini paggamit", p: "Para mapadagan ang app: ipakita ang mga listing, i-connect ang borrowers/owners, i-record ang mga kasabutan, i-compute ang trust score, ug i-handle ang reports/safety issues." },
+      { h: "Unsa ang makita sa uban", p: "Makita sa ubang users ang imong alias, area (kung naa), profile details nga gihatag nimo, trust score, ug mga listing. Ayaw pag-post og sensitive personal info." },
+      { h: "Mga image", p: "Ang mga image nga imong gi-upload kay naka-store sa storage provider ug gipakita pinaagi sa URL. Likayi ang pag-upload og image nga naay sensitive personal data." },
+      { h: "Security", p: "Naka-hash ang mga password. Itago nga private ang imong password ug recovery code. Walay system nga 100% safe." },
+      { h: "Pag-delete", p: "Puwede ka mangayo og account deletion sa Account screen. Ang uban nga records puwedeng itago/i-anonymize kung kailangan para sa safety, dispute handling, o legal obligations." },
+      { h: "Kontak", p: "Para sa privacy o safety concerns, kontaka ang app administrator sa official channel sa project." },
+    ],
+  },
+  ilocano: {
+    header: "Privacy Policy",
+    title: "Privacy Policy",
+    updated: "Last updated: 2026-12-24",
+    sections: [
+      { h: "Ano ti kolektahon mi", p: "Account alias, password hash, opsyonal a area/siudad, opsyonal a bio/avatar, dagiti listing, booking requests, dagiti kasunduan, reviews, ken dagiti report nga ipatulod mo, agraman ti naka-hash a device/installation ID para iti safety ken anti-abuse checks." },
+      { h: "Kasano mi nga usaren", p: "Para mapatakbo ti app: ipakita dagiti listing, i-connect dagiti borrowers/owners, i-record dagiti kasunduan, i-compute ti trust score, ken i-handle dagiti reports/safety issues." },
+      { h: "Ano ti makita dagiti sabali", p: "Makita dagiti sabali a user ti alias mo, area (no adda), profile details nga inikabil mo, trust score, ken dagiti listing. Bawal ti ag-post ti sensitibo a personal info." },
+      { h: "Dagiti image", p: "Dagiti image nga i-upload mo ket naka-store iti storage provider ken ipakita babaen ti URL. Likayan ti ag-upload ti image nga adda sensitibo a personal data." },
+      { h: "Security", p: "Naka-hash dagiti password. Salaknibam a private ti password ken recovery code mo. Awan system a 100% safe." },
+      { h: "Pag-delete", p: "Mabalin ka nga ag-request ti account deletion iti Account screen. Dagiti dadduma a record ket mabalin a taginayonen/i-anonymize no kailangan para iti safety, dispute handling, wenno legal obligations." },
+      { h: "Kontak", p: "Para kadagiti privacy wenno safety concerns, kontaken ti app administrator iti official channel ti project." },
     ],
   },
 };

@@ -6,16 +6,17 @@ import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 const LANG_KEY = "hirambayan_lang";
 function readLang(): Lang {
-  try { const v = (globalThis as any).localStorage?.getItem(LANG_KEY); if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v; } catch {}
+  try { const v = (globalThis as any).localStorage?.getItem(LANG_KEY); if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "ilocano" || v === "english") return v; } catch {}
   return "taglish";
 }
 const CATEGORY_LABELS: Record<Lang, Record<string, string>> = {
   taglish: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
-  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglilinis", gardening: "Paghahardin", carpentry: "Karpintero", painting: "Pagpipinta", automotive: "Sasakyan", cooking: "Pagluluto", events: "Okasyon", electronics: "Elektroniks", other: "Iba pa" },
-  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Paglimpyo", gardening: "Pananom", carpentry: "Karpintero", painting: "Pintal", automotive: "Sakyanan", cooking: "Pagluto", events: "Okasyon", electronics: "Elektroniks", other: "Uban pa" },
+  tagalog: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Iba pa" },
+  bisaya: { plumbing: "Tubero", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Uban pa" },
+  ilocano: { plumbing: "Plumbing", electrical: "Kuryente", cleaning: "Linis", gardening: "Hardin", carpentry: "Karpintero", painting: "Pintura", automotive: "Auto", cooking: "Luto", events: "Events", electronics: "Electronics", other: "Sabali" },
   english: { plumbing: "Plumbing", electrical: "Electrical", cleaning: "Cleaning", gardening: "Gardening", carpentry: "Carpentry", painting: "Painting", automotive: "Automotive", cooking: "Cooking", events: "Events", electronics: "Electronics", other: "Other" },
 };
 const CATEGORY_HINTS: Record<string, string> = { plumbing: "plunger, pipe wrench", electrical: "drill, tester", cleaning: "vacuum, pressure washer", gardening: "shovel, grass cutter", carpentry: "hammer, saw", painting: "roller, ladder", automotive: "jack, socket set", cooking: "griller, big pot", events: "tent, sound system", electronics: "projector, soldering iron", other: "misc" };
@@ -128,8 +129,8 @@ export default function ListItemScreen() {
             <Text style={styles.label}>Post type</Text>
             <View style={styles.row}>
               {([
-                { v: "LEND", label: lang === "english" ? "Lend" : lang === "bisaya" ? "Pahulam" : "Pahiram" },
-                { v: "NEED", label: lang === "english" ? "Need" : lang === "bisaya" ? "Gikinahanglan" : "Kailangan" },
+                { v: "LEND", label: lang === "english" ? "Lend" : lang === "bisaya" ? "Pahulam" : lang === "ilocano" ? "Pabulod" : "Pahiram" },
+                { v: "NEED", label: lang === "english" ? "Need" : "Kailangan" },
                 { v: "GIVE", label: lang === "english" ? "Give away" : "Libre" },
               ] as const).map((opt) => (
                 <HoverPressable key={opt.v} onPress={() => setListingType(opt.v)} style={[styles.chip, listingType === opt.v && styles.chipActive]}>

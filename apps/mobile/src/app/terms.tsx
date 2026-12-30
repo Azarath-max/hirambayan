@@ -1,13 +1,13 @@
 import { Stack } from "expo-router";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "english";
+type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 const LANG_KEY = "hirambayan_lang";
 
 function readSavedLang(): Lang {
   try {
     const v = (globalThis as any).localStorage?.getItem(LANG_KEY);
-    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v;
+    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "ilocano" || v === "english") return v;
   } catch {}
   return "taglish";
 }
@@ -35,41 +35,55 @@ const COPY: Record<Lang, Copy> = {
     title: "Terms of Use",
     updated: "Last updated: 2026-12-24",
     sections: [
-      { h: "1. Community platform", p: "Ang HiramBayan ay isang community tool-sharing platform na tumutulong sa mga kapitbahay na mag-list, mag-borrow, mag-lend, at mag-give away ng items. Hindi party ang HiramBayan sa transactions between users." },
-      { h: "2. Your responsibility", p: "Responsable ka sa accuracy ng iyong listings, communications, at meetups/returns. Meet in safe public places kung possible. Inspect ang items bago mag-borrow/lend." },
-      { h: "3. Borrowing agreement", p: "Kapag nag-borrow ka ng item, agree ka na gamitin ito sa stated purpose, alagaan ito, at ibalik on or before the due date. Kapag late return, may damage, misuse, o hindi naibalik, puwedeng bumaba ang trust score mo at puwedeng ma-report." },
-      { h: "4. Legal and disputes", p: "Kung hindi naibalik ang item, nasira, o overdue na, puwedeng mag-pursue ng legal remedies ang users under applicable laws. Puwedeng magbigay ang HiramBayan ng records (tulad ng agreement snapshots) para makatulong sa dispute resolution kung required ng law." },
-      { h: "5. Prohibited use", p: "Huwag mag-post ng illegal, dangerous, stolen, o misleading items. Huwag mag-harass, mag-scam, o mag-impersonate ng iba. Huwag mag-upload ng unlawful o infringing content." },
-      { h: "6. Accounts", p: "Dapat accurate ang account info mo at keep safe ang password/recovery code mo. Puwede kang mag-request ng account deletion sa Account screen." },
-      { h: "7. Changes", p: "Puwede naming i-update ang terms na ito as the product evolves. Continued use after updates means accept mo na ang updated terms." },
+      { h: "1. Community platform", p: "Ang HiramBayan ay community platform para sa tool sharing — tumutulong sa mga kapitbahay na mag-post, mag-borrow, mag-lend, at mag-give away ng items. Hindi kasali ang HiramBayan sa transactions between users." },
+      { h: "2. Your responsibility", p: "Responsable ka sa tamang info ng listings mo, sa mga usapan, at sa meetups/returns. Meet in safe public places kung possible. Inspect ang item bago mag-borrow/lend." },
+      { h: "3. Borrowing agreement", p: "Kapag nag-borrow ka ng item, agree ka na gamitin ito sa tamang purpose, alagaan, at ibalik on or before the due date. Kapag late return, may damage, misuse, o hindi naibalik, puwedeng bumaba ang trust score mo at puwedeng ma-report." },
+      { h: "4. Legal and disputes", p: "Kung hindi naibalik, nasira, o overdue ang item, puwedeng mag-file ng legal action ang users under applicable laws. Puwedeng magbigay ang HiramBayan ng records (tulad ng agreement snapshots) para makatulong sa dispute resolution kung required ng law." },
+      { h: "5. Prohibited use", p: "Bawal mag-post ng illegal, dangerous, stolen, o misleading items. Bawal mag-harass, mag-scam, o mag-impersonate ng iba. Bawal mag-upload ng unlawful o infringing content." },
+      { h: "6. Accounts", p: "Dapat tama ang account info mo at itago nang safe ang password/recovery code mo. Puwede kang mag-request ng account deletion sa Account screen." },
+      { h: "7. Changes", p: "Puwede naming i-update ang terms na ito as the product changes. Kapag tuloy ka pa ring gumamit after updates, accept mo na ang bagong terms." },
     ],
   },
   tagalog: {
-    header: "Mga Tuntunin sa Paggamit",
-    title: "Mga Tuntunin sa Paggamit",
-    updated: "Huling na-update: 2026-12-24",
+    header: "Terms of Use",
+    title: "Terms of Use",
+    updated: "Huling update: 2026-12-24",
     sections: [
-      { h: "1. Komunidad na plataporma", p: "Ang HiramBayan ay isang plataporma sa komunidad para sa paghihiraman ng gamit na tumutulong sa mga kapitbahay na maglista, manghiram, magpahiram, at magbigay ng mga bagay. Ang HiramBayan ay hindi kabilang sa mga transaksyon ng mga user." },
-      { h: "2. Iyong responsibilidad", p: "Ikaw ang may pananagutan sa katumpakan ng iyong mga listing, komunikasyon, at pagtatagpo/pagbabalik. Makipagkita sa ligtas na pampublikong lugar kung maaari. Suriin ang gamit bago hiramin/pahiramin." },
-      { h: "3. Kasunduan sa paghiram", p: "Kapag nanghiram ka ng gamit, sumasang-ayon kang gamitin ito sa nakasaad na layunin, alagaan ito, at ibalik sa o bago ang takdang petsa. Ang pagkahuli ng pagbabalik, pagkasira, maling paggamit, o hindi pagbabalik ay maaaring magbawas ng iyong trust score at maaaring iulat." },
-      { h: "4. Legal at hindi pagkakasunduan", p: "Kung ang gamit ay hindi naibalik, nasira, o lumipas na ang takdang petsa, maaaring magsagawa ng legal na hakbang ang mga user ayon sa naaangkop na batas. Maaaring magbigay ang HiramBayan ng mga rekord (tulad ng agreement snapshots) upang makatulong sa paglutas ng hindi pagkakasunduan kung kinakailangan ng batas." },
-      { h: "5. Ipinagbabawal na paggamit", p: "Huwag mag-post ng ilegal, mapanganib, ninakaw, o nakalilinlang na gamit. Huwag mangharass, mandaya, o magpanggap na ibang tao. Huwag mag-upload ng labag sa batas o lumalabag sa karapatang-ari na nilalaman." },
-      { h: "6. Mga account", p: "Dapat kang magbigay ng tumpak na impormasyon sa account at panatilihing ligtas ang iyong password/recovery code. Maaari kang humiling ng pag-delete ng account sa Account screen." },
-      { h: "7. Mga pagbabago", p: "Maaari naming i-update ang mga tuntuning ito sa pag-unlad ng produkto. Ang pagpapatuloy ng paggamit pagkatapos ng pag-update ay nangangahulugang tinatanggap mo ang mga na-update na tuntunin." },
+      { h: "1. Community platform", p: "Ang HiramBayan ay community platform para sa pagpapahiram ng gamit na tumutulong sa mga kapitbahay na mag-post, humiram, magpahiram, at magbigay ng items. Hindi kasali ang HiramBayan sa transaksyon ng mga user." },
+      { h: "2. Responsibilidad mo", p: "Ikaw ang responsable kung tama ang mga listing mo, ang mga usapan mo, at ang meetup/pagbabalik. Magkita sa ligtas na public place kung pwede. Tingnan ang item bago humiram o magpahiram." },
+      { h: "3. Kasunduan sa paghiram", p: "Kapag humiram ka ng item, sumasang-ayon ka na gamitin ito sa tamang dahilan, alagaan, at ibalik sa o bago ang due date. Ang late na pagbabalik, pagkasira, maling paggamit, o hindi pagbabalik ay puwedeng magbawas ng trust score mo at puwedeng i-report." },
+      { h: "4. Legal at hindi pagkakasunduan", p: "Kung hindi naibalik, nasira, o overdue ang item, puwedeng magsampa ng legal na aksyon ang mga user ayon sa batas. Puwedeng magbigay ang HiramBayan ng records (tulad ng agreement snapshots) para makatulong sa pag-resolve ng hindi pagkakasunduan kung kailangan ng batas." },
+      { h: "5. Bawal na paggamit", p: "Bawal mag-post ng ilegal, delikado, ninakaw, o panlolokong item. Bawal mang-harass, mandaya, o magpanggap na iba. Bawal mag-upload ng ilegal o nangongopya na content." },
+      { h: "6. Mga account", p: "Dapat tama ang info ng account mo at itago nang safe ang password/recovery code mo. Puwede kang mag-request ng account deletion sa Account screen." },
+      { h: "7. Mga pagbabago", p: "Puwede naming i-update ang terms na ito kapag may changes sa app. Kapag nagpatuloy kang gumamit pagkatapos ng update, ibig sabihin okay lang sa iyo ang bagong terms." },
     ],
   },
   bisaya: {
-    header: "Mga Lagda sa Paggamit",
-    title: "Mga Lagda sa Paggamit",
-    updated: "Kataposang update: 2026-12-24",
+    header: "Terms of Use",
+    title: "Terms of Use",
+    updated: "Last update: 2026-12-24",
     sections: [
-      { h: "1. Komunidad nga plataporma", p: "Ang HiramBayan usa ka plataporma sa komunidad alang sa paghulam-hulam og gamit nga motabang sa mga silingan nga maglista, mohulam, magpahulam, ug maghatag og mga butang. Ang HiramBayan dili apil sa mga transaksyon tali sa mga user." },
-      { h: "2. Imong responsibilidad", p: "Ikaw ang responsable sa katinuod sa imong mga listing, komunikasyon, ug pagtagbo/pagbalik. Magkita sa luwas nga pampublikong lugar kung mahimo. Susiha ang gamit sa dili pa mohulam/magpahulam." },
-      { h: "3. Kasabutan sa paghulam", p: "Kung mohulam ka og gamit, mouyon ka nga gamiton kini sa gitakda nga katuyoan, atimanon kini, ug ibalik sa o sa dili pa ang takdang petsa. Ang pagkahulog sa pagbalik, pagkaguba, sayop nga paggamit, o wala pagbalik makapakunhod sa imong trust score ug mahimong ireport." },
-      { h: "4. Legal ug mga panagsumpaki", p: "Kung ang gamit wala ibalik, naguba, o milapas na ang takdang petsa, ang mga user mahimong mohatag og legal nga lakang ubos sa angay nga balaod. Ang HiramBayan mahimong mohatag og mga rekord (sama sa agreement snapshots) aron makatabang sa pagsulbad sa panagsumpaki kung gikinahanglan sa balaod." },
-      { h: "5. Dili gitugot nga paggamit", p: "Ayaw pag-post og ilegal, delikado, gikawat, o makalimbong nga gamit. Ayaw pagharass, panglimbong, o pagpanggap nga lahi nga tawo. Ayaw pag-upload og ilegal o makalapas sa katungod nga sulod." },
-      { h: "6. Mga account", p: "Kinahanglan maghatag ka og tukma nga impormasyon sa account ug protektahan ang imong password/recovery code. Mahimo kang mangayo nga idelete ang account sa Account screen." },
-      { h: "7. Mga pagbag-o", p: "Mahimong i-update namo kini nga mga lagda samtang molambo ang produkto. Ang pagpadayon sa paggamit pagkahuman sa pag-update nagpasabot nga gidawat nimo ang na-update nga mga lagda." },
+      { h: "1. Community platform", p: "Ang HiramBayan usa ka community platform para sa pagpa-hulam og gamit nga motabang sa mga silingan nga mag-post, mag-hulam, magpahulam, ug maghatag og items. Di apil ang HiramBayan sa transaksyon tali sa mga user." },
+      { h: "2. Responsibilidad nimo", p: "Ikaw ang responsable kung tinuod ang info sa imong listings, sa imong mga istorya, ug sa meetups/pagbalik. Magkita sa luwas nga public place kung mahimo. Tan-awa ang item bago mag-hulam o magpahulam." },
+      { h: "3. Kasabutan sa pag-hulam", p: "Kung mag-hulam ka og item, mosugot ka nga gamiton kini sa tama nga rason, atimanon, ug ibalik sa o sa dili pa ang due date. Ang ulahi nga pagbalik, pagkaguba, sayop nga paggamit, o wala pagbalik puwedeng makapakuha sa imong trust score ug puwedeng i-report." },
+      { h: "4. Legal ug lalis", p: "Kung wala ibalik, naguba, o overdue ang item, puwedeng mag-file og legal nga aksyon ang mga user sumala sa balaod. Puwedeng maghatag ang HiramBayan og records (sama sa agreement snapshots) para makatabang sa pagsulbad sa lalis kung kailangan sa balaod." },
+      { h: "5. Bawal nga paggamit", p: "Bawal mag-post og illegal, delikado, gikawat, o makalimbong nga items. Bawal mag-harass, mang-scam, o magpanggap nga lahi nga tawo. Bawal mag-upload og illegal o nangopya nga content." },
+      { h: "6. Mga account", p: "Kinahanglan tama ang info sa imong account ug itago nga safe ang password/recovery code. Puwede ka mangayo og account deletion sa Account screen." },
+      { h: "7. Mga pagbag-o", p: "Puwede namo i-update kini nga terms kung magbag-o ang app. Kung padayon ka nga mogamit pagkahuman sa update, pasabot nga OK na nimo ang bagong terms." },
+    ],
+  },
+  ilocano: {
+    header: "Terms of Use",
+    title: "Terms of Use",
+    updated: "Last updated: 2026-12-24",
+    sections: [
+      { h: "1. Community platform", p: "Ti HiramBayan ket community platform para iti panag-pabulod ti gamit — tumulong kadagiti karruba nga ag-post, agbulod, agpabulod, ken agbigay ti items. Saan a kasali ti HiramBayan kadagiti transaksyon dagiti user." },
+      { h: "2. Responsibilidad mo", p: "Sikam ti responsable no tama dagiti listing mo, dagiti usapan yo, ken dagiti meetup/panagsubli. Agkikita iti natalged a public place no mabalin. Kitaen ti item bago agbulod wenno agpabulod." },
+      { h: "3. Kasunduan ti bulod", p: "No agbulod ka ti item, umayon ka a gamitem daytoy para iti tama a rason, salakniban, ken isublim iti o sakbay ti due date. Ti late a panagsubli, damage, wrong a panaggamit, wenno saan a panagsubli ket mabalin a mangbawas ti trust score mo ken mabalin a ma-report." },
+      { h: "4. Legal ken riri", p: "No saan a naisubli, nadadael, wenno overdue ti item, mabalin dagiti user nga ag-file ti legal a aksyon babaen ti batas. Mabalin ti HiramBayan nga mangipatulod kadagiti records (kas dagiti agreement snapshots) tapno tumulong iti panag-resolve ti riri no kailangan ti batas." },
+      { h: "5. Bawal a panaggamit", p: "Bawal ti ag-post kadagiti illegal, delikado, naatnat, wenno mangloko nga item. Bawal ti mang-harass, ag-scam, wenno agpanggap a sabali a tao. Bawal ti ag-upload kadagiti illegal wenno kopia a content." },
+      { h: "6. Dagiti account", p: "Masapul a tama ti info ti account mo ken salaknibam ti password/recovery code mo. Mabalin ka nga ag-request ti account deletion iti Account screen." },
+      { h: "7. Dagiti pagbalbaliwan", p: "Mabalin mi nga i-update dagitoy a terms no agbalbaliw ti app. No agtuloy ka nga agusar kalpasan ti update, kayatna a sawen nga OK kenka dagiti bag-o a terms." },
     ],
   },
 };

@@ -25,7 +25,7 @@ const createBookingSchema = z.object({
   note: z.string().max(500).optional(),
   agreementAccepted: z.literal(true),
   agreementVersion: z.string().min(1).max(20).default("v1"),
-  language: z.enum(["taglish", "tagalog", "bisaya", "english"]).optional(),
+  language: z.enum(["taglish", "tagalog", "bisaya", "ilocano", "english"]).optional(),
 }).superRefine((data, ctx) => {
   if (data.handoffMethod !== "DELIVERY") return;
   if ((data.handoffNote?.trim().length ?? 0) < 3) {
@@ -50,7 +50,7 @@ function addDays(date: Date, days: number): Date {
   return next;
 }
 
-type AgreementLang = "taglish" | "tagalog" | "bisaya" | "english";
+type AgreementLang = "taglish" | "tagalog" | "bisaya" | "ilocano" | "english";
 function buildAgreementSnapshot(input: {
   borrowerName: string;
   ownerName: string;
@@ -70,14 +70,16 @@ function buildAgreementSnapshot(input: {
   const lang = input.language ?? "taglish";
   const labels = {
     taglish: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", deliveryPlan: "Delivery plan", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
-    tagalog: { accepted: "Petsa ng pagpayag", borrower: "Nanghiram", owner: "May-ari/Nagpahiram", item: "Gamit", use: "Layunin ng paggamit", handoff: "Paraan ng pag-abot", deliveryPlan: "Plano sa delivery", handoffNote: "Note sa pag-abot", period: "Tagal ng hiram", days: "araw", start: "Petsa ng simula", due: "Takdang petsa ng pagsasauli", terms: "Mga Tuntunin" },
-    bisaya: { accepted: "Petsa sa pag-uyon", borrower: "Nanghulam", owner: "Tag-iya/Nagpahulam", item: "Gamit", use: "Tuyo sa paggamit", handoff: "Paagi sa pag-abot", deliveryPlan: "Plano sa delivery", handoffNote: "Note sa pag-abot", period: "Gidugayon sa hulam", days: "ka adlaw", start: "Petsa sa pagsugod", due: "Takdang petsa sa pagbalik", terms: "Mga Termino" },
+    tagalog: { accepted: "Petsa ng pag-sang-ayon", borrower: "Borrower", owner: "Owner", item: "Item", use: "Para saan", handoff: "Paraan ng pag-abot", deliveryPlan: "Delivery plan", handoffNote: "Handoff note", period: "Tagal ng hiram", days: "araw", start: "Start date", due: "Due date ng pagbabalik", terms: "Mga Tuntunin" },
+    bisaya: { accepted: "Petsa sa pagsugot", borrower: "Borrower", owner: "Owner", item: "Item", use: "Para asa", handoff: "Paagi sa pag-abot", deliveryPlan: "Delivery plan", handoffNote: "Handoff note", period: "Kadugayon sa hulam", days: "ka adlaw", start: "Start date", due: "Due date sa pagbalik", terms: "Mga Termino" },
+    ilocano: { accepted: "Petsa ti panag-uyon", borrower: "Agbulbulod", owner: "Owner", item: "Item", use: "Para sadin", handoff: "Paagi ti pag-abot", deliveryPlan: "Delivery plan", handoffNote: "Handoff note", period: "Kaatiddog ti bulod", days: "aldaw", start: "Start date", due: "Due date ti panagsubli", terms: "Dagiti Termino" },
     english: { accepted: "Date accepted", borrower: "Borrower", owner: "Owner/Lender", item: "Item", use: "Intended use", handoff: "Handoff method", deliveryPlan: "Delivery plan", handoffNote: "Handoff note", period: "Borrow period", days: "day(s)", start: "Start date", due: "Return due date", terms: "Terms" },
   }[lang];
   const handoffLabels: Record<AgreementLang, Record<HandoffMethod, string>> = {
     taglish: { MEETUP: "Magkita sa ligtas na public place", PICKUP: "Kunin sa lugar ng owner", DELIVERY: "Delivery — nakasaad sa plano at note" },
-    tagalog: { MEETUP: "Magkita sa ligtas na pampublikong lugar", PICKUP: "Kunin sa lugar ng may-ari", DELIVERY: "Delivery — nakasaad sa plano at note" },
-    bisaya: { MEETUP: "Magkita sa luwas nga pampublikong lugar", PICKUP: "Kuhaon sa lugar sa tag-iya", DELIVERY: "Delivery — nakasaad sa plano ug note" },
+    tagalog: { MEETUP: "Magkita sa ligtas at public na lugar", PICKUP: "Kunin sa lugar ng owner", DELIVERY: "Delivery — nakalagay sa plan at note" },
+    bisaya: { MEETUP: "Magkita sa luwas ug public nga lugar", PICKUP: "Kuhaon sa lugar sa owner", DELIVERY: "Delivery — nakabutang sa plan ug note" },
+    ilocano: { MEETUP: "Agkikita iti natalged a publiko a lugar", PICKUP: "Alaen iti lugar ti owner", DELIVERY: "Delivery — nakasurat iti plan ken note" },
     english: { MEETUP: "Meet up in a safe public place", PICKUP: "Pick up at the owner's place", DELIVERY: "Delivery — as stated in plan and note" },
   };
   const deliveryPlanLabels: Record<AgreementLang, Record<DeliveryPlan, string>> = {
@@ -87,14 +89,19 @@ function buildAgreementSnapshot(input: {
       MEET_HALFWAY: "Meet halfway; sagot ng borrower ang pamasahe",
     },
     tagalog: {
-      BORROWER_COURIER: "Mag-book ang nanghiram ng courier at siya ang magbabayad",
-      OWNER_DELIVERY: "May-ari ang mag-aayos ng delivery; magkasundo sa fee",
-      MEET_HALFWAY: "Magkita sa gitna; sagot ng nanghiram ang pamasahe",
+      BORROWER_COURIER: "Borrower ang mag-book ng courier at siya ang magbabayad",
+      OWNER_DELIVERY: "Owner ang mag-aayos ng delivery; mag-usap sa fee",
+      MEET_HALFWAY: "Magkita sa gitna; sagot ng borrower ang pamasahe",
     },
     bisaya: {
-      BORROWER_COURIER: "Mag-book ang nanghulam og courier ug siya ang mobayad",
-      OWNER_DELIVERY: "Tag-iya ang mo-arrange sa delivery; magsabot sa fee",
-      MEET_HALFWAY: "Magkita sa tunga; bayad sa nanghulam ang plete",
+      BORROWER_COURIER: "Borrower ang mag-book og courier ug siya ang mobayad",
+      OWNER_DELIVERY: "Owner ang mo-arrange sa delivery; magsabot sa fee",
+      MEET_HALFWAY: "Magkita sa tunga; ang borrower ang mobayad sa plete",
+    },
+    ilocano: {
+      BORROWER_COURIER: "Ti agbulod ti ag-book ti courier ken agbayad",
+      OWNER_DELIVERY: "Ti owner ti mangasikaso ti delivery; agkasundua ti fee",
+      MEET_HALFWAY: "Agkikita iti tengnga; ti agbulod ti agbayad ti plete",
     },
     english: {
       BORROWER_COURIER: "Borrower books courier and pays",
@@ -107,28 +114,36 @@ function buildAgreementSnapshot(input: {
   const handoffNote = input.handoffNote?.trim();
   const terms = {
     taglish: [
-      "1. Gagamitin lang ng borrower ang item para sa nakasaad na dahilan at iingatan ito nang maayos.",
-      "2. Ibabalik ng borrower ang item sa o bago ang return due date, nasa parehong kondisyon (normal wear ok).",
-      "3. Responsable ang borrower sa pagkawala, sira, o misuse habang nasa kanya ang item.",
-      "4. Ang late return o paglabag sa rules ay maaaring magbawas ng trust score at magdulot ng account restrictions sa HiramBayan.",
-      "5. Kinukumpirma ng parehong panig na tama ang detalye at susunod sa maayos na usapan sa pickup/return.",
-      "6. Kapag hindi naibalik o overdue ang item, maaaring maharap ang user sa legal na usapin.",
+      "1. Gagamitin lang ng borrower ang item para sa tamang dahilan at iingatan ito nang maayos.",
+      "2. Ibabalik ng borrower ang item sa o bago ang due date, pareho pa rin ang kondisyon (normal wear OK).",
+      "3. Responsable ang borrower kung mawala, masira, o ma-misuse ang item habang nasa kanya.",
+      "4. Ang late return o paglabag sa rules ay puwedeng magbawas ng trust score at magdulot ng account restrictions sa HiramBayan.",
+      "5. Kinukumpirma ng dalawang panig na tama ang details at mag-uusap nang maayos para sa pickup/return.",
+      "6. Kapag hindi naibalik o overdue ang item, puwedeng may legal na hakbang ang user.",
     ],
     tagalog: [
-      "1. Gagamitin lamang ng nanghiram ang gamit para sa nakasaad na layunin at iingatan itong mabuti.",
-      "2. Ibabalik ng nanghiram ang gamit sa o bago ang takdang petsa ng pagsasauli, nasa parehong kondisyon (normal na gamit ay ok).",
-      "3. Responsable ang nanghiram sa pagkawala, sira, o maling paggamit habang nasa kanya ang gamit.",
-      "4. Ang late na pagsasauli o paglabag sa mga tuntunin ay maaaring magbawas ng trust score at magdulot ng limitasyon sa account sa HiramBayan.",
-      "5. Kinukumpirma ng parehong panig na tama ang mga detalye at makikipag-ugnayan nang maayos para sa pickup/pagsasauli.",
-      "6. Kapag hindi naibalik o overdue ang gamit, maaaring maharap ang user sa mga legal na usapin.",
+      "1. Gagamitin lang ng nanghiram ang item para sa nakalagay na dahilan at iingatan ito nang maayos.",
+      "2. Ibabalik ng nanghiram ang item sa o bago ang due date, pareho pa rin ang kondisyon (normal na gamit OK).",
+      "3. Responsable ang nanghiram kung mawala, masira, o ma-misuse ang item habang nasa kanya.",
+      "4. Ang late na pagbalik o paglabag sa rules ay puwedeng magbawas ng trust score at magdulot ng account restrictions sa HiramBayan.",
+      "5. Kinukumpirma ng dalawang panig na tama ang mga detalye at mag-uusap nang maayos para sa pickup/pagbabalik.",
+      "6. Kapag hindi naibalik o overdue ang item, puwedeng may legal na hakbang ang user.",
     ],
     bisaya: [
-      "1. Gamition lang sa nanghulam ang gamit para sa giingon nga tuyo ug atimanon kini og tarong.",
-      "2. Ibalik sa nanghulam ang gamit sa o sa dili pa ang takdang petsa sa pagbalik, pareho gihapon ang kahimtang (normal nga gamit ok).",
-      "3. Responsable ang nanghulam sa pagkawala, kadaot, o sayop nga paggamit samtang naa kaniya ang gamit.",
-      "4. Ang ulahi nga pagbalik o paglapas sa mga lagda mahimong makapakunhod sa trust score ug makadala og limitasyon sa account sa HiramBayan.",
-      "5. Gikumpirma sa duha ka bahin nga sakto ang mga detalye ug makig-istorya og tarong bahin sa pickup/pagbalik.",
-      "6. Kon dili mabalik o overdue ang gamit, mahimong atubangon sa user ang legal nga mga butang.",
+      "1. Gamiton lang sa nanghulam ang item para sa giingon nga rason ug atimanon kini og tarong.",
+      "2. Ibalik sa nanghulam ang item sa o sa dili pa ang due date, pareho gihapon ang kondisyon (normal nga gamit OK).",
+      "3. Responsable ang nanghulam kung mawala, maguba, o ma-misuse ang item samtang naa kaniya.",
+      "4. Ang ulahi nga pagbalik o paglabag sa rules puwedeng makapakuha sa trust score ug makadala og account restrictions sa HiramBayan.",
+      "5. Gikumpirma sa duha ka bahin nga tama ang mga detalye ug mag-istorya og tarong para sa pickup/pagbalik.",
+      "6. Kung dili mabalik o overdue ang item, puwedeng naay legal nga lakang ang user.",
+    ],
+    ilocano: [
+      "1. Ti agbulbulod ket gamiten na laeng ti item para iti nakasurat a rason ken salakniban a naimbag.",
+      "2. Isublí ti agbulbulod ti item iti o sakbay ti due date, pareho a kondision (normal a paggamit OK).",
+      "3. Responsable ti agbulbulod no mapukaw, madadael, wenno ma-misuse ti item bayat nga adda kenkuana.",
+      "4. Ti late a panagsubli wenno panaglabag kadagiti rules ket mabalin a mangbawas ti trust score ken makagapu ti account restrictions iti HiramBayan.",
+      "5. Kumpirmado ti dua a panig a tama dagiti detalye ken agkasundua a naimbag para iti pickup/panagsubli.",
+      "6. No saan a naisubli wenno overdue ti item, mabalin a maipasango ti user kadagiti legal a bagay.",
     ],
     english: [
       "1. Borrower will use the item only for the stated intended use and will take reasonable care of it.",
