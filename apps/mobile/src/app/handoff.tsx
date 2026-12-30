@@ -229,16 +229,27 @@ function formFromDetails(details: HandoffDetails | null): FormState {
 }
 
 function stripPrevUpdateNote(value: string): string {
-  const m = /^What changed:\s*[\s\S]*?\n\n/.exec(value);
+  // Remove a previous system-generated "what changed" note (supports old and new prefixes).
+  const m = /^(What changed|Changed|Binago ng system|Giilisan sa system|Binaliwan ti system):\s*[\s\S]*?\n\n/i.exec(value);
   if (m) return value.slice(m[0].length).trim();
-  if (/^What changed:\s*/.test(value) && !value.includes("\n\n")) return "";
+  if (/^(What changed|Changed|Binago ng system|Giilisan sa system|Binaliwan ti system):\s*/i.test(value) && !value.includes("\n\n")) return "";
   return value;
 }
 
-function mergeUpdateNote(instructions: string, note: string): string {
-  const base = stripPrevUpdateNote(instructions.trim());
-  const tagged = `What changed: ${note.trim()}`;
-  return base ? `${tagged}\n\n${base}` : tagged;
+function buildChangedNote(
+  prev: HandoffDetails | null,
+  next: Record<string, string>,
+  defs: FieldDef[],
+  t: Copy,
+): string | null {
+  const changed: string[] = [];
+  for (const def of defs) {
+    const before = (prev?.[def.key] ?? "").trim();
+    const after = (next[def.key] ?? "").trim();
+    if (before !== after) changed.push(t.fields[def.key].label);
+  }
+  if (changed.length === 0) return null;
+  return t.changedNote(changed);
 }
 
 type Copy = {
@@ -285,7 +296,7 @@ type Copy = {
   noDetailsBorrower: string;
   ownerPendingNote: string;
   saveBtn: string;
-  updateBtn: string;
+  editBtn: string;
   saving: string;
   savedOk: string;
   confirmBtn: string;
@@ -300,9 +311,7 @@ type Copy = {
   confirmSendYes: string;
   confirmSendNo: string;
   editDetailsBtn: string;
-  editNoteLabel: string;
-  editNotePlaceholder: string;
-  editNoteHint: string;
+  changedNote: (parts: string[]) => string;
   requestChangeBtn: string;
   cancelChangeBtn: string;
   changeNotePlaceholder: string;
@@ -366,14 +375,14 @@ const COPY: Record<Lang, Copy> = {
     filledAt: (when) => `Naipadala: ${when}`,
     confirmedAt: (when) => `Kinumpirma: ${when}`,
     formTitleNew: "I-fill ang handoff details",
-    formTitleUpdate: "I-update ang handoff details",
+    formTitleUpdate: "I-edit ang handoff details",
     formSubtitle: "Ang address dito ay makikita lang ng borrower sa loob ng app.",
-    resendWarning: "Kapag nag-update ka, kailangan ulit i-confirm ng borrower ang bagong details.",
+    resendWarning: "Kapag nag-edit ka, kailangan ulit i-confirm ng borrower ang bagong details.",
     detailsTitle: "Handoff details",
     noDetailsBorrower: "Wala pang handoff details na ipinadala ang lender.",
     ownerPendingNote: "I-approve muna ang request para makapag-fill ng handoff details.",
     saveBtn: "Ipadala ang handoff details",
-    updateBtn: "I-update at ipadala ulit",
+    editBtn: "I-save ang edit",
     saving: "Sending...",
     savedOk: "Naipadala ang handoff details. Hintayin ang confirm ng borrower.",
     confirmBtn: "Sang-ayon ako sa mga detalye",
@@ -388,9 +397,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Balikan",
     editDetailsBtn: "I-edit ang details",
-    editNoteLabel: "Ano ang binago? (makikita ng borrower)",
-    editNotePlaceholder: "Hal. Iniba ang oras sa 5pm-6pm, o bagong meetup place",
-    editNoteHint: "Kapag may binago ka pagkatapos ma-confirm, kailangan i-confirm ulit ng borrower ang updated details.",
+    changedNote: (parts) => `Binago ng system: ${parts.join(", ")}.`,
     requestChangeBtn: "Humingi ng pagbabago",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ano ang dapat baguhin? (hal. ibang oras o lugar)",
@@ -465,14 +472,14 @@ const COPY: Record<Lang, Copy> = {
     filledAt: (when) => `Naipadala: ${when}`,
     confirmedAt: (when) => `Kinumpirma: ${when}`,
     formTitleNew: "Punan ang mga detalye ng handoff",
-    formTitleUpdate: "I-update ang mga detalye ng handoff",
+    formTitleUpdate: "I-edit ang mga detalye ng handoff",
     formSubtitle: "Ang address dito ay makikita lang ng borrower sa loob ng app.",
-    resendWarning: "Kapag nag-update ka, kailangan ulit kumpirmahin ng borrower ang bagong detalye.",
+    resendWarning: "Kapag nag-edit ka, kailangan ulit kumpirmahin ng borrower ang bagong detalye.",
     detailsTitle: "Mga detalye ng handoff",
     noDetailsBorrower: "Wala pang ipinadalang detalye ng handoff ang lender.",
     ownerPendingNote: "Aprubahan muna ang request para mapunan ang mga detalye ng handoff.",
     saveBtn: "Ipadala ang mga detalye ng handoff",
-    updateBtn: "I-update at ipadala muli",
+    editBtn: "I-save ang edit",
     saving: "Ipinapadala...",
     savedOk: "Naipadala na ang mga detalye ng handoff. Hintayin ang kumpirmasyon ng borrower.",
     confirmBtn: "Oo, tama ang mga detalye",
@@ -487,9 +494,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Bumalik",
     editDetailsBtn: "I-edit ang detalye",
-    editNoteLabel: "Ano ang binago? (makikita ng borrower)",
-    editNotePlaceholder: "Hal. Iniba ang oras sa 5pm-6pm, o bagong lugar ng pagkikita",
-    editNoteHint: "Kapag may binago ka pagkatapos makumpirma, kailangan ulit kumpirmahin ng borrower ang na-update na detalye.",
+    changedNote: (parts) => `Binago ng system: ${parts.join(", ")}.`,
     requestChangeBtn: "Humingi ng pagbabago",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ano ang dapat baguhin? (hal. ibang oras o lugar)",
@@ -564,14 +569,14 @@ const COPY: Record<Lang, Copy> = {
     filledAt: (when) => `Gipadala: ${when}`,
     confirmedAt: (when) => `Gikumpirma: ${when}`,
     formTitleNew: "Pun-a ang handoff details",
-    formTitleUpdate: "I-update ang handoff details",
+    formTitleUpdate: "I-edit ang handoff details",
     formSubtitle: "Ang address dinhi makita ra sa borrower sulod sa app.",
-    resendWarning: "Kung mag-update ka, kinahanglan kumpirmahon pag-usab sa borrower ang bag-ong detalye.",
+    resendWarning: "Kung mag-edit ka, kinahanglan kumpirmahon pag-usab sa borrower ang bag-ong detalye.",
     detailsTitle: "Handoff details",
     noDetailsBorrower: "Wala pay handoff details nga gipadala ang lender.",
     ownerPendingNote: "I-approve una ang request para mapun-an ang handoff details.",
     saveBtn: "Ipadala ang handoff details",
-    updateBtn: "I-update ug ipadala pag-usab",
+    editBtn: "I-save ang edit",
     saving: "Ginapadala...",
     savedOk: "Gipadala na ang handoff details. Huwata ang kumpirmasyon sa borrower.",
     confirmBtn: "Mouyon ko sa mga detalye",
@@ -586,9 +591,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Balik",
     editDetailsBtn: "I-edit ang detalye",
-    editNoteLabel: "Unsa ang giusab? (makita sa borrower)",
-    editNotePlaceholder: "Pananglitan: Giusab ang oras sa 5pm-6pm, o bag-ong meetup place",
-    editNoteHint: "Kung naay giusab human makumpirma, kinahanglan kumpirmahon pag-usab sa borrower ang updated nga detalye.",
+    changedNote: (parts) => `Giilisan sa system: ${parts.join(", ")}.`,
     requestChangeBtn: "Pangayo og pagbag-o",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Unsa ang dapat usbon? (hal. laing oras o lugar)",
@@ -663,14 +666,14 @@ const COPY: Record<Lang, Copy> = {
     filledAt: (when) => `Naipatulod: ${when}`,
     confirmedAt: (when) => `Nakumpirma: ${when}`,
     formTitleNew: "Punoem dagiti handoff details",
-    formTitleUpdate: "I-update dagiti handoff details",
+    formTitleUpdate: "I-edit dagiti handoff details",
     formSubtitle: "Ti address ditoy makita laeng ti agbulbulod iti uneg ti app.",
-    resendWarning: "No ag-update ka, masapul a kumpirmaren manen ti agbulbulod dagiti baro a detalye.",
+    resendWarning: "No ag-edit ka, masapul a kumpirmaren manen ti agbulbulod dagiti baro a detalye.",
     detailsTitle: "Dagiti handoff details",
     noDetailsBorrower: "Awan pay handoff details a naipatulod ti lender.",
     ownerPendingNote: "I-approve umuna ti request tapno mapunuan dagiti handoff details.",
     saveBtn: "Ipatulod dagiti handoff details",
-    updateBtn: "I-update ket ipatulod manen",
+    editBtn: "I-save ti edit",
     saving: "Agipatulod...",
     savedOk: "Naipatulod dagiti handoff details. Urayem ti kumpirmasion ti agbulbulod.",
     confirmBtn: "Umanamongak kadagitoy a detalye",
@@ -685,9 +688,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Wen, ipatulod",
     confirmSendNo: "Agsubli",
     editDetailsBtn: "I-edit dagiti detalye",
-    editNoteLabel: "Ania ti nabaliwan? (makita ti agbulbulod)",
-    editNotePlaceholder: "Kas pagarigan: Nabaliwan ti oras iti 5pm-6pm, wenno baro a lugar a pagkitaan",
-    editNoteHint: "No adda binaliwam kalpasan a nakumpirma, masapul a kumpirmaen manen ti agbulbulod dagiti na-update a detalye.",
+    changedNote: (parts) => `Binaliwan ti system: ${parts.join(", ")}.`,
     requestChangeBtn: "Agkiddaw ti panagbaliw",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ania ti masapul a balbaliwan? (hal. sabali a oras wenno lugar)",
@@ -762,14 +763,14 @@ const COPY: Record<Lang, Copy> = {
     filledAt: (when) => `Sent: ${when}`,
     confirmedAt: (when) => `Confirmed: ${when}`,
     formTitleNew: "Fill in the handoff details",
-    formTitleUpdate: "Update the handoff details",
+    formTitleUpdate: "Edit handoff details",
     formSubtitle: "The address here is only shown to the borrower inside the app.",
-    resendWarning: "If you update the details, the borrower will need to confirm the new details again.",
+    resendWarning: "If you edit the details, the borrower will need to confirm the new details again.",
     detailsTitle: "Handoff details",
     noDetailsBorrower: "The lender hasn't sent the handoff details yet.",
     ownerPendingNote: "Approve the request first to fill in the handoff details.",
     saveBtn: "Send handoff details",
-    updateBtn: "Update and resend",
+    editBtn: "Save edit",
     saving: "Sending...",
     savedOk: "Handoff details sent. Waiting for the borrower to confirm.",
     confirmBtn: "I agree with these details",
@@ -784,9 +785,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Yes, send details",
     confirmSendNo: "Go back",
     editDetailsBtn: "Edit details",
-    editNoteLabel: "What changed? (shown to borrower)",
-    editNotePlaceholder: "Example: Changed pickup time to 5pm-6pm, or new meetup place",
-    editNoteHint: "If you change details after they were confirmed, the borrower will need to confirm the updated details again.",
+    changedNote: (parts) => `Changed by system: ${parts.join(", ")}.`,
     requestChangeBtn: "Request a change",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "What should change? (e.g. different time or place)",
@@ -885,12 +884,13 @@ function fmtWhen(iso: string | null): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
 
-const ACTIVE_STATUSES = ["APPROVED", "IN_TRANSIT"];
+// Editing is locked once the item is already moving/picked up/returned/closed.
+const EDITABLE_STATUSES = ["APPROVED"];
 
 function statusHint(t: Copy, b: HandoffBooking): string {
   const isOwner = b.role === "owner";
   if (b.status === "PENDING") return isOwner ? t.hintPendingOwner : t.hintPendingBorrower;
-  if (!ACTIVE_STATUSES.includes(b.status)) return t.hintClosed;
+  if (!["APPROVED", "IN_TRANSIT"].includes(b.status)) return t.hintClosed;
   switch (b.handoffDetailsStatus) {
     case "SENT":
       return isOwner ? t.hintSentOwner : t.hintSentBorrower;
@@ -925,7 +925,6 @@ export default function HandoffScreen() {
   const [confirmSend, setConfirmSend] = useState(false);
   const [confirmAgree, setConfirmAgree] = useState(false);
   const [ownerEditing, setOwnerEditing] = useState(false);
-  const [editNote, setEditNote] = useState("");
   const [fieldErr, setFieldErr] = useState<{ field: string; message: string } | null>(null);
   const formBookingRef = useRef("");
 
@@ -979,26 +978,17 @@ export default function HandoffScreen() {
         return;
       }
     }
-    if (booking.handoffDetailsStatus === "CONFIRMED" && !editNote.trim()) {
-      setMsg(null);
-      setErr(null);
-      setFieldErr({ field: "editNote", message: t.errRequired(t.editNoteLabel) });
-      return;
-    }
     const payload: Record<string, string> = {};
     for (const def of defs) {
       const value = form[def.key].trim();
       if (value) payload[def.key] = value;
     }
     if (booking.handoffDetailsStatus !== "NONE") {
-      const note = editNote.trim();
-      if (note) {
-        payload.instructions = mergeUpdateNote(payload.instructions ?? "", note);
-      } else {
-        const base = stripPrevUpdateNote((payload.instructions ?? "").trim());
-        if (base) payload.instructions = base;
-        else delete payload.instructions;
-      }
+      const note = buildChangedNote(booking.handoffDetails, payload, defs, t);
+      const base = stripPrevUpdateNote((payload.instructions ?? "").trim());
+      if (note) payload.instructions = base ? `${note}\n\n${base}` : note;
+      else if (base) payload.instructions = base;
+      else delete payload.instructions;
     }
     setBusy("save");
     setErr(null);
@@ -1025,7 +1015,6 @@ export default function HandoffScreen() {
       setFieldErr(null);
       setConfirmSend(false);
       setOwnerEditing(false);
-      setEditNote("");
       void refresh(true);
     } catch {
       setErr(t.networkError);
@@ -1149,7 +1138,8 @@ export default function HandoffScreen() {
   const variant = variantOf(booking);
   const defs = VARIANT_FIELDS[variant];
   const isOwner = booking.role === "owner";
-  const canAct = ACTIVE_STATUSES.includes(booking.status);
+  const canAct = EDITABLE_STATUSES.includes(booking.status);
+  const canRespond = ["APPROVED", "IN_TRANSIT"].includes(booking.status);
   const methodLabel = t.handoffMethodLabels[booking.handoffMethod] ?? booking.handoffMethod;
   const planLabel = booking.handoffMethod === "DELIVERY" && booking.deliveryPlan
     ? t.deliveryPlanLabels[booking.deliveryPlan] ?? booking.deliveryPlan
@@ -1300,22 +1290,6 @@ export default function HandoffScreen() {
                   </View>
                 );
               })}
-              {booking.handoffDetailsStatus !== "NONE" ? (
-                <View style={styles.field}>
-                  <Text style={styles.label}>{t.editNoteLabel}{booking.handoffDetailsStatus === "CONFIRMED" ? " *" : ""}</Text>
-                  {fieldErr && fieldErr.field === "editNote" ? <Text style={styles.hint}>{fieldErr.message}</Text> : null}
-                  <TextInput
-                    style={[styles.input, styles.inputMultiline]}
-                    value={editNote}
-                    onChangeText={(value) => { setEditNote(value); if (fieldErr && fieldErr.field === "editNote") setFieldErr(null); }}
-                    placeholder={t.editNotePlaceholder}
-                    multiline
-                    maxLength={200}
-                    editable={!busy}
-                  />
-                  <Text style={styles.hint}>{t.editNoteHint}</Text>
-                </View>
-              ) : null}
 
               {confirmSend ? (
                 <View style={styles.confirmBox}>
@@ -1334,11 +1308,11 @@ export default function HandoffScreen() {
                 <View style={styles.actions}>
                   <HoverPressable style={[styles.primaryButton, styles.actionGrow]} onPress={() => { setErr(null); setMsg(null); setConfirmSend(true); }} disabled={!!busy}>
                     <Text style={styles.primaryButtonText}>
-                      {booking.handoffDetailsStatus === "NONE" ? t.saveBtn : t.updateBtn}
+                      {booking.handoffDetailsStatus === "NONE" ? t.saveBtn : t.editBtn}
                     </Text>
                   </HoverPressable>
                   {ownerEditing ? (
-                    <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(false); setConfirmSend(false); setEditNote(""); setForm(formFromDetails(booking.handoffDetails)); }} disabled={!!busy}>
+                    <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(false); setConfirmSend(false); setFieldErr(null); setForm(formFromDetails(booking.handoffDetails)); }} disabled={!!busy}>
                       <Text style={styles.secondaryButtonText}>{t.confirmAgreeNo}</Text>
                     </HoverPressable>
                   ) : null}
@@ -1349,9 +1323,11 @@ export default function HandoffScreen() {
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
               {detailRows}
-              <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); setFieldErr(null); }} disabled={!!busy}>
-                <Text style={styles.secondaryButtonText}>{t.editDetailsBtn}</Text>
-              </HoverPressable>
+              {canAct ? (
+                <HoverPressable style={styles.secondaryButton} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); setFieldErr(null); }} disabled={!!busy}>
+                  <Text style={styles.secondaryButtonText}>{t.editDetailsBtn}</Text>
+                </HoverPressable>
+              ) : null}
             </View>
           )
         ) : null}
@@ -1370,7 +1346,7 @@ export default function HandoffScreen() {
               {hasDetails ? detailRows : <Text style={styles.muted}>{t.noDetailsBorrower}</Text>}
             </View>
 
-            {canAct && booking.handoffDetailsStatus === "SENT" ? (
+            {canRespond && booking.handoffDetailsStatus === "SENT" ? (
               <View style={styles.card}>
                 {confirmAgree ? (
                   <View style={styles.confirmBox}>
@@ -1398,7 +1374,7 @@ export default function HandoffScreen() {
               </View>
             ) : null}
 
-            {canAct && booking.handoffDetailsStatus === "CONFIRMED" ? (
+            {canRespond && booking.handoffDetailsStatus === "CONFIRMED" ? (
               <View style={styles.card}>
                 {showChange ? changeRequestForm : (
                   <HoverPressable style={styles.secondaryButton} onPress={() => { setErr(null); setMsg(null); setShowChange(true); setFieldErr(null); }} disabled={!!busy}>
@@ -1408,7 +1384,7 @@ export default function HandoffScreen() {
               </View>
             ) : null}
 
-            {canAct && booking.handoffDetailsStatus === "CHANGE_REQUESTED" ? (
+            {canRespond && booking.handoffDetailsStatus === "CHANGE_REQUESTED" ? (
               <View style={styles.card}>
                 <Text style={styles.muted}>{t.waitingForUpdate}</Text>
               </View>
