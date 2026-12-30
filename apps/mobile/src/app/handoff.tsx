@@ -359,14 +359,21 @@ function formFromDetails(details: HandoffDetails | null): FormState {
   return out;
 }
 
-const SYS_NOTE_RE = /^(What changed|Changed|Binago ng system|Giilisan sa system|Binaliwan ti system):\s*/i;
+const SYS_NOTE_RE = /^(Edited|What changed|Changed|Binago ng system|Giilisan sa system|Binaliwan ti system):\s*/i;
+
+function cleanSystemNote(note: string): string {
+  // Remove falsely-included instruction field labels from older bad saved notes.
+  return note
+    .replace(/,\s*(Notes or instructions \(optional\)|Mga note o instructions \(optional\)|Mga tala o instruksyon \(opsyonal\)|Mga nota o instruksyon \(opsyonal\)|Dagiti nota wenno instruksion \(opsional\))\.?$/i, "")
+    .trim();
+}
 
 function extractSystemNote(value: string): { note: string | null; rest: string } {
   const trimmed = value.trim();
   if (!SYS_NOTE_RE.test(trimmed)) return { note: null, rest: trimmed };
   const split = trimmed.indexOf("\n\n");
-  if (split === -1) return { note: trimmed, rest: "" };
-  return { note: trimmed.slice(0, split).trim(), rest: trimmed.slice(split + 2).trim() };
+  if (split === -1) return { note: cleanSystemNote(trimmed), rest: "" };
+  return { note: cleanSystemNote(trimmed.slice(0, split).trim()), rest: trimmed.slice(split + 2).trim() };
 }
 
 function stripPrevUpdateNote(value: string): string {
@@ -535,7 +542,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Balikan",
     editDetailsBtn: "I-edit ang details",
-    changedNote: (parts) => `Binago ng system: ${parts.join(", ")}.`,
+    changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Humingi ng pagbabago",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ano ang dapat baguhin? (hal. ibang oras o lugar)",
@@ -729,7 +736,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Balik",
     editDetailsBtn: "I-edit ang detalye",
-    changedNote: (parts) => `Giilisan sa system: ${parts.join(", ")}.`,
+    changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Pangayo og pagbag-o",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Unsa ang dapat usbon? (hal. laing oras o lugar)",
@@ -826,7 +833,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Wen, ipatulod",
     confirmSendNo: "Agsubli",
     editDetailsBtn: "I-edit dagiti detalye",
-    changedNote: (parts) => `Binaliwan ti system: ${parts.join(", ")}.`,
+    changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Agkiddaw ti panagbaliw",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "Ania ti masapul a balbaliwan? (hal. sabali a oras wenno lugar)",
@@ -923,7 +930,7 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Yes, send details",
     confirmSendNo: "Go back",
     editDetailsBtn: "Edit details",
-    changedNote: (parts) => `Changed by system: ${parts.join(", ")}.`,
+    changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Request a change",
     cancelChangeBtn: "Cancel",
     changeNotePlaceholder: "What should change? (e.g. different time or place)",
@@ -1371,11 +1378,6 @@ export default function HandoffScreen() {
               <Text style={styles.changeText}>{booking.handoffDetailsChangeNote}</Text>
             </View>
           ) : null}
-          {systemNote ? (
-            <View style={styles.systemNoteBox}>
-              <Text style={styles.systemNoteText}>{systemNote}</Text>
-            </View>
-          ) : null}
           {booking.handoffDetailsFilledAt ? <Text style={styles.timestamp}>{t.filledAt(fmtWhen(booking.handoffDetailsFilledAt))}</Text> : null}
           {booking.handoffDetailsConfirmedAt ? <Text style={styles.timestamp}>{t.confirmedAt(fmtWhen(booking.handoffDetailsConfirmedAt))}</Text> : null}
         </View>
@@ -1491,6 +1493,7 @@ export default function HandoffScreen() {
           ) : (
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
+              {systemNote ? <View style={styles.systemNoteBox}><Text style={styles.systemNoteText}>{systemNote}</Text></View> : null}
               {detailRows}
               {canAct ? (
                 <HoverPressable style={[styles.secondaryButton, styles.editDetailsBtn]} onPress={() => { setOwnerEditing(true); setConfirmSend(false); setMsg(null); setErr(null); setFieldErr(null); }} disabled={!!busy}>
@@ -1504,6 +1507,7 @@ export default function HandoffScreen() {
         {isOwner && !canAct && booking.status !== "PENDING" && hasDetails ? (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
+            {systemNote ? <View style={styles.systemNoteBox}><Text style={styles.systemNoteText}>{systemNote}</Text></View> : null}
             {detailRows}
           </View>
         ) : null}
@@ -1512,6 +1516,7 @@ export default function HandoffScreen() {
           <>
             <View style={styles.card}>
               <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
+              {systemNote ? <View style={styles.systemNoteBox}><Text style={styles.systemNoteText}>{systemNote}</Text></View> : null}
               {hasDetails ? detailRows : <Text style={styles.muted}>{t.noDetailsBorrower}</Text>}
             </View>
 
