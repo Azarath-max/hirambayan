@@ -139,6 +139,22 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.equal(returned.data.booking.trustDelta, 10);
     assert.equal(returned.data.borrower.trustScore, 70);
 
+    // Borrower can cancel only before handover (PENDING/APPROVED), not after completion.
+    const cancelPending = await book(borrower.token, tool1.id);
+    assert.equal(cancelPending.status, 201, JSON.stringify(cancelPending.data));
+    const cancelPendingId = cancelPending.data.booking.id as string;
+    const cancelledPending = await api(`/bookings/${cancelPendingId}/status`, { method: "PATCH", token: borrower.token, body: { status: "CANCELLED" } });
+    assert.equal(cancelledPending.status, 200, JSON.stringify(cancelledPending.data));
+    assert.equal(cancelledPending.data.booking.status, "CANCELLED");
+    const cancelApproved = await book(borrower.token, tool1.id);
+    assert.equal(cancelApproved.status, 201, JSON.stringify(cancelApproved.data));
+    const cancelApprovedId = cancelApproved.data.booking.id as string;
+    assert.equal((await api(`/bookings/${cancelApprovedId}/status`, { method: "PATCH", token: owner.token, body: { status: "APPROVED" } })).status, 200);
+    const cancelledApproved = await api(`/bookings/${cancelApprovedId}/status`, { method: "PATCH", token: borrower.token, body: { status: "CANCELLED" } });
+    assert.equal(cancelledApproved.status, 200, JSON.stringify(cancelledApproved.data));
+    assert.equal(cancelledApproved.data.booking.status, "CANCELLED");
+    assert.equal((await api(`/bookings/${bookingId}/status`, { method: "PATCH", token: borrower.token, body: { status: "CANCELLED" } })).status, 403);
+
     // On-time bonus is capped at once per 7 days even with a different owner.
     const owner2 = await register("OwnerTwo", "device-owner-2");
     const tool2 = await createTool(owner2.token, "Second Drill");
@@ -182,7 +198,11 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
 
     // Courier delivery lifecycle: owner marks transit, borrower confirms receipt, borrower sends return, owner confirms return.
     const deliveryId = deliveryBooking.data.booking.id as string;
-    const pendingReport = await api("/reports", { method: "POST", token: borrower.token, body: { bookingId: deliveryId, reason: "OTHER" } });
+    const pendingReport = await api("/reports", {
+      method: "POST",
+      token: borrower.token,
+      body: { bookingId: deliveryId, reason: "OTHER", details: "Pending report check", evidenceUrl: "/uploads/test.jpg" },
+    });
     assert.equal(pendingReport.status, 400);
     assert.equal(pendingReport.data.error.code, "INVALID_STATUS");
     assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: owner2.token, body: { status: "APPROVED" } })).status, 200);
@@ -192,6 +212,7 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     const ownerTransit = await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: owner2.token, body: { status: "IN_TRANSIT" } });
     assert.equal(ownerTransit.status, 200, JSON.stringify(ownerTransit.data));
     assert.equal(ownerTransit.data.booking.status, "IN_TRANSIT");
+    assert.equal((await api(`/bookings/${deliveryId}/status`, { method: "PATCH", token: borrower.token, body: { status: "CANCELLED" } })).status, 403);
 
     const toolsDuringTransit = await api("/tools");
     const transitTool = toolsDuringTransit.data.tools.find((t: Json) => t.id === tool2.id);
@@ -212,15 +233,36 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     const reportAfterReturn = await api("/reports", {
       method: "POST",
       token: borrower.token,
-      body: { bookingId: deliveryId, reason: "ITEM_RETURNED_BROKEN", details: "Returned with a cracked handle" },
+      body: { bookingId: deliveryId, reason: "MISSING_PART", details: "Returned without the chuck key", evidenceUrl: "/uploads/test.jpg" },
     });
     assert.equal(reportAfterReturn.status, 201, JSON.stringify(reportAfterReturn.data));
+    assert.equal(reportAfterReturn.data.report.reason, "MISSING_PART");
+    assert.equal(reportAfterReturn.data.report.evidenceUrl, "/uploads/test.jpg");
     const toolsAfterReturn = await api("/tools");
     const returnedTool = toolsAfterReturn.data.tools.find((t: Json) => t.id === tool2.id);
     assert.equal(returnedTool.availability, "AVAILABLE");
 
+    // Reports require an evidence image, and OTHER requires a specification.
+    const noEvidence = await api("/reports", { method: "POST", token: borrower.token, body: { bookingId, reason: "OTHER", details: "No photo" } });
+    assert.equal(noEvidence.status, 400);
+    assert.equal(noEvidence.data.error.code, "VALIDATION_ERROR");
+    assert.ok(noEvidence.data.error.details.fieldErrors.evidenceUrl);
+
+    const otherNoDetails = await api("/reports", {
+      method: "POST",
+      token: borrower.token,
+      body: { bookingId, reason: "OTHER", evidenceUrl: "/uploads/test.jpg" },
+    });
+    assert.equal(otherNoDetails.status, 400);
+    assert.equal(otherNoDetails.data.error.code, "VALIDATION_ERROR");
+    assert.ok(otherNoDetails.data.error.details.fieldErrors.details);
+
     // Report -> admin resolve -> trust penalty + audit event.
-    const reportRes = await api("/reports", { method: "POST", token: borrower.token, body: { bookingId, reason: "OTHER", details: "Integration report" } });
+    const reportRes = await api("/reports", {
+      method: "POST",
+      token: borrower.token,
+      body: { bookingId, reason: "OTHER", details: "Integration report", evidenceUrl: "/uploads/test.jpg" },
+    });
     assert.equal(reportRes.status, 201, JSON.stringify(reportRes.data));
     const admin = await register("AdminOne", "device-admin-1");
     await prisma.user.update({ where: { id: admin.user.id }, data: { role: "ADMIN" } });
@@ -234,8 +276,20 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.ok(listed.events.length >= 1);
     assert.equal(listed.events[0].toStatus, "RESOLVED");
     assert.equal(listed.events[0].note, "verified");
+    assert.equal(listed.evidenceUrl, "/uploads/test.jpg");
+    assert.equal(listed.booking.status, "RETURNED");
+    assert.equal(listed.booking.tool.title, "Owner Drill");
+    assert.equal(listed.target.name, "OwnerOne");
     const ownerAfterPenalty = await api("/auth/me", { token: owner.token });
     assert.equal(ownerAfterPenalty.data.user.trustScore, 50);
+
+    // Only admins can delete reports, and deletion removes it from the admin list.
+    assert.equal((await api(`/reports/${reportId}`, { method: "DELETE", token: borrower.token })).status, 403);
+    const deletedReport = await api(`/reports/${reportId}`, { method: "DELETE", token: admin.token });
+    assert.equal(deletedReport.status, 200, JSON.stringify(deletedReport.data));
+    assert.equal((await api(`/reports/${reportId}`, { method: "DELETE", token: admin.token })).status, 404);
+    const reportListAfterDelete = await api("/reports", { token: admin.token });
+    assert.ok(!reportListAfterDelete.data.reports.some((r: Json) => r.id === reportId));
 
     // Password recovery rotates recovery code and revokes old sessions.
     const recovered = await api("/auth/recover", { method: "POST", body: { name: "ownerone", recoveryCode: owner.recoveryCode, newPassword: "newpassword123" } });

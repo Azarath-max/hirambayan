@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Link, useFocusEffect } from "expo-router";
+import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Link, useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 import { TrustScoreText } from "../components/TrustScoreText";
@@ -118,25 +118,14 @@ const STATUS_BY_ACTION: Record<Exclude<BookingAction, "returned">, string> = {
   cancel: "CANCELLED",
 };
 
-const REASONS = [
-  { value: "ITEM_RETURNED_BROKEN", label: "Item returned broken" },
-  { value: "NO_RETURN", label: "No return / not returned" },
-  { value: "DAMAGED_ITEM", label: "Damaged item" },
-  { value: "MISUSE", label: "Misuse of item" },
-  { value: "OTHER", label: "Other" },
-] as const;
-type ReasonValue = (typeof REASONS)[number]["value"];
-
 export default function MyBookingsScreen() {
   const { auth, authFetch } = useAuth();
+  const router = useRouter();
   const { ref: scrollRef, show: showTop, onScroll: onScrollTop, scrollToTop } = useScrollToTop();
   const [mine, setMine] = useState<Booking[]>([]);
   const [incoming, setIncoming] = useState<Booking[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [reportFor, setReportFor] = useState<string | null>(null);
-  const [reason, setReason] = useState<ReasonValue>("ITEM_RETURNED_BROKEN");
-  const [details, setDetails] = useState("");
 
   const load = useCallback(async () => {
     if (!auth) return;
@@ -161,20 +150,11 @@ export default function MyBookingsScreen() {
     } catch { setMsg("Network error."); } finally { setBusyId(null); }
   }
 
-  async function submitReport() {
-    if (!reportFor) return;
-    setBusyId(reportFor);
-    setMsg(null);
-    try {
-      const res = await authFetch("/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: reportFor, reason, details: details.trim() || undefined }),
-      });
-      const data = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) setMsg(data.error?.message ?? "Report failed.");
-      else { setMsg("Report submitted. Thank you."); setReportFor(null); setDetails(""); setReason("ITEM_RETURNED_BROKEN"); }
-    } catch { setMsg("Network error."); } finally { setBusyId(null); }
+  function openReport(b: Booking) {
+    router.push({
+      pathname: "/report",
+      params: { bookingId: b.id, item: b.tool.title, status: b.status, due: b.returnDueAt.slice(0, 10) },
+    });
   }
 
   if (!auth) {
@@ -193,25 +173,6 @@ export default function MyBookingsScreen() {
       <ScrollView ref={scrollRef} onScroll={onScrollTop} scrollEventThrottle={16} contentContainerStyle={styles.container}>
         <View style={styles.hero}><Text style={styles.eyebrow}>Hiram status</Text><Text style={styles.heroTitle}>My Bookings</Text><Text style={styles.heroSub}>Track your requests and manage incoming hiram. Fast actions, clear status.</Text></View>
         {msg ? <Text style={styles.msg}>{msg}</Text> : null}
-
-        {reportFor ? (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Report issue</Text>
-            <Text style={styles.muted}>Use this for damaged, broken, not returned, or misused items. Reports stay available after the booking is returned.</Text>
-            <View style={styles.actions}>
-              {REASONS.map((r) => (
-                <HoverPressable key={r.value} onPress={() => setReason(r.value)} style={[styles.smallBtnAlt, reason === r.value && styles.smallBtnActive]}>
-                  <Text style={[styles.smallBtnAltText, reason === r.value && styles.smallBtnTextActive]}>{r.label}</Text>
-                </HoverPressable>
-              ))}
-            </View>
-            <TextInput style={styles.input} value={details} onChangeText={setDetails} placeholder="Details (optional)" multiline />
-            <View style={styles.actions}>
-              <HoverPressable style={styles.smallBtn} onPress={() => void submitReport()} disabled={busyId === reportFor}><Text style={styles.smallBtnText}>Submit report</Text></HoverPressable>
-              <HoverPressable style={styles.smallBtnAlt} onPress={() => { setReportFor(null); setDetails(""); }}><Text style={styles.smallBtnAltText}>Cancel</Text></HoverPressable>
-            </View>
-          </View>
-        ) : null}
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>My requests (borrower)</Text>
@@ -233,7 +194,7 @@ export default function MyBookingsScreen() {
                 {["PENDING", "APPROVED"].includes(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>Cancel</Text></HoverPressable>}
                 {((isCourierDelivery(b) && b.status === "IN_TRANSIT") || (!isCourierDelivery(b) && b.status === "APPROVED")) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Confirm item received</Text></HoverPressable>}
                 {["PICKED_UP", "OVERDUE"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returning")}><Text style={styles.smallBtnText}>{b.deliveryPlan === "BORROWER_COURIER" ? "Mark return sent" : "Mark return handed over"}</Text></HoverPressable>}
-                {canReport(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>}
+                {canReport(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => openReport(b)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>}
               </View>
             </View>
           ))}
@@ -264,7 +225,7 @@ export default function MyBookingsScreen() {
                 {b.status === "APPROVED" && isCourierDelivery(b) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "in_transit")}><Text style={styles.smallBtnText}>Mark handed to courier</Text></HoverPressable>}
                 {b.status === "APPROVED" && !isCourierDelivery(b) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Mark handed over</Text></HoverPressable>}
                 {["PICKED_UP", "OVERDUE", "RETURNING"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returned")}><Text style={styles.smallBtnText}>Confirm return received</Text></HoverPressable>}
-                {canReport(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => setReportFor(b.id)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>}
+                {canReport(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => openReport(b)}><Text style={styles.smallBtnAltText}>Report</Text></HoverPressable>}
               </View>
             </View>
           ))}
@@ -303,7 +264,4 @@ const styles = StyleSheet.create({
   smallBtnText: { color: "#3D2A10", fontWeight: "800", fontSize: 12 },
   smallBtnAlt: { backgroundColor: "#FFF1D6", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8" },
   smallBtnAltText: { color: "#6A4A1E", fontWeight: "800", fontSize: 12 },
-  smallBtnActive: { backgroundColor: "#1E5B3F", borderColor: "#1E5B3F" },
-  smallBtnTextActive: { color: "#FFFDF7" },
-  input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C", minHeight: 60, textAlignVertical: "top" },
 });

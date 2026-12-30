@@ -68,6 +68,7 @@ export default function RootLayout() {
         <Stack.Screen name="list-item" options={{ title: "Post Item", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="post-success" options={{ title: "Item Posted", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="my-bookings" options={{ title: "My Bookings", headerLeft: () => <BackHome /> }} />
+        <Stack.Screen name="report" options={{ title: "Report Issue", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="admin-reports" options={{ title: "Reports (Admin)", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="admin-users" options={{ title: "Users (Admin)", headerLeft: () => <BackHome /> }} />
         <Stack.Screen name="terms" options={{ title: "Terms of Use", headerLeft: () => <BackHome /> }} />
