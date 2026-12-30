@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../lib/auth";
+import { useMessages } from "../lib/messages";
 import { HoverPressable } from "../components/HoverPressable";
 
 type Message = { id: string; senderId: string; receiverId: string; body: string; createdAt: string };
@@ -17,13 +18,15 @@ function param(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
-export default function MessagesScreen() {
+export default function MessageThreadScreen() {
   const { auth, authFetch } = useAuth();
+  const { refresh } = useMessages();
   const params = useLocalSearchParams<{ bookingId?: string; item?: string; other?: string; role?: string }>();
   const bookingId = param(params.bookingId);
   const itemTitle = param(params.item).trim() || "this booking";
   const otherParam = param(params.other).trim();
   const role = param(params.role);
+  const latestMessageId = useRef("");
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [other, setOther] = useState<OtherUser | null>(null);
@@ -44,22 +47,27 @@ export default function MessagesScreen() {
         return;
       }
       setError(null);
-      setMessages(data.messages ?? []);
+      const list = data.messages ?? [];
+      setMessages(list);
       setOther(data.other ?? null);
       setMeId(data.me?.id ?? auth.user.id);
+      const latestId = list.length ? list[list.length - 1].id : "";
+      if (latestId !== latestMessageId.current) {
+        latestMessageId.current = latestId;
+        void refresh(true);
+      }
     } catch {
       if (!quiet) setError("Network error while loading messages.");
     } finally {
       if (!quiet) setLoading(false);
     }
-  }, [auth, authFetch, bookingId]);
+  }, [auth, authFetch, bookingId, refresh]);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
-
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    void load();
     const timer = setInterval(() => { void load(true); }, 6000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load]));
 
   async function send() {
     if (busy || !auth || !bookingId) return;
@@ -107,8 +115,8 @@ export default function MessagesScreen() {
         <ScrollView contentContainerStyle={styles.container}>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Booking messages</Text>
-            <Text style={styles.muted}>This message link is missing a booking. Open My Bookings and try again.</Text>
-            <Link href="/my-bookings" asChild><HoverPressable style={styles.primaryButton}><Text style={styles.primaryButtonText}>Back to My Bookings</Text></HoverPressable></Link>
+            <Text style={styles.muted}>This message link is missing a booking. Open Messages or My Bookings and try again.</Text>
+            <Link href="/messages" asChild><HoverPressable style={styles.primaryButton}><Text style={styles.primaryButtonText}>Open Messages</Text></HoverPressable></Link>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -169,13 +177,11 @@ export default function MessagesScreen() {
             <HoverPressable style={styles.primaryButton} onPress={() => void send()} disabled={busy}>
               <Text style={styles.primaryButtonText}>{busy ? "Sending..." : "Send message"}</Text>
             </HoverPressable>
-            <HoverPressable style={styles.secondaryButton} onPress={() => void load()} disabled={loading || busy}>
-              <Text style={styles.secondaryButtonText}>{loading ? "Refreshing..." : "Refresh"}</Text>
-            </HoverPressable>
             <Link href="/my-bookings" asChild>
               <HoverPressable style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>My Bookings</Text></HoverPressable>
             </Link>
           </View>
+          <Text style={styles.autoNote}>Messages refresh automatically while you are in this chat.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -209,4 +215,5 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: "#3D2A10", fontWeight: "900", fontSize: 14 },
   secondaryButton: { backgroundColor: "#FFF1D6", paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8", alignItems: "center" },
   secondaryButtonText: { color: "#6A4A1E", fontWeight: "800", fontSize: 13 },
+  autoNote: { fontSize: 11, color: "#8A7A63" },
 });

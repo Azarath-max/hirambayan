@@ -208,16 +208,38 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
       body: { body: "Please share the pickup address and who the courier should ask for." },
     });
     assert.equal(question.status, 201, JSON.stringify(question.data));
+    const ownerInbox = await api("/bookings/messages/threads", { token: owner2.token });
+    assert.equal(ownerInbox.status, 200, JSON.stringify(ownerInbox.data));
+    assert.equal(ownerInbox.data.unreadTotal, 1);
+    const ownerDeliveryThread = ownerInbox.data.threads.find((t: Json) => t.bookingId === deliveryId);
+    assert.equal(ownerDeliveryThread.role, "owner");
+    assert.equal(ownerDeliveryThread.other.name, "BorrowerOne");
+    assert.equal(ownerDeliveryThread.unreadCount, 1);
+    assert.match(ownerDeliveryThread.lastMessage.body, /pickup address/);
+    const borrowerInbox = await api("/bookings/messages/threads", { token: borrower.token });
+    assert.equal(borrowerInbox.status, 200);
+    assert.equal(borrowerInbox.data.unreadTotal, 0);
     const ownerThread = await api(`/bookings/${deliveryId}/messages`, { token: owner2.token });
     assert.equal(ownerThread.status, 200);
     assert.equal(ownerThread.data.other.name, "BorrowerOne");
     assert.ok(ownerThread.data.messages.some((m: Json) => m.body.includes("pickup address")));
+    const ownerInboxRead = await api("/bookings/messages/threads", { token: owner2.token });
+    assert.equal(ownerInboxRead.data.unreadTotal, 0);
     const reply = await api(`/bookings/${deliveryId}/messages`, {
       method: "POST",
       token: owner2.token,
       body: { body: "Pickup at 12 Mabini St; ask for OwnerTwo." },
     });
     assert.equal(reply.status, 201, JSON.stringify(reply.data));
+    const borrowerUnread = await api("/bookings/messages/threads", { token: borrower.token });
+    assert.equal(borrowerUnread.data.unreadTotal, 1);
+    const borrowerDeliveryThread = borrowerUnread.data.threads.find((t: Json) => t.bookingId === deliveryId);
+    assert.equal(borrowerDeliveryThread.role, "borrower");
+    assert.equal(borrowerDeliveryThread.other.name, "OwnerTwo");
+    assert.equal(borrowerDeliveryThread.unreadCount, 1);
+    assert.equal(borrowerDeliveryThread.lastMessage.mine, false);
+    assert.match(borrowerDeliveryThread.lastMessage.body, /Mabini/);
+    assert.equal((await api("/bookings/messages/threads")).status, 401);
     assert.equal((await api(`/bookings/${deliveryId}/messages`, { token: owner.token })).status, 403);
     assert.equal((await api(`/bookings/${deliveryId}/messages`, { method: "POST", token: owner.token, body: { body: "hi" } })).status, 403);
     assert.equal((await api(`/bookings/${deliveryId}/messages`, { method: "POST", token: borrower.token, body: { body: "   " } })).status, 400);

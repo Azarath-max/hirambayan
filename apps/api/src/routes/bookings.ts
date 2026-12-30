@@ -518,7 +518,7 @@ async function loadBookingThread(bookingId: string, userId: string) {
     select: {
       id: true,
       borrowerId: true,
-      tool: { select: { ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
+      tool: { select: { title: true, ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
       borrower: { select: { id: true, name: true, area: true } },
     },
   });
@@ -532,6 +532,74 @@ async function loadBookingThread(bookingId: string, userId: string) {
     other: isBorrower ? booking.tool.owner : booking.borrower,
   };
 }
+
+bookingsRouter.get("/messages/threads", requireAuth, async (req, res) => {
+  const userId = req.auth!.userId;
+  const bookings = await prisma.booking.findMany({
+    where: { OR: [{ borrowerId: userId }, { tool: { ownerId: userId } }] },
+    select: {
+      id: true,
+      status: true,
+      borrowerId: true,
+      createdAt: true,
+      tool: { select: { title: true, ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
+      borrower: { select: { id: true, name: true, area: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  if (bookings.length === 0) return res.json({ threads: [], unreadTotal: 0 });
+
+  const bookingIds = bookings.map((b) => b.id);
+  const messages = await prisma.message.findMany({
+    where: {
+      bookingId: { in: bookingIds },
+      OR: [{ senderId: userId }, { receiverId: userId }],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, bookingId: true, senderId: true, receiverId: true, body: true, createdAt: true, readAt: true },
+  });
+
+  const byBooking = new Map<string, { last?: (typeof messages)[number]; unreadCount: number }>();
+  for (const m of messages) {
+    if (!m.bookingId) continue;
+    const entry = byBooking.get(m.bookingId) ?? { unreadCount: 0 };
+    if (!entry.last) entry.last = m;
+    if (m.receiverId === userId && !m.readAt) entry.unreadCount += 1;
+    byBooking.set(m.bookingId, entry);
+  }
+
+  const threads = bookings
+    .filter((b) => byBooking.has(b.id) || !["CANCELLED", "DECLINED"].includes(b.status))
+    .map((b) => {
+      const entry = byBooking.get(b.id);
+      const isBorrower = b.borrowerId === userId;
+      const other = isBorrower ? b.tool.owner : b.borrower;
+      const last = entry?.last;
+      return {
+        bookingId: b.id,
+        status: b.status,
+        toolTitle: b.tool.title,
+        role: isBorrower ? "borrower" : "owner",
+        other: { id: other.id, name: other.name, area: other.area },
+        lastMessage: last
+          ? {
+              id: last.id,
+              body: last.body,
+              createdAt: last.createdAt,
+              senderId: last.senderId,
+              mine: last.senderId === userId,
+            }
+          : null,
+        unreadCount: entry?.unreadCount ?? 0,
+        sortAt: last?.createdAt ?? b.createdAt,
+      };
+    })
+    .sort((a, b) => b.sortAt.getTime() - a.sortAt.getTime())
+    .map(({ sortAt: _sortAt, ...thread }) => thread);
+
+  const unreadTotal = threads.reduce((sum, t) => sum + t.unreadCount, 0);
+  return res.json({ threads, unreadTotal });
+});
 
 bookingsRouter.get("/:id/messages", requireAuth, async (req, res) => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -572,6 +640,11 @@ bookingsRouter.post("/:id/messages", requireAuth, simpleRateLimit({ windowMs: 60
   const message = await prisma.message.create({
     data: { bookingId: id, senderId: req.auth!.userId, receiverId: thread.other.id, body: parsed.data.body },
   });
-  void pushToUser(thread.other.id, "New booking message", `${thread.me.name}: ${parsed.data.body.slice(0, 120)}`, { bookingId: id }).catch(() => {});
+  void pushToUser(
+    thread.other.id,
+    `New message · ${thread.booking.tool.title}`,
+    `${thread.me.name}: ${parsed.data.body.slice(0, 120)}`,
+    { bookingId: id, url: `/messages-thread?bookingId=${encodeURIComponent(id)}` },
+  ).catch(() => {});
   return res.status(201).json({ message });
 });

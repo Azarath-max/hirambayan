@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Animated, Linking, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import Constants from "expo-constants";
-import { useAuth } from "../lib/auth";
-import { HoverPressable } from "../components/HoverPressable";
-import { TrustScoreText } from "../components/TrustScoreText";
-import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
-import { getPref } from "../lib/prefs";
-import { cardHeroStyle, resolveCardTheme, prefsKey } from "../lib/cardTheme";
+import { useAuth } from "../../lib/auth";
+import { HoverPressable } from "../../components/HoverPressable";
+import { TrustScoreText } from "../../components/TrustScoreText";
+import { ScrollTopButton, useScrollToTop } from "../../components/ScrollToTop";
+import { getPref } from "../../lib/prefs";
+import { cardHeroStyle, resolveCardTheme, prefsKey } from "../../lib/cardTheme";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||

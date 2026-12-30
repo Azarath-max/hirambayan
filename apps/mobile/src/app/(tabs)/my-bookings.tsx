@@ -1,10 +1,10 @@
 import { useCallback, useState } from "react";
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, useFocusEffect, useRouter } from "expo-router";
-import { useAuth } from "../lib/auth";
-import { HoverPressable } from "../components/HoverPressable";
-import { TrustScoreText } from "../components/TrustScoreText";
-import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
+import { useAuth } from "../../lib/auth";
+import { HoverPressable } from "../../components/HoverPressable";
+import { TrustScoreText } from "../../components/TrustScoreText";
+import { ScrollTopButton, useScrollToTop } from "../../components/ScrollToTop";
 
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
@@ -163,7 +163,7 @@ export default function MyBookingsScreen() {
   function openMessages(b: Booking, role: "borrower" | "owner") {
     const other = role === "borrower" ? b.tool.owner : b.borrower;
     router.push({
-      pathname: "/messages",
+      pathname: "/messages-thread",
       params: {
         bookingId: b.id,
         item: b.tool.title,
