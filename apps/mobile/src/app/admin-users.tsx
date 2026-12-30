@@ -1,13 +1,15 @@
 import { useCallback, useState } from "react";
 import { SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../lib/auth";
 import { HoverPressable } from "../components/HoverPressable";
 
 type AdminUser = {
   id: string;
   name: string;
+  email?: string | null;
   area?: string | null;
+  bio?: string | null;
   role: string;
   trustScore: number;
   createdAt: string;
@@ -19,10 +21,12 @@ type AdminUser = {
 
 export default function AdminUsersScreen() {
   const { auth, authFetch } = useAuth();
+  const params = useLocalSearchParams<{ userId?: string }>();
+  const userId = typeof params.userId === "string" ? params.userId.trim() : "";
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
-  const [q, setQ] = useState("");
-  const [appliedQ, setAppliedQ] = useState("");
+  const [q, setQ] = useState(userId);
+  const [appliedQ, setAppliedQ] = useState(userId);
   const [sort, setSort] = useState<"created_desc" | "created_asc">("created_desc");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -92,13 +96,17 @@ export default function AdminUsersScreen() {
 
         <View style={styles.card}>
           {users.length === 0 && !loading ? <Text style={styles.muted}>No users found.</Text> : users.map((u) => (
-            <View key={u.id} style={styles.row}>
+            <View key={u.id} style={[styles.row, userId && u.id === userId && styles.rowFocused]}>
+              {userId && u.id === userId ? <Text style={styles.focusedLabel}>Account from report</Text> : null}
               <View style={styles.rowTop}>
                 <Text style={styles.itemTitle}>{u.name}</Text>
-                <Text style={styles.roleBadge}>{u.role}</Text>
+                <Text style={styles.roleBadge}>{u.role}{u.deletedAt ? " · DELETED" : ""}</Text>
               </View>
               <Text style={styles.muted}>Trust: {u.trustScore} · Area: {u.area || "—"}</Text>
-              <Text style={styles.muted}>Created: {new Date(u.createdAt).toLocaleString()}</Text>
+              {u.email ? <Text style={styles.muted}>Email: {u.email}</Text> : null}
+              {u.bio ? <Text style={styles.body}>Bio: {u.bio}</Text> : null}
+              <Text style={styles.muted}>Created: {new Date(u.createdAt).toLocaleString()}{u.deletedAt ? ` · Deleted: ${new Date(u.deletedAt).toLocaleString()}` : ""}</Text>
+              {typeof u.linkedAccounts === "number" && u.linkedAccounts > 0 ? <Text style={styles.warn}>Linked accounts on same device: {u.linkedAccounts}</Text> : null}
               <Text style={styles.meta}>ID: {u.id}{u._count ? ` · Tools: ${u._count.tools} · Bookings: ${u._count.bookings}` : ""}</Text>
             </View>
           ))}
@@ -124,7 +132,11 @@ const styles = StyleSheet.create({
   sortBtnText: { color: "#5B3A1A", fontWeight: "800", fontSize: 12 },
   sortBtnTextActive: { color: "#FFFDF7" },
   row: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#F0E6D2", gap: 4 },
+  rowFocused: { backgroundColor: "#F4F8F4", borderLeftWidth: 3, borderLeftColor: "#1E5B3F", paddingLeft: 10, borderRadius: 8 },
+  focusedLabel: { fontSize: 11, fontWeight: "800", color: "#1E5B3F", textTransform: "uppercase", letterSpacing: 0.4 },
   rowTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  body: { fontSize: 12, color: "#5A4A3A", lineHeight: 18 },
+  warn: { fontSize: 12, color: "#A14A1A", fontWeight: "700" },
   itemTitle: { fontSize: 15, fontWeight: "800", color: "#2D241C", flex: 1 },
   roleBadge: { fontSize: 11, fontWeight: "800", color: "#1E5B3F", backgroundColor: "#EAF4EC", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
   muted: { fontSize: 12, color: "#7A6A5A", lineHeight: 18 },

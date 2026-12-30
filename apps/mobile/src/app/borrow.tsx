@@ -20,6 +20,11 @@ const HANDOFF_COPY: Record<Lang, {
   noteLabel: string;
   deliveryPlanLabel: string;
   deliveryPlans: Record<DeliveryPlan, string>;
+  deliveryFrom: string;
+  deliveryAskFor: string;
+  deliveryPrompt: string;
+  deliveryMessageHint: string;
+  deliveryHelp: Record<DeliveryPlan, string>;
   notePh: Record<HandoffMethod, string>;
   options: Record<HandoffMethod, { label: string; hint: string }>;
 }> = {
@@ -31,6 +36,15 @@ const HANDOFF_COPY: Record<Lang, {
       BORROWER_COURIER: "Borrower mag-book ng courier at magbabayad (Lalamove/J&T)",
       OWNER_DELIVERY: "Owner ang mag-aayos ng delivery; magkasundo sa fee",
       MEET_HALFWAY: "Meet halfway; sagot ng borrower ang pamasahe",
+    },
+    deliveryFrom: "Item mula kay",
+    deliveryAskFor: "Hingin kay",
+    deliveryPrompt: "Pumili ng delivery plan para makita kung paano i-book ang courier.",
+    deliveryMessageHint: "Pagkatapos ipadala ang request, buksan ang My Bookings → Message owner para itanong ang eksaktong pickup address, contact person, at pickup time.",
+    deliveryHelp: {
+      BORROWER_COURIER: "Huwag mag-book agad ng courier. Ipadala muna ang request, i-message ang owner para sa eksaktong pickup address, contact person, at oras, tapos i-book ang Lalamove/J&T at ilagay ang details sa handoff note.",
+      OWNER_DELIVERY: "Ang owner ang mag-aayos ng courier. I-message ang owner pagkatapos ng approval para sa fee, drop-off address, at oras.",
+      MEET_HALFWAY: "Magkita sa ligtas na public place. I-message ang owner pagkatapos ng approval para magkasundo sa tagpuan at oras.",
     },
     notePh: {
       MEETUP: "e.g. Barangay hall, 5pm",
@@ -52,6 +66,15 @@ const HANDOFF_COPY: Record<Lang, {
       OWNER_DELIVERY: "May-ari ang mag-aayos ng delivery; magkasundo sa fee",
       MEET_HALFWAY: "Magkita sa gitna; sagot ng nanghiram ang pamasahe",
     },
+    deliveryFrom: "Item mula kay",
+    deliveryAskFor: "Hingin kay",
+    deliveryPrompt: "Pumili ng plano sa delivery para makita kung paano mag-book ng courier.",
+    deliveryMessageHint: "Pagkatapos ipadala ang request, buksan ang My Bookings → Message owner para itanong ang eksaktong pickup address, contact person, at oras ng pickup.",
+    deliveryHelp: {
+      BORROWER_COURIER: "Huwag munang mag-book ng courier. Ipadala muna ang request, i-message ang may-ari para sa eksaktong pickup address, contact person, at oras, saka mag-book ng Lalamove/J&T at ilagay ang detalye sa handoff note.",
+      OWNER_DELIVERY: "May-ari ang mag-aayos ng courier. I-message ang may-ari pagkatapos ng approval para sa fee, drop-off address, at oras.",
+      MEET_HALFWAY: "Magkita sa ligtas na pampublikong lugar. I-message ang may-ari pagkatapos ng approval para magkasundo sa tagpuan at oras.",
+    },
     notePh: {
       MEETUP: "hal. Barangay hall, 5pm",
       PICKUP: "hal. Sabado 10am sa gate ng may-ari",
@@ -72,6 +95,15 @@ const HANDOFF_COPY: Record<Lang, {
       OWNER_DELIVERY: "Tag-iya ang mo-arrange sa delivery; magsabot sa fee",
       MEET_HALFWAY: "Magkita sa tunga; bayad sa nanghulam ang plete",
     },
+    deliveryFrom: "Item gikan kang",
+    deliveryAskFor: "Pangitaa si",
+    deliveryPrompt: "Pili og plano sa delivery para makita kung unsaon pag-book og courier.",
+    deliveryMessageHint: "Human maipadala ang request, ablihi ang My Bookings → Message owner para mangutana sa eksaktong pickup address, contact person, ug pickup time.",
+    deliveryHelp: {
+      BORROWER_COURIER: "Ayaw pag-book dayon og courier. Ipadala una ang request, i-message ang tag-iya para sa eksaktong pickup address, contact person, ug oras, unya i-book ang Lalamove/J&T ug ibutang ang detalye sa handoff note.",
+      OWNER_DELIVERY: "Ang tag-iya ang mo-arrange sa courier. I-message ang tag-iya human sa approval para sa fee, drop-off address, ug oras.",
+      MEET_HALFWAY: "Magkita sa luwas ug pampublikong lugar. I-message ang tag-iya human sa approval para magsabot sa meeting spot ug oras.",
+    },
     notePh: {
       MEETUP: "e.g. Barangay hall, 5pm",
       PICKUP: "e.g. Sabado 10am sa gate sa tag-iya",
@@ -91,6 +123,15 @@ const HANDOFF_COPY: Record<Lang, {
       BORROWER_COURIER: "Borrower books courier and pays (Lalamove/J&T)",
       OWNER_DELIVERY: "Owner arranges delivery; fee agreed in advance",
       MEET_HALFWAY: "Meet halfway; borrower covers fare",
+    },
+    deliveryFrom: "Item from",
+    deliveryAskFor: "Ask for",
+    deliveryPrompt: "Choose a delivery plan to see how to book the courier.",
+    deliveryMessageHint: "After sending the request, open My Bookings → Message owner to ask for the exact pickup address, contact person, and pickup time.",
+    deliveryHelp: {
+      BORROWER_COURIER: "Don't book the courier yet. Send the request, message the owner for the exact pickup address, contact person, and pickup time, then book Lalamove/J&T and put the courier details in the handoff note.",
+      OWNER_DELIVERY: "The owner arranges the courier. Message the owner after approval to confirm the fee, drop-off address, and time.",
+      MEET_HALFWAY: "Meet at a safe public place halfway. Message the owner after approval to agree on the meeting spot and time.",
     },
     notePh: {
       MEETUP: "e.g. Barangay hall, 5pm",
@@ -363,6 +404,17 @@ export default function BorrowScreen() {
                     </HoverPressable>
                   ))}
                 </View>
+                <View style={styles.deliveryBox}>
+                  <Text style={styles.noteTitle}>{toolInfo?.title ?? "Item"}</Text>
+                  <Text style={styles.noteText}>
+                    {handoffCopy.deliveryFrom}: {toolInfo?.owner?.name ?? "Owner"}{toolInfo?.owner?.area ? ` · ${toolInfo.owner.area}` : ` · ${t.areaNotSet}`}
+                  </Text>
+                  <Text style={styles.noteText}>{handoffCopy.deliveryAskFor}: {toolInfo?.owner?.name ?? "the owner"}</Text>
+                  <Text style={styles.deliveryHelp}>
+                    {deliveryPlan ? handoffCopy.deliveryHelp[deliveryPlan] : handoffCopy.deliveryPrompt}
+                  </Text>
+                  <Text style={styles.hint}>{handoffCopy.deliveryMessageHint}</Text>
+                </View>
               </>
             ) : null}
             <Text style={styles.label}>{handoffCopy.noteLabel}</Text>
@@ -435,6 +487,8 @@ const styles = StyleSheet.create({
   result: { fontSize: 13, lineHeight: 19, color: "#2D241C" },
   hint: { fontSize: 12, color: "#7A6A5A", lineHeight: 18 },
   noteBox: { backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#ECDDC2", borderRadius: 12, padding: 12, gap: 4 },
+  deliveryBox: { backgroundColor: "#F4F8F4", borderWidth: 1, borderColor: "#CFE3D6", borderRadius: 12, padding: 12, gap: 4 },
+  deliveryHelp: { fontSize: 12, color: "#2D3A2F", lineHeight: 18, fontWeight: "700" },
   noteTitle: { fontSize: 14, fontWeight: "800", color: "#2D241C" },
   noteText: { fontSize: 12, color: "#5A4A3A" },
   warnText: { fontSize: 12, color: "#A14A1A", lineHeight: 18, fontWeight: "700" },

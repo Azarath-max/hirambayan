@@ -196,8 +196,33 @@ test("API integration: auth, trust limits, booking lifecycle, reports, recovery,
     assert.match(deliveryBooking.data.agreement.snapshot, /Delivery plan: Owner ang mag-aayos ng delivery; magkasundo sa fee/);
     assert.match(deliveryBooking.data.agreement.snapshot, new RegExp(`Handoff note: ${deliveryNote}`));
 
-    // Courier delivery lifecycle: owner marks transit, borrower confirms receipt, borrower sends return, owner confirms return.
+    // Booking-scoped messages let both parties coordinate delivery details.
     const deliveryId = deliveryBooking.data.booking.id as string;
+    const emptyThread = await api(`/bookings/${deliveryId}/messages`, { token: borrower.token });
+    assert.equal(emptyThread.status, 200, JSON.stringify(emptyThread.data));
+    assert.equal(emptyThread.data.other.name, "OwnerTwo");
+    assert.equal(emptyThread.data.messages.length, 0);
+    const question = await api(`/bookings/${deliveryId}/messages`, {
+      method: "POST",
+      token: borrower.token,
+      body: { body: "Please share the pickup address and who the courier should ask for." },
+    });
+    assert.equal(question.status, 201, JSON.stringify(question.data));
+    const ownerThread = await api(`/bookings/${deliveryId}/messages`, { token: owner2.token });
+    assert.equal(ownerThread.status, 200);
+    assert.equal(ownerThread.data.other.name, "BorrowerOne");
+    assert.ok(ownerThread.data.messages.some((m: Json) => m.body.includes("pickup address")));
+    const reply = await api(`/bookings/${deliveryId}/messages`, {
+      method: "POST",
+      token: owner2.token,
+      body: { body: "Pickup at 12 Mabini St; ask for OwnerTwo." },
+    });
+    assert.equal(reply.status, 201, JSON.stringify(reply.data));
+    assert.equal((await api(`/bookings/${deliveryId}/messages`, { token: owner.token })).status, 403);
+    assert.equal((await api(`/bookings/${deliveryId}/messages`, { method: "POST", token: owner.token, body: { body: "hi" } })).status, 403);
+    assert.equal((await api(`/bookings/${deliveryId}/messages`, { method: "POST", token: borrower.token, body: { body: "   " } })).status, 400);
+
+    // Courier delivery lifecycle: owner marks transit, borrower confirms receipt, borrower sends return, owner confirms return.
     const pendingReport = await api("/reports", {
       method: "POST",
       token: borrower.token,

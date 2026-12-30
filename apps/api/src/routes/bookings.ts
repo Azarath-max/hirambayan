@@ -4,6 +4,7 @@ import { prisma } from "../prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { clampTrust, LOW_TRUST_THRESHOLD } from "../trust.js";
 import { pushToUser } from "../push.js";
+import { simpleRateLimit } from "../middleware/rateLimit.js";
 import { env } from "../env.js";
 
 export const bookingsRouter = Router();
@@ -274,7 +275,17 @@ bookingsRouter.post("/", requireAuth, async (req, res) => {
 bookingsRouter.get("/mine", requireAuth, async (req, res) => {
   const bookings = await prisma.booking.findMany({
     where: { borrowerId: req.auth!.userId },
-    include: { tool: { select: { id: true, title: true, category: true, ownerId: true } } },
+    include: {
+      tool: {
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          ownerId: true,
+          owner: { select: { id: true, name: true, area: true } },
+        },
+      },
+    },
     orderBy: { createdAt: "desc" },
   });
   return res.json({ bookings });
@@ -495,4 +506,72 @@ bookingsRouter.patch("/:id/return", requireAuth, async (req, res) => {
         }
       : null,
   });
+});
+
+const messageSchema = z.object({
+  body: z.string().trim().min(1, "Message is required").max(1000, "Message is too long"),
+});
+
+async function loadBookingThread(bookingId: string, userId: string) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: {
+      id: true,
+      borrowerId: true,
+      tool: { select: { ownerId: true, owner: { select: { id: true, name: true, area: true } } } },
+      borrower: { select: { id: true, name: true, area: true } },
+    },
+  });
+  if (!booking) return { error: "NOT_FOUND" as const };
+  const isBorrower = booking.borrowerId === userId;
+  const isOwner = booking.tool.ownerId === userId;
+  if (!isBorrower && !isOwner) return { error: "FORBIDDEN" as const };
+  return {
+    booking,
+    me: isBorrower ? booking.borrower : booking.tool.owner,
+    other: isBorrower ? booking.tool.owner : booking.borrower,
+  };
+}
+
+bookingsRouter.get("/:id/messages", requireAuth, async (req, res) => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const thread = await loadBookingThread(id, req.auth!.userId);
+  if ("error" in thread) {
+    if (thread.error === "NOT_FOUND") return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "You can only message bookings you are part of" } });
+  }
+
+  const messages = await prisma.message.findMany({
+    where: {
+      bookingId: id,
+      OR: [
+        { senderId: req.auth!.userId, receiverId: thread.other.id },
+        { senderId: thread.other.id, receiverId: req.auth!.userId },
+      ],
+    },
+    orderBy: { createdAt: "asc" },
+    take: 200,
+  });
+  await prisma.message.updateMany({
+    where: { bookingId: id, receiverId: req.auth!.userId, readAt: null },
+    data: { readAt: new Date() },
+  });
+  return res.json({ messages, other: thread.other, me: { id: thread.me.id, name: thread.me.name } });
+});
+
+bookingsRouter.post("/:id/messages", requireAuth, simpleRateLimit({ windowMs: 60 * 1000, max: 60, keyPrefix: "booking-messages" }), async (req, res) => {
+  const parsed = messageSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Message is required (1-1000 characters).", details: parsed.error.flatten() } });
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const thread = await loadBookingThread(id, req.auth!.userId);
+  if ("error" in thread) {
+    if (thread.error === "NOT_FOUND") return res.status(404).json({ error: { code: "NOT_FOUND", message: "Booking not found" } });
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "You can only message bookings you are part of" } });
+  }
+
+  const message = await prisma.message.create({
+    data: { bookingId: id, senderId: req.auth!.userId, receiverId: thread.other.id, body: parsed.data.body },
+  });
+  void pushToUser(thread.other.id, "New booking message", `${thread.me.name}: ${parsed.data.body.slice(0, 120)}`, { bookingId: id }).catch(() => {});
+  return res.status(201).json({ message });
 });

@@ -9,9 +9,9 @@ import { ScrollTopButton, useScrollToTop } from "../components/ScrollToTop";
 type Booking = {
   id: string; status: string; borrowDays: number; intendedUse: string; startDate: string; returnDueAt: string; trustPenalty?: number;
   handoffMethod?: string; deliveryPlan?: string | null; handoffNote?: string | null;
-  tool: { id: string; title: string; category: string; ownerId?: string };
+  tool: { id: string; title: string; category: string; ownerId?: string; owner?: { id: string; name: string; area?: string | null } };
   borrowerId?: string;
-  borrower?: { id: string; name: string; trustScore: number; provenReports?: number };
+  borrower?: { id: string; name: string; trustScore: number; area?: string | null; provenReports?: number };
 };
 
 const HANDOFF_LABELS: Record<string, string> = {
@@ -36,6 +36,9 @@ const REPORTABLE_STATUSES = ["APPROVED", "IN_TRANSIT", "PICKED_UP", "RETURNING",
 function canReport(status: string): boolean {
   return REPORTABLE_STATUSES.includes(status);
 }
+function canMessage(status: string): boolean {
+  return !["CANCELLED", "DECLINED"].includes(status);
+}
 function isCourierDelivery(b: Booking): boolean {
   return b.handoffMethod === "DELIVERY" && (b.deliveryPlan === "BORROWER_COURIER" || b.deliveryPlan === "OWNER_DELIVERY");
 }
@@ -51,7 +54,7 @@ function nextStepText(b: Booking, role: "borrower" | "owner"): string | null {
       case "APPROVED":
         if (courier) {
           if (b.deliveryPlan === "BORROWER_COURIER") {
-            return "Book a courier and share the pickup details with the owner. Once the owner hands the item to the courier, confirm receipt here when it arrives.";
+            return "Message the owner first to get the exact pickup address, who the courier should ask for, and the pickup time. Then book Lalamove/J&T and confirm receipt here when it arrives.";
           }
           return "The owner is arranging delivery. Once they mark the item as handed to the courier, confirm receipt here when it arrives.";
         }
@@ -85,7 +88,7 @@ function nextStepText(b: Booking, role: "borrower" | "owner"): string | null {
     case "APPROVED":
       if (courier) {
         if (b.deliveryPlan === "BORROWER_COURIER") {
-          return "The borrower will book the courier. Hand the item to the courier, then mark it as handed to the courier.";
+          return "Message the borrower with the exact pickup address, who the courier should ask for, and the pickup time. Once the courier has the item, mark it as handed to the courier.";
         }
         return "Arrange the delivery with the borrower. Once the courier has the item, mark it as handed to the courier.";
       }
@@ -157,6 +160,19 @@ export default function MyBookingsScreen() {
     });
   }
 
+  function openMessages(b: Booking, role: "borrower" | "owner") {
+    const other = role === "borrower" ? b.tool.owner : b.borrower;
+    router.push({
+      pathname: "/messages",
+      params: {
+        bookingId: b.id,
+        item: b.tool.title,
+        other: other?.name ?? "",
+        role,
+      },
+    });
+  }
+
   if (!auth) {
     return (
       <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.container}>
@@ -181,6 +197,7 @@ export default function MyBookingsScreen() {
               <Text style={styles.itemTitle}>{b.tool.title}</Text>
               <Text style={styles.meta}>{b.status} · {b.borrowDays} day(s) · due {fmt(b.returnDueAt)}</Text>
               <Text style={styles.muted}>Use: {b.intendedUse}</Text>
+              <Text style={styles.muted}>Owner: {b.tool.owner?.name ?? "Owner"}{b.tool.owner?.area ? ` · ${b.tool.owner.area}` : ""}</Text>
               <Text style={styles.muted}>{handoffDetail(b)}</Text>
               {nextStepText(b, "borrower") ? (
                 <View style={styles.nextStepBox}>
@@ -191,6 +208,7 @@ export default function MyBookingsScreen() {
               {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully. Salamat sa maayos na pagbalik!"}</Text> : null}
               {b.trustPenalty ? <Text style={styles.penalty}>Trust penalty: -{b.trustPenalty}</Text> : null}
               <View style={styles.actions}>
+                {canMessage(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => openMessages(b, "borrower")}><Text style={styles.smallBtnAltText}>Message owner</Text></HoverPressable>}
                 {["PENDING", "APPROVED"].includes(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "cancel")}><Text style={styles.smallBtnAltText}>Cancel</Text></HoverPressable>}
                 {((isCourierDelivery(b) && b.status === "IN_TRANSIT") || (!isCourierDelivery(b) && b.status === "APPROVED")) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "picked_up")}><Text style={styles.smallBtnText}>Confirm item received</Text></HoverPressable>}
                 {["PICKED_UP", "OVERDUE"].includes(b.status) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "returning")}><Text style={styles.smallBtnText}>{b.deliveryPlan === "BORROWER_COURIER" ? "Mark return sent" : "Mark return handed over"}</Text></HoverPressable>}
@@ -220,6 +238,7 @@ export default function MyBookingsScreen() {
               ) : null}
               {b.status === "RETURNED" ? <Text style={styles.successText}>{b.trustPenalty ? `Returned. Late return penalty applied (-${b.trustPenalty} trust).` : "Returned successfully."}</Text> : null}
               <View style={styles.actions}>
+                {canMessage(b.status) && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => openMessages(b, "owner")}><Text style={styles.smallBtnAltText}>Message borrower</Text></HoverPressable>}
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "approve")}><Text style={styles.smallBtnText}>Approve</Text></HoverPressable>}
                 {b.status === "PENDING" && <HoverPressable style={styles.smallBtnAlt} disabled={busyId===b.id} onPress={() => void act(b.id, "decline")}><Text style={styles.smallBtnAltText}>Decline</Text></HoverPressable>}
                 {b.status === "APPROVED" && isCourierDelivery(b) && <HoverPressable style={styles.smallBtn} disabled={busyId===b.id} onPress={() => void act(b.id, "in_transit")}><Text style={styles.smallBtnText}>Mark handed to courier</Text></HoverPressable>}

@@ -45,6 +45,7 @@ adminRouter.get("/users", async (req, res) => {
         name: true,
         email: true,
         area: true,
+        bio: true,
         role: true,
         trustScore: true,
         createdAt: true,

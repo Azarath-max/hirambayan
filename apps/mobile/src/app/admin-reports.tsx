@@ -1,12 +1,12 @@
 import { useCallback, useState } from "react";
 import { Image, Linking, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { Link, useFocusEffect } from "expo-router";
 import { API_BASE_URL, useAuth } from "../lib/auth";
 import { reportReasonLabel } from "../lib/reports";
 import { HoverPressable } from "../components/HoverPressable";
 
 type ReportEvent = { id: string; fromStatus?: string | null; toStatus: string; note?: string | null; createdAt: string };
-type Person = { id: string; name: string; trustScore?: number };
+type Person = { id: string; name: string; area?: string | null };
 type ReportBooking = {
   id: string;
   status: string;
@@ -29,7 +29,7 @@ type Report = {
   createdAt: string;
   bookingId?: string | null;
   targetUserId?: string | null;
-  reporter?: { name: string } | null;
+  reporter?: Person | null;
   tool?: { title: string } | null;
   booking?: ReportBooking | null;
   target?: Person | null;
@@ -63,9 +63,24 @@ function evidenceImageUrl(url?: string | null): string | null {
   return `${API_BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
-function personLine(label: string, person?: Person | null): string {
-  if (!person) return `${label}: —`;
-  return `${label}: ${person.name}${typeof person.trustScore === "number" ? ` (trust ${person.trustScore})` : ""}`;
+function AccountLink({ person }: { person?: Person | null }) {
+  if (!person) return <Text style={styles.muted}>—</Text>;
+  return (
+    <Link href={{ pathname: "/admin-users", params: { userId: person.id } }} asChild>
+      <HoverPressable style={styles.accountLink} accessibilityRole="link">
+        <Text style={styles.accountLinkText}>{person.name} · view account</Text>
+      </HoverPressable>
+    </Link>
+  );
+}
+
+function PersonRow({ label, person }: { label: string; person?: Person | null }) {
+  return (
+    <View style={styles.personRow}>
+      <Text style={styles.muted}>{label}:</Text>
+      <AccountLink person={person} />
+    </View>
+  );
 }
 
 export default function AdminReportsScreen() {
@@ -172,7 +187,13 @@ export default function AdminReportsScreen() {
             return (
               <View key={r.id} style={styles.row}>
                 <Text style={styles.itemTitle}>{reportReasonLabel(r.reason)} · {r.status}</Text>
-                <Text style={styles.muted}>Tool: {r.tool?.title ?? booking?.tool?.title ?? "—"} · Reporter: {r.reporter?.name ?? "—"}</Text>
+                <View style={styles.contextBox}>
+                  <PersonRow label="Reporter" person={r.reporter} />
+                  <PersonRow label="Borrower" person={booking?.borrower} />
+                  <PersonRow label="Owner" person={owner} />
+                  {r.target ? <PersonRow label="Reported user" person={r.target} /> : null}
+                </View>
+                <Text style={styles.muted}>Tool: {r.tool?.title ?? booking?.tool?.title ?? "—"}</Text>
                 <Text style={styles.muted}>Submitted: {new Date(r.createdAt).toLocaleString()}</Text>
 
                 <Text style={styles.sectionLabel}>Report details</Text>
@@ -194,10 +215,7 @@ export default function AdminReportsScreen() {
                 {booking ? (
                   <View style={styles.contextBox}>
                     <Text style={styles.muted}>Status: {booking.status} · {booking.borrowDays} day(s) · due {booking.returnDueAt.slice(0, 10)}</Text>
-                    <Text style={styles.muted}>{personLine("Borrower", booking.borrower)}</Text>
-                    <Text style={styles.muted}>{personLine("Owner", owner)}</Text>
                     <Text style={styles.muted}>Handoff: {handoffText(booking)}</Text>
-                    {r.target ? <Text style={styles.muted}>{personLine("Reported user", r.target)}</Text> : null}
                   </View>
                 ) : (
                   <Text style={styles.muted}>Booking details unavailable{r.bookingId ? ` (${r.bookingId})` : ""}.</Text>
@@ -267,7 +285,10 @@ const styles = StyleSheet.create({
   sectionLabel: { fontSize: 11, fontWeight: "800", color: "#7A5A3A", textTransform: "uppercase", letterSpacing: 0.4, marginTop: 6 },
   body: { fontSize: 13, color: "#3D2E20", lineHeight: 19 },
   muted: { fontSize: 12, color: "#7A6A5A", lineHeight: 18 },
-  contextBox: { backgroundColor: "#FAF6EE", borderRadius: 10, padding: 10, gap: 2, borderWidth: 1, borderColor: "#EFE3D0" },
+  contextBox: { backgroundColor: "#FAF6EE", borderRadius: 10, padding: 10, gap: 4, borderWidth: 1, borderColor: "#EFE3D0" },
+  personRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
+  accountLink: { backgroundColor: "#EAF4EC", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: "#CFE3D6" },
+  accountLinkText: { color: "#1E5B3F", fontWeight: "800", fontSize: 12 },
   eventsBox: { gap: 2, marginTop: 2 },
   photo: { width: "100%", height: 220, borderRadius: 12, backgroundColor: "#EFE7DA" },
   input: { borderWidth: 1, borderColor: "#E6D6B8", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFCF7", color: "#2D241C", minHeight: 70, textAlignVertical: "top" },
