@@ -381,7 +381,8 @@ function buildChangedNote(
 ): string | null {
   const changed: string[] = [];
   for (const def of defs) {
-    const before = (prev?.[def.key] ?? "").trim();
+    const beforeRaw = (prev?.[def.key] ?? "").trim();
+    const before = def.key === "instructions" ? stripPrevUpdateNote(beforeRaw) : beforeRaw;
     const after = (next[def.key] ?? "").trim();
     if (before !== after) changed.push(t.fields[def.key].label);
   }
