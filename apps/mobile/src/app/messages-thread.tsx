@@ -136,6 +136,12 @@ export default function MessageThreadScreen() {
         </View>
 
         <View style={styles.card}>
+          <View style={styles.precaution}>
+            <Text style={styles.precautionTitle}>Safety reminder</Text>
+            <Text style={styles.precautionText}>
+              Keep booking chats inside HiramBayan. Never share passwords, OTPs, or bank details. Meet in a safe public place and inspect the item before borrowing.
+            </Text>
+          </View>
           <Text style={styles.sectionTitle}>
             {role === "owner" ? `Reply to ${otherName}` : `Ask ${otherName}`}
           </Text>
@@ -181,7 +187,6 @@ export default function MessageThreadScreen() {
               <HoverPressable style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>My Bookings</Text></HoverPressable>
             </Link>
           </View>
-          <Text style={styles.autoNote}>Messages refresh automatically while you are in this chat.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -215,5 +220,7 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: "#3D2A10", fontWeight: "900", fontSize: 14 },
   secondaryButton: { backgroundColor: "#FFF1D6", paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8", alignItems: "center" },
   secondaryButtonText: { color: "#6A4A1E", fontWeight: "800", fontSize: 13 },
-  autoNote: { fontSize: 11, color: "#8A7A63" },
+  precaution: { backgroundColor: "#FFF7E0", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 3, borderWidth: 1, borderColor: "#EBD39B" },
+  precautionTitle: { fontSize: 12, fontWeight: "800", color: "#7A4A10", textTransform: "uppercase", letterSpacing: 0.4 },
+  precautionText: { fontSize: 12, lineHeight: 18, color: "#6A4A1E" },
 });
