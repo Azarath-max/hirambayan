@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Stack, useFocusEffect } from "expo-router";
 import { HoverPressable } from "../components/HoverPressable";
 import { useAuth } from "../lib/auth";
+import { readSavedLang, saveLang, type Lang } from "../lib/lang";
 
-type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 const LANGS: { key: Lang; label: string; sample: string }[] = [
   { key: "taglish", label: "Taglish", sample: "Hiram ng gamit, tulong sa kapitbahay." },
   { key: "tagalog", label: "Tagalog", sample: "Hiram ng gamit, tulong sa kapitbahay." },
@@ -11,41 +12,92 @@ const LANGS: { key: Lang; label: string; sample: string }[] = [
   { key: "ilocano", label: "Ilocano", sample: "Agbulod ti gamit, tulong kadagiti karruba." },
   { key: "english", label: "English", sample: "Borrow tools, help your neighbor." },
 ];
-const KEY = "hirambayan_lang";
 
-function readLang(): Lang {
-  try { const v = (globalThis as any).localStorage?.getItem(KEY); if (v && LANGS.some(l => l.key === v)) return v as Lang; } catch {}
-  return "taglish";
-}
+const COPY: Record<Lang, {
+  title: string; language: string; languageSub: string; deleteWarn: string; cancel: string; deleteAccount: string;
+  confirmTitle: string; confirmSub: string; passwordPh: string; pleaseWait: string; deleteMine: string;
+  passwordReqTitle: string; passwordReqMsg: string; deletedTitle: string; deletedMsg: string; couldNotDelete: string;
+}> = {
+  taglish: {
+    title: "Settings", language: "Language", languageSub: "Piliin kung paano magsalita sa iyo ang HiramBayan.",
+    deleteWarn: "Permanent ang pag-delete ng account. Itatago ang profile mo, itatago ang active listings, at ilalabas ka.",
+    cancel: "Cancel", deleteAccount: "Delete account", confirmTitle: "Kumpirmahin ang pag-delete ng account",
+    confirmSub: "Ilagay ang password mo para makumpirma.", passwordPh: "Password", pleaseWait: "Please wait...",
+    deleteMine: "Delete account ko", passwordReqTitle: "Kailangan ang password", passwordReqMsg: "Ilagay ang password mo para i-delete ang account mo.",
+    deletedTitle: "Na-delete ang account", deletedMsg: "Na-anonymize ang account mo at naka-log out ka na.",
+    couldNotDelete: "Hindi ma-delete ang account.",
+  },
+  tagalog: {
+    title: "Settings", language: "Language", languageSub: "Piliin kung paano magsalita sa iyo ang HiramBayan.",
+    deleteWarn: "Permanent ang pag-delete ng account. Itatago ang profile mo, itatago ang active listings, at ilalabas ka.",
+    cancel: "Cancel", deleteAccount: "Delete account", confirmTitle: "Kumpirmahin ang pag-delete ng account",
+    confirmSub: "Ilagay ang password mo para makumpirma.", passwordPh: "Password", pleaseWait: "Please wait...",
+    deleteMine: "Delete account ko", passwordReqTitle: "Kailangan ang password", passwordReqMsg: "Ilagay ang password mo para i-delete ang account mo.",
+    deletedTitle: "Na-delete ang account", deletedMsg: "Na-anonymize ang account mo at naka-log out ka na.",
+    couldNotDelete: "Hindi ma-delete ang account.",
+  },
+  bisaya: {
+    title: "Settings", language: "Language", languageSub: "Pilia kung unsaon pagsulti sa imo ang HiramBayan.",
+    deleteWarn: "Permanent ang pag-delete sa account. Itago ang imong profile, itago ang active listings, ug ma-log out ka.",
+    cancel: "Cancel", deleteAccount: "Delete account", confirmTitle: "Kumpirmaha ang pag-delete sa account",
+    confirmSub: "Ibutang ang imong password para makumpirma.", passwordPh: "Password", pleaseWait: "Please wait...",
+    deleteMine: "Delete akong account", passwordReqTitle: "Kinahanglan ang password", passwordReqMsg: "Ibutang ang password para ma-delete ang account.",
+    deletedTitle: "Na-delete ang account", deletedMsg: "Na-anonymize ang account ug naka-log out ka na.",
+    couldNotDelete: "Dili ma-delete ang account.",
+  },
+  ilocano: {
+    title: "Settings", language: "Language", languageSub: "Pilien no kasano ti panagsao ti HiramBayan kenka.",
+    deleteWarn: "Permanent ti panag-delete ti account. Ma-anonymize ti profile mo, malekket dagiti active listings, ken ma-log out ka.",
+    cancel: "Cancel", deleteAccount: "Delete account", confirmTitle: "Kumpirmam ti panag-delete ti account",
+    confirmSub: "Ilagay ti password mo tapno makumpirma.", passwordPh: "Password", pleaseWait: "Please wait...",
+    deleteMine: "Delete account ko", passwordReqTitle: "Kailangan ti password", passwordReqMsg: "Ilagay ti password mo tapno ma-delete ti account mo.",
+    deletedTitle: "Na-delete ti account", deletedMsg: "Na-anonymize ti account mo ken naka-log out ka.",
+    couldNotDelete: "Saan a ma-delete ti account.",
+  },
+  english: {
+    title: "Settings", language: "Language", languageSub: "Choose how HiramBayan speaks to you.",
+    deleteWarn: "Deleting your account is permanent. It anonymizes your profile, hides your active listings, and signs you out.",
+    cancel: "Cancel", deleteAccount: "Delete account", confirmTitle: "Confirm account deletion",
+    confirmSub: "Enter your password to confirm.", passwordPh: "Password", pleaseWait: "Please wait...",
+    deleteMine: "Delete my account", passwordReqTitle: "Password required", passwordReqMsg: "Enter your password to delete your account.",
+    deletedTitle: "Account deleted", deletedMsg: "Your account was anonymized and you were signed out.",
+    couldNotDelete: "Could not delete account.",
+  },
+};
 
 export default function SettingsScreen() {
   const { auth, authFetch, logout } = useAuth();
-  const [lang, setLang] = useState<Lang>(() => readLang());
+  const [lang, setLang] = useState<Lang>(() => readSavedLang());
   const [showDelete, setShowDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = COPY[lang];
+
+  useFocusEffect(useCallback(() => {
+    setLang(readSavedLang());
+  }, []));
 
   function choose(next: Lang) {
     setLang(next);
-    try { (globalThis as any).localStorage?.setItem(KEY, next); } catch {}
+    saveLang(next);
   }
 
   async function deleteAccount() {
     if (!auth) return;
-    if (!deletePassword) { Alert.alert("Password required", "Enter your password to delete your account."); return; }
+    if (!deletePassword) { Alert.alert(t.passwordReqTitle, t.passwordReqMsg); return; }
     setBusy(true);
     setError(null);
     try {
       const res = await authFetch("/auth/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: deletePassword }) });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      if (!res.ok) throw new Error(data.error?.message ?? "Could not delete account.");
+      if (!res.ok) throw new Error(data.error?.message ?? t.couldNotDelete);
       setShowDelete(false);
       setDeletePassword("");
       logout();
-      Alert.alert("Account deleted", "Your account was anonymized and you were signed out.");
+      Alert.alert(t.deletedTitle, t.deletedMsg);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete account.");
+      setError(e instanceof Error ? e.message : t.couldNotDelete);
     } finally {
       setBusy(false);
     }
@@ -53,10 +105,11 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <Stack.Screen options={{ title: t.title }} />
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.title}>Language</Text>
-          <Text style={styles.muted}>Choose how HiramBayan speaks to you.</Text>
+          <Text style={styles.title}>{t.language}</Text>
+          <Text style={styles.muted}>{t.languageSub}</Text>
           <View style={{ gap: 10, marginTop: 6 }}>
             {LANGS.map((l) => {
               const active = l.key === lang;
@@ -72,18 +125,18 @@ export default function SettingsScreen() {
           {auth ? (
             <>
               <View style={styles.divider} />
-              <Text style={styles.muted}>Deleting your account is permanent. It anonymizes your profile, hides your active listings, and signs you out.</Text>
+              <Text style={styles.muted}>{t.deleteWarn}</Text>
               <HoverPressable style={[styles.dangerBtn, showDelete && styles.cancelBtn]} onPress={() => { setError(null); setShowDelete((v) => !v); }}>
-                <Text style={[styles.dangerBtnText, showDelete && styles.cancelBtnText]}>{showDelete ? "Cancel" : "Delete account"}</Text>
+                <Text style={[styles.dangerBtnText, showDelete && styles.cancelBtnText]}>{showDelete ? t.cancel : t.deleteAccount}</Text>
               </HoverPressable>
               {showDelete ? (
                 <View style={styles.deleteBox}>
-                  <Text style={styles.deleteTitle}>Confirm account deletion</Text>
-                  <Text style={styles.muted}>Enter your password to confirm.</Text>
-                  <TextInput style={styles.input} value={deletePassword} onChangeText={setDeletePassword} placeholder="Password" secureTextEntry />
+                  <Text style={styles.deleteTitle}>{t.confirmTitle}</Text>
+                  <Text style={styles.muted}>{t.confirmSub}</Text>
+                  <TextInput style={styles.input} value={deletePassword} onChangeText={setDeletePassword} placeholder={t.passwordPh} secureTextEntry />
                   {error ? <Text style={styles.errorText}>{error}</Text> : null}
                   <HoverPressable style={styles.dangerBtnSolid} onPress={() => void deleteAccount()} disabled={busy}>
-                    <Text style={styles.dangerBtnSolidText}>{busy ? "Please wait..." : "Delete my account"}</Text>
+                    <Text style={styles.dangerBtnSolidText}>{busy ? t.pleaseWait : t.deleteMine}</Text>
                   </HoverPressable>
                 </View>
               ) : null}

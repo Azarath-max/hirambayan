@@ -9,13 +9,12 @@ import { ScrollTopButton, useScrollToTop } from "../../components/ScrollToTop";
 import { getPref } from "../../lib/prefs";
 import { cardHeroStyle, resolveCardTheme, prefsKey } from "../../lib/cardTheme";
 import { setLandingGate } from "../../lib/landingGate";
+import { readSavedLangOrNull, saveLang, type Lang } from "../../lib/lang";
 
 const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ||
   "http://localhost:4000";
-
-type Lang = "taglish" | "bisaya" | "tagalog" | "ilocano" | "english";
 type ToolItem = { id: string; title: string; category: string; listingType?: string; description: string; imageUrl?: string | null; createdAt?: string; availability?: "AVAILABLE" | "BORROWED"; owner?: { name?: string; area?: string | null } };
 
 function timeAgo(dateStr?: string) {
@@ -45,6 +44,13 @@ const CATEGORY_ICONS: Record<string, string> = { plumbing: "🔧", electrical: "
 const COPY: Record<Lang, {
   eyebrow: string; tagline: string; subtitle: string; browse: string; browseHint: string;
   all: string; noTools: string; borrowCta: string; postCta: string; langLabel: string; agreement: string; agreementText: string;
+  signedInAs: string; notSignedIn: string; sameArea: string;
+  badgeBorrowed: string; badgeAvailable: string; badgeFree: string;
+  landingPill: string; landingTitle: string; landingLead: string; landingKicker: string;
+  landingCardTitle: string; landingCardBody: string; downloadApk: string; freeAndroid: string;
+  pendingApk: string; continueWebsite: string;
+  valuePostTitle: string; valuePostText: string; valueBorrowTitle: string; valueBorrowText: string;
+  valueTrustTitle: string; valueTrustText: string; getAndroidApp: string; footerNote: string;
 }> = {
   taglish: {
     eyebrow: "Para sa bawat komunidad",
@@ -55,6 +61,23 @@ const COPY: Record<Lang, {
     all: "Lahat", noTools: "Wala pang item sa category na 'to.", borrowCta: "Gawa ng Hiram Request", postCta: "Post item (Pahiram / Kailangan / Libre)",
     langLabel: "Piliin ang wika",
     agreement: "May kasunduan", agreementText: "Bawat hiram may one-tap agreement + return due date para klaro at fair.",
+    signedInAs: "Naka-sign in bilang", notSignedIn: "Hindi pa naka-sign in — gumawa ng account para sa mabilis at ligtas na hiraman.",
+    sameArea: "Same area",
+    badgeBorrowed: "Hiram pa", badgeAvailable: "Available", badgeFree: "Libre",
+    landingPill: "Android app",
+    landingTitle: "Hiram ng gamit.\nTulong sa kapitbahay.",
+    landingLead: "Mag-borrow, magpahiram, mag-give away, o mag-request ng gamit sa community mo. Alias-first accounts, malinaw na terms, at trust scores.",
+    landingKicker: "Best sa mobile",
+    landingCardTitle: "Kunin ang Android app",
+    landingCardBody: "I-download ang HiramBayan para mas mabilis mag-post, mag-borrow, at makakuha ng updates. Pahiram, kailangan, o libreng items.",
+    downloadApk: "Download APK", freeAndroid: "Libre • Android",
+    pendingApk: "Lalabas dito ang APK download kapag ready na ang build.",
+    continueWebsite: "Continue sa website",
+    valuePostTitle: "Post", valuePostText: "Photo + category",
+    valueBorrowTitle: "Borrow", valueBorrowText: "Clear due date + area",
+    valueTrustTitle: "Trust", valueTrustText: "Alias + trust score",
+    getAndroidApp: "Kunin ang Android app",
+    footerNote: "Para sa community sharing, the bayanihan way.",
   },
   tagalog: {
     eyebrow: "Para sa bawat komunidad",
@@ -65,6 +88,23 @@ const COPY: Record<Lang, {
     all: "Lahat", noTools: "Wala pang item sa category na ito.", borrowCta: "Gumawa ng Hiram Request", postCta: "Mag-post ng item (Pahiram / Kailangan / Libre)",
     langLabel: "Pumili ng wika",
     agreement: "May kasunduan", agreementText: "Bawat hiram may one-tap na kasunduan at due date ng pagbabalik.",
+    signedInAs: "Naka-sign in bilang", notSignedIn: "Hindi pa naka-sign in — gumawa ng account para sa mabilis at ligtas na paghiram.",
+    sameArea: "Same area",
+    badgeBorrowed: "Nahiram pa", badgeAvailable: "Available", badgeFree: "Libre",
+    landingPill: "Android app",
+    landingTitle: "Hiram ng gamit.\nTulong sa kapitbahay.",
+    landingLead: "Mag-borrow, magpahiram, magbigay, o mag-request ng gamit sa komunidad mo. Alias-first accounts, malinaw na terms, at trust scores.",
+    landingKicker: "Best sa mobile",
+    landingCardTitle: "Kunin ang Android app",
+    landingCardBody: "I-download ang HiramBayan para mas mabilis mag-post, mag-borrow, at makakuha ng updates. Pahiram, kailangan, o libreng items.",
+    downloadApk: "I-download ang APK", freeAndroid: "Libre • Android",
+    pendingApk: "Lalabas dito ang APK download kapag ready na ang build.",
+    continueWebsite: "Magpatuloy sa website",
+    valuePostTitle: "Post", valuePostText: "Photo + category",
+    valueBorrowTitle: "Borrow", valueBorrowText: "Malinaw na due date + area",
+    valueTrustTitle: "Trust", valueTrustText: "Alias + trust score",
+    getAndroidApp: "Kunin ang Android app",
+    footerNote: "Para sa community sharing, sa paraang bayanihan.",
   },
   bisaya: {
     eyebrow: "Para sa matag komunidad",
@@ -75,6 +115,23 @@ const COPY: Record<Lang, {
     all: "Tanan", noTools: "Wala pay item ani nga category.", borrowCta: "Himo og Hiram Request", postCta: "Post og item (Pahulam / Kailangan / Libre)",
     langLabel: "Pili og language",
     agreement: "Naay kasabutan", agreementText: "Matag hulam naay one-tap agreement ug due date sa pagbalik para klaro ug patas.",
+    signedInAs: "Naka-sign in isip", notSignedIn: "Wala pa naka-sign in — paghimo og account para sa paspas ug safe nga pag-hulam.",
+    sameArea: "Same area",
+    badgeBorrowed: "Gihulam pa", badgeAvailable: "Available", badgeFree: "Libre",
+    landingPill: "Android app",
+    landingTitle: "Hulam og gamit.\nTabang sa silingan.",
+    landingLead: "Mag-hulam, magpahulam, maghatag, o mag-request og gamit sa imong komunidad. Alias-first accounts, klaro nga terms, ug trust scores.",
+    landingKicker: "Pinakamaayo sa mobile",
+    landingCardTitle: "Kunin ang Android app",
+    landingCardBody: "I-download ang HiramBayan para mas paspas mag-post, mag-hulam, ug makakuha og updates. Pahulam, kailangan, o libre nga items.",
+    downloadApk: "I-download ang APK", freeAndroid: "Libre • Android",
+    pendingApk: "Mogawas dinhi ang APK download kung ready na ang build.",
+    continueWebsite: "Padayon sa website",
+    valuePostTitle: "Post", valuePostText: "Photo + category",
+    valueBorrowTitle: "Hulam", valueBorrowText: "Klaro nga due date + area",
+    valueTrustTitle: "Trust", valueTrustText: "Alias + trust score",
+    getAndroidApp: "Kunin ang Android app",
+    footerNote: "Para sa community sharing, sa paagi sa bayanihan.",
   },
   ilocano: {
     eyebrow: "Para iti tunggal komunidad",
@@ -85,6 +142,23 @@ const COPY: Record<Lang, {
     all: "Amin", noTools: "Awan pay item iti daytoy a category.", borrowCta: "Agkiddaw ti Bulod", postCta: "Ag-post ti item (Pabulod / Kailangan / Libre)",
     langLabel: "Pilien ti pagsasao",
     agreement: "Adda kasunduan", agreementText: "Tunggal bulod adda one-tap a kasunduan ken due date ti panagsubli para klaro ken patas.",
+    signedInAs: "Naka-sign in kas", notSignedIn: "Awan pay naka-sign in — ag-gawa ti account para iti napardas ken natalged a panagbulod.",
+    sameArea: "Same area",
+    badgeBorrowed: "Nabubulod pay", badgeAvailable: "Available", badgeFree: "Libre",
+    landingPill: "Android app",
+    landingTitle: "Agbulod ti gamit.\nTulong kadagiti karruba.",
+    landingLead: "Agbulod, agpabulod, agbigay, wenno ag-request ti gamit iti komunidad mo. Alias-first accounts, klaro a terms, ken trust scores.",
+    landingKicker: "Best iti mobile",
+    landingCardTitle: "Alaen ti Android app",
+    landingCardBody: "I-download ti HiramBayan para napardas ti panag-post, panagbulod, ken panangala ti updates. Pabulod, kailangan, wenno libre nga items.",
+    downloadApk: "I-download ti APK", freeAndroid: "Libre • Android",
+    pendingApk: "Lumgaw ditoy ti APK download no ready na ti build.",
+    continueWebsite: "Agtuloy iti website",
+    valuePostTitle: "Post", valuePostText: "Photo + category",
+    valueBorrowTitle: "Bulod", valueBorrowText: "Klaro a due date + area",
+    valueTrustTitle: "Trust", valueTrustText: "Alias + trust score",
+    getAndroidApp: "Alaen ti Android app",
+    footerNote: "Para iti community sharing, iti paraan ti bayanihan.",
   },
   english: {
     eyebrow: "For every community",
@@ -95,19 +169,27 @@ const COPY: Record<Lang, {
     all: "All", noTools: "No items in this category yet.", borrowCta: "Create Borrow Request", postCta: "Post item (Lend / Need / Give away)",
     langLabel: "Choose language",
     agreement: "Built-in agreement", agreementText: "Every borrow has a one-tap agreement and return due date for clarity and fairness.",
+    signedInAs: "Signed in as", notSignedIn: "Not signed in — create an account for fast, safe hiraman.",
+    sameArea: "Same area",
+    badgeBorrowed: "Borrowed", badgeAvailable: "Available", badgeFree: "Free",
+    landingPill: "Android app",
+    landingTitle: "Borrow tools.\nHelp your neighbor.",
+    landingLead: "Borrow, lend, give away, or ask for tools in your community. Alias-first accounts, clear terms, and trust scores.",
+    landingKicker: "Best on mobile",
+    landingCardTitle: "Get the Android app",
+    landingCardBody: "Download HiramBayan for faster posting, borrowing, and updates on the go. Lend, need, or give away items.",
+    downloadApk: "Download APK", freeAndroid: "Free • Android",
+    pendingApk: "APK download will appear here once the build is ready.",
+    continueWebsite: "Continue on website",
+    valuePostTitle: "Post", valuePostText: "Photo + category",
+    valueBorrowTitle: "Borrow", valueBorrowText: "Clear due date + area",
+    valueTrustTitle: "Trust", valueTrustText: "Alias + trust score",
+    getAndroidApp: "Get the Android app",
+    footerNote: "Made for community sharing, the bayanihan way.",
   },
 };
 
 const APK_URL = process.env.EXPO_PUBLIC_APK_URL || (Constants.expoConfig?.extra?.apkUrl as string | undefined) || "";
-const LANG_KEY = "hirambayan_lang";
-
-function readSavedLang(): Lang | null {
-  try {
-    const v = (globalThis as any).localStorage?.getItem(LANG_KEY);
-    if (v === "taglish" || v === "bisaya" || v === "tagalog" || v === "english") return v;
-  } catch {}
-  return null;
-}
 
 function KapeWelcome() {
   const [steam] = useState(() => new Animated.Value(0));
@@ -164,7 +246,7 @@ export default function HomeScreen() {
   const heroThemeStyle = cardHeroStyle(resolveCardTheme(cardColor, customFrom, customTo));
 
   useFocusEffect(useCallback(() => {
-    const saved = readSavedLang();
+    const saved = readSavedLangOrNull();
     if (saved) { setLang(saved); setNeedsLang(false); } else { setNeedsLang(true); }
     setLangReady(true);
   }, []));
@@ -215,7 +297,7 @@ export default function HomeScreen() {
   function chooseLang(next: Lang) {
     setLang(next);
     setNeedsLang(false);
-    try { (globalThis as any).localStorage?.setItem(LANG_KEY, next); } catch {}
+    saveLang(next);
   }
 
   if (langReady && needsLang) {
@@ -247,36 +329,34 @@ export default function HomeScreen() {
           <View style={styles.landingHero}>
             <View style={styles.brandRow}>
               <Text style={styles.brandMark}>HiramBayan</Text>
-              <View style={styles.androidPill}><Text style={styles.androidPillText}>Android app</Text></View>
+              <View style={styles.androidPill}><Text style={styles.androidPillText}>{t.landingPill}</Text></View>
             </View>
-            <Text style={styles.landingTitle}>Hiram ng gamit.{"\n"}Tulong sa kapitbahay.</Text>
-            <Text style={styles.landingLead}>
-              Borrow, lend, give away, or ask for tools in your community. Alias-first accounts, clear terms, and trust scores.
-            </Text>
+            <Text style={styles.landingTitle}>{t.landingTitle}</Text>
+            <Text style={styles.landingLead}>{t.landingLead}</Text>
 
             <View style={styles.landingCard}>
-              <Text style={styles.landingCardKicker}>Best on mobile</Text>
-              <Text style={styles.landingCardTitle}>Get the Android app</Text>
-              <Text style={styles.landingCardBody}>Download HiramBayan for faster posting, borrowing, and updates on the go. Lend, need, or give away items.</Text>
+              <Text style={styles.landingCardKicker}>{t.landingKicker}</Text>
+              <Text style={styles.landingCardTitle}>{t.landingCardTitle}</Text>
+              <Text style={styles.landingCardBody}>{t.landingCardBody}</Text>
               {APK_URL ? (
                 <HoverPressable style={styles.primaryAction} onPress={() => void Linking.openURL(APK_URL)}>
-                  <Text style={styles.primaryActionText}>Download APK</Text>
-                  <Text style={styles.primaryActionSub}>Free • Android</Text>
+                  <Text style={styles.primaryActionText}>{t.downloadApk}</Text>
+                  <Text style={styles.primaryActionSub}>{t.freeAndroid}</Text>
                 </HoverPressable>
               ) : (
                 <View style={styles.downloadPending}>
-                  <Text style={styles.downloadPendingText}>APK download will appear here once the build is ready.</Text>
+                  <Text style={styles.downloadPendingText}>{t.pendingApk}</Text>
                 </View>
               )}
               <HoverPressable style={styles.secondaryAction} onPress={() => { try { (globalThis as any).localStorage?.setItem("hb_show_web","1"); } catch {} setShowWeb(true); router.push("/account"); }}>
-                <Text style={styles.secondaryActionText}>Continue on website</Text>
+                <Text style={styles.secondaryActionText}>{t.continueWebsite}</Text>
               </HoverPressable>
             </View>
 
             <View style={styles.valueRow}>
-              <View style={styles.valueItem}><Text style={styles.valueTitle}>Post</Text><Text style={styles.valueText}>Photo + category</Text></View>
-              <View style={styles.valueItem}><Text style={styles.valueTitle}>Borrow</Text><Text style={styles.valueText}>Clear due date + area</Text></View>
-              <View style={styles.valueItem}><Text style={styles.valueTitle}>Trust</Text><Text style={styles.valueText}>Alias + trust score</Text></View>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>{t.valuePostTitle}</Text><Text style={styles.valueText}>{t.valuePostText}</Text></View>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>{t.valueBorrowTitle}</Text><Text style={styles.valueText}>{t.valueBorrowText}</Text></View>
+              <View style={styles.valueItem}><Text style={styles.valueTitle}>{t.valueTrustTitle}</Text><Text style={styles.valueText}>{t.valueTrustText}</Text></View>
             </View>
           </View>
         </ScrollView>
@@ -305,7 +385,7 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.tagline}>{t.tagline}</Text>
           <Text style={styles.subtitle}>{t.subtitle}</Text>
-          {auth ? <Text style={styles.signedIn}>Signed in as {auth.user.name} · Trust <TrustScoreText score={auth.user.trustScore ?? 100} /></Text> : <Text style={styles.signedIn}>Not signed in — create an account for fast, safe hiraman.</Text>}
+          {auth ? <Text style={styles.signedIn}>{t.signedInAs} {auth.user.name} · {t.valueTrustTitle} <TrustScoreText score={auth.user.trustScore ?? 100} /></Text> : <Text style={styles.signedIn}>{t.notSignedIn}</Text>}
           <View style={styles.heroActions}>
             <Link href="/list-item" asChild><HoverPressable style={styles.heroButton}><Text style={styles.heroButtonText}>{t.postCta}</Text></HoverPressable></Link>
           </View>
@@ -335,10 +415,10 @@ export default function HomeScreen() {
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={styles.toolTopRow}>
                     <Text style={styles.toolTitle}>{item.title}</Text>
-                    {item.availability === "BORROWED" ? <Text style={styles.badgeBorrowed}>Borrowed</Text> : item.listingType === "GIVE" ? <Text style={styles.badgeGive}>Free</Text> : <Text style={styles.badgeAvailable}>Available</Text>}
+                    {item.availability === "BORROWED" ? <Text style={styles.badgeBorrowed}>{t.badgeBorrowed}</Text> : item.listingType === "GIVE" ? <Text style={styles.badgeGive}>{t.badgeFree}</Text> : <Text style={styles.badgeAvailable}>{t.badgeAvailable}</Text>}
                   </View>
                   <Text style={styles.toolMeta}>{(() => { const lt = item.listingType ?? "LEND"; const labels = { taglish: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, tagalog: {LEND:"Pahiram", NEED:"Kailangan", GIVE:"Libre"}, bisaya: {LEND:"Pahulam", NEED:"Kailangan", GIVE:"Libre"}, ilocano: {LEND:"Pabulod", NEED:"Kailangan", GIVE:"Libre"}, english: {LEND:"Lend", NEED:"Need", GIVE:"Give away"} } as const; return (labels[lang] as any)[lt] || lt; })()} · {CATEGORY_LABELS[lang][item.category] ?? item.category}{item.createdAt ? ` · ${timeAgo(item.createdAt)}` : ""}</Text>
-                  <Text style={styles.muted}>{item.owner?.name ?? "Neighbor"}{item.owner?.area ? ` · ${item.owner.area}` : ""}{auth?.user?.area && item.owner?.area && auth.user.area.trim().toLowerCase() === item.owner.area.trim().toLowerCase() ? " · Same area" : ""}</Text>
+                  <Text style={styles.muted}>{item.owner?.name ?? "Neighbor"}{item.owner?.area ? ` · ${item.owner.area}` : ""}{auth?.user?.area && item.owner?.area && auth.user.area.trim().toLowerCase() === item.owner.area.trim().toLowerCase() ? ` · ${t.sameArea}` : ""}</Text>
                   <Text style={styles.toolDesc} numberOfLines={2}>{item.description}</Text>
                   {(item.listingType ?? "LEND") === "LEND" && item.availability !== "BORROWED" ? (
                     <Link href={{ pathname: "/borrow", params: { toolId: item.id } }} asChild>
@@ -359,10 +439,10 @@ export default function HomeScreen() {
 
         {Platform.OS === "web" ? (
           <HoverPressable style={styles.subtleAppLink} onPress={() => (APK_URL ? void Linking.openURL(APK_URL) : setShowWeb(false))}>
-            <Text style={styles.subtleAppLinkText}>Get the Android app</Text>
+            <Text style={styles.subtleAppLinkText}>{t.getAndroidApp}</Text>
           </HoverPressable>
         ) : null}
-        <Text style={styles.footerNote}>Made for community sharing, the bayanihan way.</Text>
+        <Text style={styles.footerNote}>{t.footerNote}</Text>
       </ScrollView>
       <ScrollTopButton visible={showTop} onPress={scrollToTop} />
     </SafeAreaView>

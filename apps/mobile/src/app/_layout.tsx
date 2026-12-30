@@ -50,6 +50,8 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="my-listings" options={{ title: "My listings", headerLeft: () => <BackHome /> }} />
+          <Stack.Screen name="who-borrowed" options={{ title: "Who borrowed my items", headerLeft: () => <BackHome /> }} />
           <Stack.Screen name="settings" options={{ title: "Settings", headerLeft: () => <BackHome /> }} />
           <Stack.Screen name="borrow" options={{ title: "Hiram Request", headerLeft: () => <BackHome /> }} />
           <Stack.Screen name="borrow-success" options={{ title: "Request Sent", headerLeft: () => <BackHome /> }} />
