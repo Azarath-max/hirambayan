@@ -37,6 +37,14 @@ type HandoffBooking = {
   handoffDetailsChangeNote: string | null;
 };
 
+type HandoffHistoryItem = {
+  id: string;
+  type: string;
+  body: string | null;
+  createdAt: string;
+  actor: { id: string; name: string };
+};
+
 type Variant = "PICKUP" | "MEETUP" | "BORROWER_COURIER" | "OWNER_DELIVERY" | "MEET_HALFWAY";
 type FieldKey =
   | "contactPerson" | "contactNumber" | "instructions"
@@ -456,6 +464,9 @@ type Copy = {
   confirmSendYes: string;
   confirmSendNo: string;
   editDetailsBtn: string;
+  historyTitle: string;
+  historyBy: (name: string) => string;
+  historyTypes: Record<string, string>;
   changedNote: (parts: string[]) => string;
   requestChangeBtn: string;
   cancelChangeBtn: string;
@@ -542,6 +553,14 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Balikan",
     editDetailsBtn: "I-edit ang details",
+    historyTitle: "History ng proseso",
+    historyBy: (name) => `ni ${name}`,
+    historyTypes: {
+      FORM_SENT: "Ipinadala ang handoff details",
+      FORM_UPDATED: "In-update ang handoff details",
+      CONFIRMED: "Kinumpirma ang handoff",
+      CHANGE_REQUESTED: "Hiningi ang pagbabago",
+    },
     changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Humingi ng pagbabago",
     cancelChangeBtn: "Cancel",
@@ -639,6 +658,14 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Bumalik",
     editDetailsBtn: "I-edit ang detalye",
+    historyTitle: "Kasaysayan ng proseso",
+    historyBy: (name) => `ni ${name}`,
+    historyTypes: {
+      FORM_SENT: "Ipinadala ang mga detalye ng handoff",
+      FORM_UPDATED: "Na-update ang mga detalye ng handoff",
+      CONFIRMED: "Kinumpirma ang handoff",
+      CHANGE_REQUESTED: "Humingi ng pagbabago",
+    },
     changedNote: (parts) => `Binago ng system: ${parts.join(", ")}.`,
     requestChangeBtn: "Humingi ng pagbabago",
     cancelChangeBtn: "Cancel",
@@ -736,6 +763,14 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Oo, ipadala",
     confirmSendNo: "Balik",
     editDetailsBtn: "I-edit ang detalye",
+    historyTitle: "Kasaysayan sa proseso",
+    historyBy: (name) => `ni ${name}`,
+    historyTypes: {
+      FORM_SENT: "Gipadala ang handoff details",
+      FORM_UPDATED: "Gi-update ang handoff details",
+      CONFIRMED: "Gikumpirma ang handoff",
+      CHANGE_REQUESTED: "Nangayo og pagbag-o",
+    },
     changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Pangayo og pagbag-o",
     cancelChangeBtn: "Cancel",
@@ -833,6 +868,14 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Wen, ipatulod",
     confirmSendNo: "Agsubli",
     editDetailsBtn: "I-edit dagiti detalye",
+    historyTitle: "Pakasaritaan ti proseso",
+    historyBy: (name) => `babaen ni ${name}`,
+    historyTypes: {
+      FORM_SENT: "Naipatulod dagiti handoff details",
+      FORM_UPDATED: "Na-update dagiti handoff details",
+      CONFIRMED: "Nakumpirma ti handoff",
+      CHANGE_REQUESTED: "Nagkiddaw ti panagbaliw",
+    },
     changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Agkiddaw ti panagbaliw",
     cancelChangeBtn: "Cancel",
@@ -930,6 +973,14 @@ const COPY: Record<Lang, Copy> = {
     confirmSendYes: "Yes, send details",
     confirmSendNo: "Go back",
     editDetailsBtn: "Edit details",
+    historyTitle: "Process history",
+    historyBy: (name) => `by ${name}`,
+    historyTypes: {
+      FORM_SENT: "Handoff details sent",
+      FORM_UPDATED: "Handoff details updated",
+      CONFIRMED: "Handoff confirmed",
+      CHANGE_REQUESTED: "Change requested",
+    },
     changedNote: (parts) => `Edited: ${parts.join(", ")}`,
     requestChangeBtn: "Request a change",
     cancelChangeBtn: "Cancel",
@@ -1059,6 +1110,7 @@ export default function HandoffScreen() {
   const timeCopy = TIME_COPY[lang];
 
   const [booking, setBooking] = useState<HandoffBooking | null>(null);
+  const [history, setHistory] = useState<HandoffHistoryItem[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -1081,12 +1133,13 @@ export default function HandoffScreen() {
     if (!quiet) setLoading(true);
     try {
       const res = await authFetch(`/bookings/${encodeURIComponent(bookingId)}/handoff-details`);
-      const data = (await res.json().catch(() => ({}))) as { booking?: HandoffBooking; error?: { message?: string } };
+      const data = (await res.json().catch(() => ({}))) as { booking?: HandoffBooking; history?: HandoffHistoryItem[]; error?: { message?: string } };
       if (!res.ok || !data.booking) {
         if (!quiet) setErr(t.loadError);
         return;
       }
       setBooking(data.booking);
+      setHistory(data.history ?? []);
       if (formBookingRef.current !== bookingId) {
         formBookingRef.current = bookingId;
         setForm(formFromDetails(data.booking.handoffDetails));
@@ -1163,7 +1216,7 @@ export default function HandoffScreen() {
       setFieldErr(null);
       setConfirmSend(false);
       setOwnerEditing(false);
-      void refresh(true);
+      void load(true);
     } catch {
       setErr(t.networkError);
     } finally {
@@ -1187,7 +1240,7 @@ export default function HandoffScreen() {
       setShowChange(false);
       setConfirmAgree(false);
       setMsg(t.confirmedOk);
-      void refresh(true);
+      void load(true);
     } catch {
       setErr(t.networkError);
     } finally {
@@ -1227,7 +1280,7 @@ export default function HandoffScreen() {
       setChangeNote("");
       setShowChange(false);
       setMsg(t.changeRequestedOk);
-      void refresh(true);
+      void load(true);
     } catch {
       setErr(t.networkError);
     } finally {
@@ -1513,13 +1566,33 @@ export default function HandoffScreen() {
         ) : null}
 
         {!isOwner ? (
-          <>
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
-              {systemNote ? <View style={styles.systemNoteBox}><Text style={styles.systemNoteText}>{systemNote}</Text></View> : null}
-              {hasDetails ? detailRows : <Text style={styles.muted}>{t.noDetailsBorrower}</Text>}
-            </View>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t.detailsTitle}</Text>
+            {systemNote ? <View style={styles.systemNoteBox}><Text style={styles.systemNoteText}>{systemNote}</Text></View> : null}
+            {hasDetails ? detailRows : <Text style={styles.muted}>{t.noDetailsBorrower}</Text>}
+          </View>
+        ) : null}
 
+        {history.length > 0 ? (
+          <View style={styles.historyCard}>
+            <Text style={styles.historyTitle}>{t.historyTitle}</Text>
+            {history.map((item, index) => (
+              <View key={item.id} style={[styles.historyRow, index > 0 && styles.historyRowBorder]}>
+                <View style={styles.historyTop}>
+                  <Text style={styles.historyAction}>{t.historyTypes[item.type] ?? item.type}</Text>
+                  <Text style={styles.historyTime}>{fmtWhen(item.createdAt)}</Text>
+                </View>
+                <Text style={styles.historyMeta}>{t.historyBy(item.actor.name)}</Text>
+                {item.type === "CHANGE_REQUESTED" && item.body ? (
+                  <Text style={styles.historyNote}>{item.body}</Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {!isOwner ? (
+          <>
             {canRespond && booking.handoffDetailsStatus === "SENT" ? (
               <View style={styles.card}>
                 {confirmAgree ? (
@@ -1641,6 +1714,15 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: "#FFF1D6", paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: "#E6D6B8", alignItems: "center" },
   secondaryButtonText: { color: "#6A4A1E", fontWeight: "800", fontSize: 13, textAlign: "center" },
   editDetailsBtn: { alignSelf: "flex-start", paddingHorizontal: 16 },
+  historyCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, gap: 4, borderWidth: 1, borderColor: "#ECDDC2" },
+  historyTitle: { fontSize: 16, fontWeight: "800", color: "#2D241C", marginBottom: 4 },
+  historyRow: { paddingVertical: 8, gap: 2 },
+  historyRowBorder: { borderTopWidth: 1, borderTopColor: "#F0E6D2" },
+  historyTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
+  historyAction: { flex: 1, fontSize: 13, fontWeight: "800", color: "#2D241C" },
+  historyTime: { fontSize: 11, color: "#8A7A63" },
+  historyMeta: { fontSize: 12, color: "#6A5A45" },
+  historyNote: { fontSize: 12, lineHeight: 18, color: "#7A4A10" },
   footerLinks: { gap: 8, marginTop: 4 },
   precaution: { backgroundColor: "#FFF7E0", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 3, borderWidth: 1, borderColor: "#EBD39B" },
   precautionTitle: { fontSize: 12, fontWeight: "800", color: "#7A4A10", textTransform: "uppercase", letterSpacing: 0.4 },

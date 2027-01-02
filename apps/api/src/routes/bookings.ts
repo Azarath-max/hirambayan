@@ -699,7 +699,24 @@ bookingsRouter.get("/:id/handoff-details", requireAuth, async (req, res) => {
     where: { bookingId, recipientId: userId, readAt: null },
     data: { readAt: new Date() },
   });
-  return res.json({ booking: serializeHandoffBooking(loaded.booking, userId) });
+  const historyRows = await prisma.handoffUpdate.findMany({
+    where: { bookingId },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, type: true, body: true, createdAt: true, actorId: true },
+  });
+  const actorIds = [...new Set(historyRows.map((u) => u.actorId))];
+  const actors = actorIds.length
+    ? await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
+    : [];
+  const actorMap = new Map(actors.map((a) => [a.id, a.name]));
+  const history = historyRows.map((u) => ({
+    id: u.id,
+    type: u.type,
+    body: u.body,
+    createdAt: u.createdAt,
+    actor: { id: u.actorId, name: actorMap.get(u.actorId) ?? "" },
+  }));
+  return res.json({ booking: serializeHandoffBooking(loaded.booking, userId), history });
 });
 
 bookingsRouter.put("/:id/handoff-details", requireAuth, handoffRateLimit, async (req, res) => {
